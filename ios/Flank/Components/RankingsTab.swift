@@ -12,17 +12,14 @@ struct RankingsTab: View {
     private static let fallbackColor = Color(red: 0.35, green: 0.35, blue: 0.35)
 
     @State private var primaryTeamColor: Color
-    @State private var isSheetPresented = false
-    @Namespace private var sheetTransitionNamespace
-    
-    let team: Rankings
-    let searchText: String
+    @Namespace private var transitionNamespace
 
-    private let sheetTransitionID = "team-details"
-    
-    init(team: Rankings, searchText: String) {
+    let team: Rankings
+
+    private let transitionID = "ranked-team"
+
+    init(team: Rankings) {
         self.team = team
-        self.searchText = searchText
         // Start from an already-sampled colour so scrolling back doesn't flash the fallback.
         // The dark logo is a guess here; the task below corrects it for the real scheme.
         let cached = LogoColorSampler.cachedColors(
@@ -42,29 +39,48 @@ struct RankingsTab: View {
         )
     }
 
+    /// A light wash of the team's colour; kept faint so names and records stay legible.
     private var teamTint: Color {
-        primaryTeamColor.opacity(colorScheme == .dark ? 0.42 : 0.18)
+        primaryTeamColor.opacity(colorScheme == .dark ? 0.2 : 0.09)
     }
-    
+
     var body: some View {
-        HStack(spacing: 17) {
+        NavigationLink {
+            RankedTeamProfileView(team: team, source: "rankings")
+                .navigationTransition(.zoom(sourceID: transitionID, in: transitionNamespace))
+        } label: {
+            row
+        }
+        .buttonStyle(.plain)
+        .matchedTransitionSource(id: transitionID, in: transitionNamespace) { source in
+            source.clipShape(.rect(cornerRadius: 20))
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Rank \(team.rank), \(team.team), record \(team.record)")
+        .accessibilityHint("Opens team profile")
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private var row: some View {
+        HStack(spacing: 14) {
             Text(team.rank)
-                .font(.system(size: 17, weight: .bold))
+                .font(.system(size: 17, weight: .bold).monospacedDigit())
+                .frame(minWidth: 24, alignment: .leading)
             AsyncImage(
                 url: VLRAPI.imageURL(from: logo),
                 content: { image in
                     image.resizable()
                         .aspectRatio(contentMode: .fit)
-                        .frame(maxWidth: 35, maxHeight: 35)
                 },
                 placeholder: {
                     Image(systemName: "person.2.fill")
                         .resizable()
                         .aspectRatio(contentMode: .fit)
-                        .frame(maxWidth: 35, maxHeight: 35)
                         .foregroundStyle(.secondary)
+                        .padding(4)
                 }
             )
+            .frame(width: 35, height: 35)
             .task(id: logo) {
                 if let color = Self.tint(from: await LogoColorSampler.colors(for: logo)),
                    !Task.isCancelled {
@@ -73,13 +89,17 @@ struct RankingsTab: View {
             }
             Text(team.team)
                 .font(.system(size: 17, weight: .semibold))
-            Spacer()
+                .lineLimit(1)
+            Spacer(minLength: 8)
             Text(team.record)
-                .font(.system(size: 17, weight: .semibold))
+                .font(.system(size: 17, weight: .semibold).monospacedDigit())
                 .foregroundStyle(.secondary)
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 20)
+        .padding(.vertical, 18)
         .background {
             ZStack {
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
@@ -89,80 +109,127 @@ struct RankingsTab: View {
             }
         }
         .overlay(
-            RoundedRectangle(cornerRadius: 20)
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .inset(by: 0.5)
-                .stroke(.primary.opacity(0.14), lineWidth: 1)
+                .stroke(.primary.opacity(0.1), lineWidth: 1)
         )
-        .matchedTransitionSource(id: sheetTransitionID, in: sheetTransitionNamespace) { source in
-            source.clipShape(.rect(cornerRadius: 20))
-        }
-        .onTapGesture {
-            self.isSheetPresented = true
-        }
-        .sheet(isPresented: $isSheetPresented, content: {
-            VStack {
-                Spacer()
-                AsyncImage(
-                    url: VLRAPI.imageURL(from: logo),
-                    content: { image in
-                        image.resizable()
-                            .aspectRatio(contentMode: .fit)
-                            .frame(maxWidth: 135, maxHeight: 135)
-                            .cornerRadius(10)
-                    },
-                    placeholder: {
-                        ProgressView()
-                    }
-                )
-                Text(team.team)
-                    .font(.system(size: 20, weight: .bold))
-                Spacer()
-                VStack {
-                    Text("Earnings")
-                        .font(.system(size: 13, weight: .medium))
-                        .opacity(0.75)
-                    Text(team.earnings)
-                        .font(.system(size: 15, weight: .semibold))
-                }
-                .padding(.vertical, 1)
-                VStack {
-                    Text("Country")
-                        .font(.system(size: 13, weight: .medium))
-                        .opacity(0.75)
-                    Text(team.country)
-                        .font(.system(size: 15, weight: .semibold))
-                }
-                .padding(.vertical, 1)
-                VStack {
-                    Text("Last played team")
-                        .font(.system(size: 13, weight: .medium))
-                        .opacity(0.75)
-                    Text(team.last_played_team)
-                        .font(.system(size: 15, weight: .semibold))
-                }
-                .padding(.vertical, 1)
-                Spacer()
-            }
-            .padding(.horizontal, 30)
-            .padding(.vertical, 30)
-            .navigationTransition(.zoom(sourceID: sheetTransitionID, in: sheetTransitionNamespace))
-            .presentationDetents([.fraction(0.5)])
-            .presentationBackground {
-                ZStack {
-                    Rectangle()
-                        .fill(.thinMaterial)
-                    Rectangle()
-                        .fill(teamTint)
-                }
-            }
-            .presentationDragIndicator(.visible)
-        })
+        .contentShape(.rect(cornerRadius: 20))
     }
-    
+
     /// Card tint for a logo's colours; near-black logos get grey so the tint stays visible.
     private static func tint(from colors: LogoColors?) -> Color? {
         guard let background = colors?.background else { return nil }
         return background.isCloseToBlack() ? .gray : Color(background)
+    }
+}
+
+/// The full team profile for a ranking row. Uses the id the rankings API sends; older
+/// payloads have none, so the id is looked up by name (once per team; see
+/// `RankedTeamDirectory`).
+struct RankedTeamProfileView: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let team: Rankings
+    var source = "rankings"
+
+    @State private var teamID: Int?
+
+    init(team: Rankings, source: String = "rankings") {
+        self.team = team
+        self.source = source
+        // Known ids open the profile straight away, so the zoom transition doesn't
+        // land on the loading view for a frame first.
+        _teamID = State(initialValue: team.team_id ?? RankedTeamDirectory.cachedID(for: team.team))
+    }
+    @State private var failure: Failure?
+    @State private var attempt = 0
+
+    private enum Failure: Equatable {
+        case notFound
+        case network(message: String, retryable: Bool)
+    }
+
+    private var logo: String? {
+        VLRAPI.preferredLogo(fallback: team.logo, light: team.logo_light, dark: team.logo_dark, for: colorScheme)
+    }
+
+    var body: some View {
+        Group {
+            if let teamID {
+                TeamProfileView(teamID: teamID, name: team.team, logo: team.logo_light ?? team.logo, source: source)
+            } else if let failure {
+                failureView(failure)
+                    .navigationTitle(team.team)
+                    .navigationBarTitleDisplayMode(.inline)
+            } else {
+                loadingView
+                    .navigationTitle(team.team)
+                    .navigationBarTitleDisplayMode(.inline)
+            }
+        }
+        .task(id: attempt) {
+            await resolve()
+        }
+    }
+
+    private var loadingView: some View {
+        VStack(spacing: 16) {
+            AsyncImage(url: VLRAPI.imageURL(from: logo)) { image in
+                image.resizable().aspectRatio(contentMode: .fit)
+            } placeholder: {
+                Color.clear
+            }
+            .frame(width: 96, height: 96)
+            .accessibilityHidden(true)
+            ProgressView("Loading \(team.team)…")
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    @ViewBuilder
+    private func failureView(_ failure: Failure) -> some View {
+        switch failure {
+        case .notFound:
+            ContentUnavailableView {
+                Label("Team not found", systemImage: "person.2.slash")
+            } description: {
+                Text("VLR.GG search has no team named \(team.team).")
+            } actions: {
+                Button("Try Again") { retry() }
+                    .buttonStyle(.bordered)
+            }
+        case .network(let message, let retryable):
+            ListFailureView(title: "Team unavailable", message: message, retryable: retryable) {
+                retry()
+            }
+        }
+    }
+
+    private func retry() {
+        failure = nil
+        attempt += 1
+    }
+
+    private func resolve() async {
+        guard teamID == nil else { return }
+        if let id = team.team_id {
+            teamID = id
+            return
+        }
+        do {
+            let id = try await RankedTeamDirectory.resolveID(for: team.team)
+            guard !Task.isCancelled else { return }
+            if let id {
+                teamID = id
+            } else {
+                failure = .notFound
+            }
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !Task.isCancelled else { return }
+            let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            failure = .network(message: message, retryable: (error as? VLRAPIError)?.isRetryable ?? true)
+        }
     }
 }
 
@@ -198,6 +265,6 @@ struct RankingsTab_Preview: PreviewProvider {
             logo_dark: nil
         )
         
-        return RankingsTab(team: team, searchText: "")
+        return NavigationStack { RankingsTab(team: team).padding() }
     }
 }

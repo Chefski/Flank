@@ -25,12 +25,14 @@ struct RankingsView: View {
     @State private var retryToken = 0
     
     @State private var showingRegionPicker = true
-    @State private var searchText = ""
 
     let scrollToTopTrigger: Int
+    /// The Rankings tab's search field text; filters the list by team name.
+    let searchText: String
 
-    init(scrollToTopTrigger: Int = 0) {
+    init(scrollToTopTrigger: Int = 0, searchText: String = "") {
         self.scrollToTopTrigger = scrollToTopTrigger
+        self.searchText = searchText
     }
     
     private let regionOptions = [
@@ -130,10 +132,14 @@ struct RankingsView: View {
                 }
             }
         }
-        .overlay(alignment: .bottom) {
-            searchPill
-                .padding(.horizontal, 16)
-                .padding(.bottom, 12)
+        .onSubmit(of: .search) {
+            guard !searchText.isEmpty else { return }
+            Analytics.track(
+                .searchPerformed(surface: "rankings", resultCount: filteredRankings.count)
+            )
+            if filteredRankings.isEmpty {
+                Analytics.track(.searchZeroResults(surface: "rankings"))
+            }
         }
         .onAppear {
             if selectedRegion.isEmpty {
@@ -182,63 +188,31 @@ struct RankingsView: View {
                         message: message,
                         isOffline: isOffline
                     )
-                    .padding(.horizontal, 8)
                 }
                 if filteredRankings.isEmpty {
                     ContentUnavailableView.search(text: searchText)
                         .padding(.top, 30)
                 }
                 ForEach(filteredRankings, id: \.self) { ranking in
-                    RankingsTab(team: ranking, searchText: searchText)
+                    RankingsTab(team: ranking)
                 }
             }
-            .padding(.horizontal, 8)
+            // Same 16pt side margins as the other tabs.
+            .padding(.horizontal, 16)
             .padding(.top)
-            .padding(.bottom, 120)
+            .padding(.bottom, 100)
         }
     }
 
-    private var searchPill: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(.secondary)
-
-            TextField("Search teams", text: $searchText)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.search)
-                .onSubmit {
-                    guard !searchText.isEmpty else { return }
-                    Analytics.track(
-                        .searchPerformed(surface: "rankings", resultCount: filteredRankings.count)
-                    )
-                    if filteredRankings.isEmpty {
-                        Analytics.track(.searchZeroResults(surface: "rankings"))
-                    }
-                }
-
-            if !searchText.isEmpty {
-                Button {
-                    searchText = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Clear team search")
-            }
-        }
-        .padding(.horizontal, 18)
-        .frame(maxWidth: 360, minHeight: 52)
-        .glassEffect(.regular.interactive(), in: .capsule)
-        .accessibilityElement(children: .contain)
-    }
-    
     private var filteredRankings: [Rankings] {
         if searchText.isEmpty {
             return rankings.rankings
         } else {
-            return rankings.rankings.filter { $0.team.localizedCaseInsensitiveContains(searchText) }
+            let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !query.isEmpty else { return rankings.rankings }
+            return rankings.rankings.filter {
+                $0.team.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+            }
         }
     }
 }

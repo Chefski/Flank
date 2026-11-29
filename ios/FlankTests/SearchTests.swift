@@ -145,6 +145,72 @@ final class SearchTests: XCTestCase {
         XCTAssertTrue(store.load().isEmpty)
     }
 
+    func testRankedTeamIDPrefersExactActiveNameMatch() throws {
+        let json = """
+        {"teams": [
+            {"id": "20543", "name": "Sentinels Jr", "tag": ""},
+            {"id": "77", "name": "Leviatán (inactive )", "tag": "(inactive )"},
+            {"id": "2", "name": "Sentinels", "tag": ""},
+            {"id": "1", "name": "LEVIATÁN", "tag": ""}
+        ]}
+        """
+        let results = try VLRAPI.decoder.decode(V2SearchResults.self, from: Data(json.utf8))
+
+        XCTAssertEqual(RankedTeamDirectory.bestTeamID(named: "Sentinels", in: results), 2)
+        // Case and accents are ignored, and an active team beats an inactive one.
+        XCTAssertEqual(RankedTeamDirectory.bestTeamID(named: "leviatan", in: results), 1)
+        // Several hits and none named exactly: no guess.
+        XCTAssertNil(RankedTeamDirectory.bestTeamID(named: "Sen", in: results))
+
+        // A single hit with a different name is not accepted as the team.
+        let single = V2SearchResults(teams: [V2SearchItem(id: "5", name: "100 Thieves")])
+        XCTAssertNil(RankedTeamDirectory.bestTeamID(named: "100T", in: single))
+
+        // Two active teams with the same name: ambiguous, so no guess.
+        let duplicate = V2SearchResults(teams: [
+            V2SearchItem(id: "8", name: "Phoenix"),
+            V2SearchItem(id: "9", name: "Phoenix"),
+        ])
+        XCTAssertNil(RankedTeamDirectory.bestTeamID(named: "Phoenix", in: duplicate))
+    }
+
+    func testSuggestedEventsPutLiveFirstAndDeduplicate() throws {
+        let live = try VLRAPI.decoder.decode([V3EventSummary].self, from: Data("""
+        [{"id": 10, "name": "Kickoff - Europe", "status": "ongoing", "url": "/event/10"}]
+        """.utf8))
+        let upcoming = try VLRAPI.decoder.decode([V3EventSummary].self, from: Data("""
+        [
+            {"id": 10, "name": "VCT Kickoff - Europe", "status": "ongoing", "url": "/event/10", "date_text": "Nov 25—Dec 5"},
+            {"id": 11, "name": "VCT Kickoff - Brazil", "status": "ongoing", "url": "/event/11", "date_text": "Nov 20—Dec 6"},
+            {"id": 12, "name": "Champions", "status": "upcoming", "url": "/event/12"}
+        ]
+        """.utf8))
+        let liveMatches = try decodeMatches("""
+        [{"id": 1, "source": "live", "url": "/1", "status": "live", \
+        "event": {"id": 20, "name": "Kickoff - LATAM South", "stage": "Playoffs"}, "teams": []}]
+        """)
+
+        let events = SearchSuggestions.events(live: live, upcoming: upcoming, liveMatches: liveMatches)
+        XCTAssertEqual(events.map(\.id), [10, 20, 11])
+        XCTAssertEqual(events.map(\.isLive), [true, true, false])
+        // A live event takes the upcoming list's full name and dates.
+        XCTAssertEqual(events[0].name, "VCT Kickoff - Europe")
+        XCTAssertEqual(events[0].detail, "Nov 25—Dec 5")
+        XCTAssertEqual(events[1].detail, "Playoffs")
+        XCTAssertEqual(events[2].detail, "Nov 20—Dec 6")
+
+        XCTAssertEqual(SearchSuggestions.events(live: live, upcoming: upcoming, liveMatches: liveMatches, limit: 1).count, 1)
+    }
+
+    func testSearchEntitiesMapToDestinations() {
+        let team = SearchEntity(category: .teams, vlrID: 2, name: "Sentinels", image: "logo.png")
+        XCTAssertEqual(SearchDestination(team), .team(id: 2, name: "Sentinels", logo: "logo.png"))
+        let player = SearchEntity(category: .players, vlrID: 9, name: "TenZ")
+        XCTAssertEqual(SearchDestination(player), .player(id: 9, name: "TenZ"))
+        let series = SearchEntity(category: .events, vlrID: 3, name: "VCT", eventKind: .series)
+        XCTAssertNil(SearchDestination(series), "Series open on VLR.GG, not in the app")
+    }
+
     // MARK: - Fixtures
 
     private func decodeMatches(_ json: String) throws -> [V3Match] {

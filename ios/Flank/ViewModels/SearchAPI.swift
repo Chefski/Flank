@@ -245,6 +245,83 @@ enum SearchGrouping {
     }
 }
 
+// MARK: - Navigation
+
+/// Where a search row or suggestion leads. Rows push these values onto the Search
+/// tab's path rather than building destinations inline, so taps navigate reliably and
+/// the screen can tell when a result was opened.
+enum SearchDestination: Hashable {
+    case team(id: Int, name: String, logo: String?)
+    case player(id: Int, name: String)
+    case event(id: Int, name: String, logo: String?)
+    case match(V3Match)
+    /// A ranked team, whose VLR.GG id is looked up when it opens (rankings carry none).
+    case rankedTeam(Rankings)
+
+    init?(_ entity: SearchEntity) {
+        switch entity.category {
+        case .teams:
+            self = .team(id: entity.vlrID, name: entity.name, logo: entity.image)
+        case .players:
+            self = .player(id: entity.vlrID, name: entity.name)
+        case .events where entity.opensEventDetail:
+            self = .event(id: entity.vlrID, name: entity.name, logo: entity.image)
+        case .events, .matches:
+            return nil
+        }
+    }
+}
+
+// MARK: - Suggestions
+
+/// An event offered on the empty Search screen.
+struct SearchSuggestedEvent: Identifiable, Hashable, Sendable {
+    let id: Int
+    let name: String
+    let image: V3Image
+    let detail: String?
+    let isLive: Bool
+}
+
+enum SearchSuggestions {
+    static let eventLimit = 5
+    static let teamLimit = 5
+
+    /// Events happening now, from lists the app already saved: the Events tab's live
+    /// list, then events of live matches, then ongoing events from the upcoming list.
+    /// Nothing here hits the network.
+    static func events(
+        live: [V3EventSummary],
+        upcoming: [V3EventSummary],
+        liveMatches: [V3Match],
+        limit: Int = eventLimit
+    ) -> [SearchSuggestedEvent] {
+        var seen = Set<Int>()
+        var found: [SearchSuggestedEvent] = []
+
+        func add(_ event: SearchSuggestedEvent) {
+            guard found.count < limit, seen.insert(event.id).inserted else { return }
+            found.append(event)
+        }
+
+        // The live list carries VLR.GG's short names ("Kickoff - Brazil"); use the
+        // upcoming list's full name and dates for the same event so rows match.
+        let upcomingByID = Dictionary(upcoming.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        for event in live {
+            let full = upcomingByID[event.id] ?? event
+            add(SearchSuggestedEvent(id: event.id, name: full.name, image: full.image, detail: full.dateText ?? event.dateText, isLive: true))
+        }
+        for match in liveMatches where match.status == .live {
+            guard let id = match.event.id else { continue }
+            add(SearchSuggestedEvent(id: id, name: match.event.name, image: match.event.image, detail: match.event.stage, isLive: true))
+        }
+        for event in upcoming where event.status == .ongoing {
+            add(SearchSuggestedEvent(id: event.id, name: event.name, image: event.image, detail: event.dateText, isLive: false))
+        }
+        return found
+    }
+}
+
 // MARK: - Query rules
 
 enum SearchQuery {
@@ -325,6 +402,11 @@ final class SearchViewModel: ObservableObject {
     @Published private(set) var recentSearches: [String]
     /// The query the current `sections` and `state` belong to.
     @Published private(set) var resultsQuery = ""
+    /// Shown on the empty Search screen; read from saved lists, never fetched.
+    @Published private(set) var suggestedEvents: [SearchSuggestedEvent] = []
+    @Published private(set) var topTeams: [Rankings] = []
+    /// Rankings region code of `topTeams`.
+    @Published private(set) var topTeamsRegion = "na"
 
     private let client: VLRAPIClient
     private let cache: ListCache
@@ -353,6 +435,25 @@ final class SearchViewModel: ObservableObject {
         localMatchLists = [V3MatchQuery.liveScore, .upcoming, .results].map { query in
             cache.load([V3Match].self, forKey: "v3.matches.\(query.rawValue)") ?? []
         }
+    }
+
+    /// Re-reads the saved lists the empty-screen suggestions come from.
+    func reloadSuggestions(defaults: UserDefaults = .standard) {
+        // Same keys EventListStore uses for its offline copies.
+        let live = cache.load([V3EventSummary].self, forKey: "v3.events.\(V3EventListQuery.live.rawValue)") ?? []
+        let upcoming = cache.load([V3EventSummary].self, forKey: "v3.events.\(V3EventListQuery.upcoming.rawValue)") ?? []
+        let liveMatches = localMatchLists.first ?? []
+        let events = SearchSuggestions.events(live: live, upcoming: upcoming, liveMatches: liveMatches)
+        if events != suggestedEvents { suggestedEvents = events }
+
+        // Same keys ShowRankings uses for its offline copies.
+        let region = defaults.string(forKey: "defaultRegion") ?? "na"
+        let rankings = cache.load([Rankings].self, forKey: "cachedRankings.\(region)")
+            ?? cache.load([Rankings].self, forKey: "cachedRankings")
+            ?? []
+        let teams = Array(rankings.prefix(SearchSuggestions.teamLimit))
+        if teams != topTeams { topTeams = teams }
+        topTeamsRegion = region
     }
 
     /// Debounces, then searches. Call from `.task(id: query)` so a new query cancels the

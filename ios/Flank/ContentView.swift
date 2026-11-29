@@ -12,6 +12,7 @@ struct ContentView: View {
     @State private var rankingsScrollToTopTrigger = 0
     @State private var hasTrackedInitialTab = false
     @State private var searchQuery = ""
+    @State private var isSearchPresented = false
 
     // Not named `Tab`, which would shadow SwiftUI's `Tab` used below.
     enum PrimaryTab: Hashable {
@@ -45,7 +46,7 @@ struct ContentView: View {
         // so iOS 26 shows Search as its own button beside the tab bar that expands
         // into the bottom search field. Without `.searchTabSelection` it renders as
         // an ordinary fifth tab.
-        .searchable(text: $searchQuery, prompt: "Teams, players, events")
+        .searchable(text: $searchQuery, isPresented: $isSearchPresented, prompt: "Teams, players, events")
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
         .tabViewSearchActivation(.searchTabSelection)
@@ -69,6 +70,11 @@ struct ContentView: View {
                 }
                 if newTab == .rankings {
                     rankingsScrollToTopTrigger += 1
+                }
+                // The search field belongs to the whole TabView; without this an
+                // active search (and its keyboard) follows the user to other tabs.
+                if selectedTab == .search {
+                    isSearchPresented = false
                 }
                 selectedTab = newTab
                 Analytics.track(.primaryTabViewed(tab: newTab.analyticsName))

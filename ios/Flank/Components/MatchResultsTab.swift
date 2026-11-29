@@ -63,6 +63,6 @@ struct MatchResultsTab: View {
     private var accessibilityLabel: String {
         let first = match.firstTeam
         let second = match.secondTeam
-        return "Completed, \(first?.name ?? "team one") \(first?.score.map(String.init) ?? "score unavailable"), \(second?.name ?? "team two") \(second?.score.map(String.init) ?? "score unavailable"), \(match.event.name)"
+        return "Completed, \(first?.name ?? "team one") \(first?.score.map(String.init) ?? "score unavailable"), \(second?.name ?? "team two") \(second?.score.map(String.init) ?? "score unavailable"), \(completedText.map { "\($0), " } ?? "")\(match.accessibilityEventDescription)"
     }
 }

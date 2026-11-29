@@ -39,14 +39,72 @@ struct V3NewsSummary: Codable, Hashable, Identifiable, Sendable {
 
     var formattedPublishedDate: String? {
         guard let publishedDate else { return nil }
-        let parts = publishedDate.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 3,
-              let date = Calendar(identifier: .gregorian).date(
-                from: DateComponents(year: parts[0], month: parts[1], day: parts[2])
-              ) else {
-            return publishedDate
-        }
+        guard let date = publishedDay() else { return publishedDate }
         return date.formatted(date: .abbreviated, time: .omitted)
+    }
+
+    /// The publish date (a bare `YYYY-MM-DD`) as the start of that day in `calendar`.
+    func publishedDay(in calendar: Calendar = .current) -> Date? {
+        guard let publishedDate else { return nil }
+        let parts = publishedDate.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+    }
+
+    /// The article's region as a flag, or `nil` for international and unknown regions,
+    /// which VLR.GG marks "un" (or leaves out).
+    var regionFlag: String? {
+        guard let code = regionCode?.lowercased(), code != "un" else { return nil }
+        return countryFlag(code)
+    }
+
+    /// The region's display name, e.g. "Japan", or `nil` alongside `regionFlag`.
+    var regionName: String? {
+        guard regionFlag != nil, let code = regionCode else { return nil }
+        if code.lowercased() == "eu" { return String(localized: "Europe") }
+        return Locale.current.localizedString(forRegionCode: code.uppercased())
+    }
+}
+
+/// News articles that share a publish day, for the sectioned news list.
+struct NewsDaySection: Identifiable, Equatable {
+    /// Start of the day, or `nil` for articles without a usable date.
+    let day: Date?
+    let articles: [V3NewsSummary]
+
+    var id: String { day.map { String($0.timeIntervalSince1970) } ?? "undated" }
+
+    /// "Today", "Yesterday", the weekday within the past week, otherwise the date.
+    func title(now: Date = .now, calendar: Calendar = .current) -> String {
+        guard let day else { return String(localized: "Earlier") }
+        if calendar.isDateInToday(day) { return String(localized: "Today") }
+        if calendar.isDateInYesterday(day) { return String(localized: "Yesterday") }
+        let startOfToday = calendar.startOfDay(for: now)
+        if let daysAgo = calendar.dateComponents([.day], from: day, to: startOfToday).day,
+           (2...6).contains(daysAgo) {
+            return day.formatted(.dateTime.weekday(.wide))
+        }
+        let sameYear = calendar.isDate(day, equalTo: now, toGranularity: .year)
+        return sameYear
+            ? day.formatted(.dateTime.weekday(.wide).day().month(.wide))
+            : day.formatted(date: .long, time: .omitted)
+    }
+
+    /// Groups `articles` by publish day: one section per day, in the order the feed
+    /// first reaches each day, keeping the feed's order inside a section. An article
+    /// out of order (pinned or updated) joins its day's section rather than starting a
+    /// second one, so section ids stay unique.
+    static func group(_ articles: [V3NewsSummary], calendar: Calendar = .current) -> [NewsDaySection] {
+        var days: [Date?] = []
+        var articlesByDay: [Date?: [V3NewsSummary]] = [:]
+        for article in articles {
+            let day = article.publishedDay(in: calendar)
+            if articlesByDay[day] == nil {
+                days.append(day)
+            }
+            articlesByDay[day, default: []].append(article)
+        }
+        return days.map { NewsDaySection(day: $0, articles: articlesByDay[$0] ?? []) }
     }
 }
 

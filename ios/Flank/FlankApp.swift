@@ -9,13 +9,24 @@ import SwiftUI
 
 @main
 struct FlankApp: App {
+    @Environment(\.scenePhase) private var scenePhase
+
     init() {
         Analytics.configure()
+        MatchReminderScheduler.shared.configure()
     }
 
     var body: some Scene {
         WindowGroup {
             ContentView()
+                // Favourites can change here or sync in from iCloud.
+                .onChange(of: FavoriteTeamsStore.shared.ids) {
+                    Task { await MatchReminderScheduler.shared.reconcile() }
+                }
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            guard phase == .active else { return }
+            Task { await MatchReminderScheduler.shared.reconcile() }
         }
     }
 }

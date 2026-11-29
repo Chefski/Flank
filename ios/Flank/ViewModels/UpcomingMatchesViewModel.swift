@@ -101,6 +101,9 @@ class V3MatchListStore: ObservableObject {
             matches = response
             state = response.isEmpty ? .empty : .loaded
             saveCache()
+            if query == .upcoming {
+                MatchReminderScheduler.shared.update(upcoming: response)
+            }
         } catch is CancellationError {
             return
         } catch {

@@ -88,6 +88,51 @@ final class EventsAPITests: XCTestCase {
         XCTAssertNil(body.data.players.first?.headshotPercent)
     }
 
+    func testGroupStandingReadsCurrentAndShiftedAPIRows() throws {
+        let current = try groupTeam(#""series_wins": 3, "series_losses": 0, "maps_won": 6, "maps_lost": 1, "rounds_won": 90, "rounds_lost": 49"#)
+        XCTAssertEqual(current.standing.series, .init(won: 3, lost: 0))
+        XCTAssertEqual(current.standing.maps, .init(won: 6, lost: 1))
+        XCTAssertEqual(current.standing.roundDifferential, 41, "derived from rounds when the API leaves it out")
+
+        // API builds before the group-table fix: every column one place to the left.
+        let shifted = try groupTeam(#""series_wins": 6, "series_losses": 1, "maps_won": 90, "maps_lost": 49, "rounds_won": 41"#)
+        XCTAssertNil(shifted.standing.series)
+        XCTAssertEqual(shifted.standing.maps, .init(won: 6, lost: 1))
+        XCTAssertEqual(shifted.standing.roundDifferential, 41)
+
+        // Shifted, and the differential cell was blank, so nothing landed in rounds_won:
+        // 139 "maps" from 7 series is impossible, so it's still read as shifted.
+        let shiftedBlank = try groupTeam(#""series_wins": 6, "series_losses": 1, "maps_won": 90, "maps_lost": 49"#)
+        XCTAssertTrue(shiftedBlank.isShiftedLegacyRow)
+        XCTAssertNil(shiftedBlank.standing.series)
+        XCTAssertEqual(shiftedBlank.standing.maps, .init(won: 6, lost: 1))
+        XCTAssertEqual(shiftedBlank.standing.roundDifferential, 41)
+
+        // A current row whose rounds cell was blank is not mistaken for a shifted one.
+        let noRounds = try groupTeam(#""series_wins": 3, "series_losses": 0, "maps_won": 6, "maps_lost": 1"#)
+        XCTAssertFalse(noRounds.isShiftedLegacyRow)
+        XCTAssertEqual(noRounds.standing.series, .init(won: 3, lost: 0))
+    }
+
+    func testUnnamedGroupsHaveNoDisplayName() throws {
+        for name in ["Unknown", "Standings", " "] {
+            let group = try decode(V3EventGroup.self, #"{"name": "\#(name)", "teams": [], "matches": []}"#)
+            XCTAssertNil(group.displayName)
+        }
+        XCTAssertEqual(try decode(V3EventGroup.self, #"{"name": "Group A"}"#).displayName, "Group A")
+    }
+
+    func testInternationalRegionHasNoFlag() {
+        XCTAssertNil(eventRegionFlag("un"))
+        XCTAssertEqual(eventRegionFlag("kr"), "🇰🇷")
+    }
+
+    private func groupTeam(_ figures: String) throws -> V3EventGroupTeam {
+        try decode(V3EventGroupTeam.self, """
+        {"rank": 1, "state": "advanced", "team": {"id": 1, "name": "Alpha"}, \(figures)}
+        """)
+    }
+
     private func decode<Value: Decodable>(_ type: Value.Type, _ json: String) throws -> Value {
         try VLRAPI.decoder.decode(type, from: Data(json.utf8))
     }

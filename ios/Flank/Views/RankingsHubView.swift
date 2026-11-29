@@ -33,6 +33,9 @@ struct RankingsHubView: View {
     @State private var hasShownPlayers = false
     @State private var teamsScrollTrigger = 0
     @State private var playersScrollTrigger = 0
+    /// Filters the Teams board. It is the tab's only search field: without it the
+    /// root TabView's global search field ("Teams, players, events") showed here too.
+    @State private var teamSearchText = ""
 
     init(scrollToTopTrigger: Int = 0) {
         self.scrollToTopTrigger = scrollToTopTrigger
@@ -52,7 +55,7 @@ struct RankingsHubView: View {
 
                 ZStack {
                     boardView(.teams) {
-                        RankingsView(scrollToTopTrigger: teamsScrollTrigger)
+                        RankingsView(scrollToTopTrigger: teamsScrollTrigger, searchText: teamSearchText)
                     }
                     if hasShownPlayers {
                         boardView(.players) {
@@ -63,6 +66,15 @@ struct RankingsHubView: View {
                 .frame(maxHeight: .infinity)
             }
             .navigationTitle("Rankings")
+            .searchable(text: $teamSearchText, prompt: "Search teams")
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+        }
+        // The field filters teams, so typing on the Players board shows the Teams board.
+        .onChange(of: teamSearchText) { _, newText in
+            if !newText.isEmpty, board == .players {
+                board = .teams
+            }
         }
         .onChange(of: board) { _, newBoard in
             if newBoard == .players {

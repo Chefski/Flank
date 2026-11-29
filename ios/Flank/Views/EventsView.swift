@@ -5,17 +5,35 @@
 
 import SwiftUI
 
+/// The Events tab's segments. "Ongoing" and "Upcoming" both come from VLR.GG's
+/// upcoming list, which mixes the two; the live list only marks which ongoing events
+/// have a match on right now.
+enum EventsSegment: String, CaseIterable, Identifiable {
+    case ongoing
+    case upcoming
+    case completed
+
+    var id: Self { self }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .ongoing: "Ongoing"
+        case .upcoming: "Upcoming"
+        case .completed: "Completed"
+        }
+    }
+}
+
 struct EventsView: View {
-    @State private var selectedQuery: V3EventListQuery = .upcoming
+    @State private var segment: EventsSegment = .ongoing
 
     @StateObject private var liveEvents = EventListStore(query: .live)
     @StateObject private var upcomingEvents = EventListStore(query: .upcoming)
     @StateObject private var completedEvents = EventListStore(query: .completed)
 
     private var store: EventListStore {
-        switch selectedQuery {
-        case .live: liveEvents
-        case .upcoming: upcomingEvents
+        switch segment {
+        case .ongoing, .upcoming: upcomingEvents
         case .completed: completedEvents
         }
     }
@@ -36,40 +54,79 @@ struct EventsView: View {
 
                 ScrollView(showsIndicators: false) {
                     LazyVStack(spacing: 10) {
-                        Picker("Event status", selection: $selectedQuery) {
-                            ForEach(V3EventListQuery.allCases) { query in
-                                Text(query.title).tag(query)
+                        Picker("Event status", selection: $segment) {
+                            ForEach(EventsSegment.allCases) { segment in
+                                Text(segment.title).tag(segment)
                             }
                         }
                         .pickerStyle(.segmented)
                         .padding(.bottom, 6)
 
-                        EventListContent(store: store) {
-                            Analytics.track(.retryTapped(surface: "events_\(store.query.rawValue)"))
-                            let store = store
-                            Task { await store.fetch() }
+                        EventListContent(store: store, liveStore: liveEvents, segment: segment) {
+                            Analytics.track(.retryTapped(surface: "events_\(segment.rawValue)"))
+                            Task { await refresh() }
                         }
                     }
                     .padding(.horizontal)
                     .padding(.bottom, 24)
                 }
                 .refreshable {
-                    await store.fetch()
+                    await refresh()
                 }
             }
             .navigationTitle("Events")
-            .task(id: selectedQuery) {
+            .task(id: segment) {
                 // Segments keep what they loaded; only pull-to-refresh and retry reload.
+                async let live: Void = segment == .ongoing ? liveEvents.fetchIfNeeded() : ()
                 await store.fetchIfNeeded()
+                await live
             }
         }
+    }
+
+    private func refresh() async {
+        let store = store
+        async let live: Void = segment == .ongoing ? liveEvents.fetch() : ()
+        await store.fetch()
+        await live
     }
 }
 
 /// The rows of one segment, observing its store so pagination updates redraw.
 private struct EventListContent: View {
     @ObservedObject var store: EventListStore
+    @ObservedObject var liveStore: EventListStore
+    let segment: EventsSegment
     let retry: () -> Void
+
+    /// IDs of events with a match live right now.
+    private var liveIDs: Set<Int> {
+        Set(liveStore.events.map(\.id))
+    }
+
+    private var events: [V3EventSummary] {
+        switch segment {
+        case .ongoing:
+            let liveIDs = liveIDs
+            let ongoing = store.events.filter { $0.status == .ongoing || liveIDs.contains($0.id) }
+            let listed = Set(ongoing.map(\.id))
+            // A live event missing from the upcoming list still belongs here. Wait only
+            // while the upcoming list has nothing to show yet, so a saved or failed
+            // list (offline) doesn't hide live events.
+            let upcomingSettled: Bool = {
+                if store.hasLoaded || !store.events.isEmpty { return true }
+                if case .failed = store.state { return true }
+                return false
+            }()
+            let unlisted = upcomingSettled ? liveStore.events.filter { !listed.contains($0.id) } : []
+            let live = ongoing.filter { liveIDs.contains($0.id) } + unlisted
+            return live + ongoing.filter { !liveIDs.contains($0.id) }
+        case .upcoming:
+            return store.events.filter { $0.status != .ongoing && !liveIDs.contains($0.id) }
+        case .completed:
+            return store.events
+        }
+    }
 
     var body: some View {
         if case .showingSaved(let message, let isOffline) = store.state {
@@ -81,7 +138,8 @@ private struct EventListContent: View {
             )
         }
 
-        if store.events.isEmpty {
+        let events = events
+        if events.isEmpty {
             switch store.state {
             case .idle, .loading:
                 ProgressView("Loading events…")
@@ -99,8 +157,9 @@ private struct EventListContent: View {
                 .padding(.top, 30)
             }
         } else {
-            ForEach(store.events) { event in
-                EventRow(event: event, isLive: store.query == .live)
+            let liveIDs = segment == .completed ? [] : liveIDs
+            ForEach(events) { event in
+                EventRow(event: event, isLive: liveIDs.contains(event.id))
             }
             if store.query.supportsPagination {
                 loadMoreFooter
@@ -109,8 +168,8 @@ private struct EventListContent: View {
     }
 
     private var emptyTitle: LocalizedStringKey {
-        switch store.query {
-        case .live: "No live events"
+        switch segment {
+        case .ongoing: "No ongoing events"
         case .upcoming: "No upcoming events"
         case .completed: "No completed events"
         }
@@ -193,12 +252,11 @@ struct EventRow: View {
         .accessibilityHint("Opens event details")
     }
 
+    /// Only "live" is called out: the segment already says ongoing, upcoming or completed.
     @ViewBuilder
     private var statusBadge: some View {
         if isLive {
             LiveBadge()
-        } else if event.status == .ongoing {
-            EventStatusPill(text: "Ongoing", tint: .green)
         }
     }
 
@@ -213,7 +271,9 @@ struct EventRow: View {
         if let prize = event.prize.displayText {
             parts.append(String(localized: "Prize pool \(prize)"))
         }
-        if let region = event.regionCode?.nilIfBlank { parts.append(region.uppercased()) }
+        if let region = event.regionCode?.nilIfBlank {
+            parts.append(isInternationalRegion(region) ? String(localized: "International") : region.uppercased())
+        }
         return parts.joined(separator: ", ")
     }
 }
@@ -243,7 +303,10 @@ struct EventMetaLine: View {
             Label(prize, systemImage: "dollarsign.circle")
         }
         if let region = regionCode?.nilIfBlank {
-            if let flag = countryFlag(region) {
+            if isInternationalRegion(region) {
+                Image(systemName: "globe")
+                    .accessibilityLabel("International")
+            } else if let flag = countryFlag(region) {
                 Text(flag)
             } else {
                 Text(region.uppercased())
@@ -253,20 +316,16 @@ struct EventMetaLine: View {
     }
 }
 
-struct EventStatusPill: View {
-    let text: LocalizedStringKey
-    let tint: Color
+/// VLR.GG tags international and unknown locations "un", which isn't a country to
+/// show a flag for.
+func isInternationalRegion(_ code: String?) -> Bool {
+    guard let code = code?.nilIfBlank?.lowercased() else { return false }
+    return code == "un" || code == "int" || code == "world"
+}
 
-    var body: some View {
-        Text(text)
-            .font(.caption.weight(.semibold))
-            .textCase(.uppercase)
-            .kerning(0.6)
-            .foregroundStyle(tint)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
-            .background(tint.opacity(0.15), in: Capsule())
-    }
+/// The flag for an event's region code, or nil for international and unknown regions.
+func eventRegionFlag(_ code: String?) -> String? {
+    isInternationalRegion(code) ? nil : countryFlag(code)
 }
 
 /// An event logo that follows the colour scheme, with a trophy while it loads.
@@ -277,12 +336,18 @@ struct EventLogo: View {
 
     @Environment(\.colorScheme) private var colorScheme
 
+    private var resolvedLogo: String? {
+        image.preferred(for: colorScheme) ?? fallback
+    }
+
     var body: some View {
-        AsyncImage(url: VLRAPI.imageURL(from: image.preferred(for: colorScheme) ?? fallback)) { phase in
+        AsyncImage(url: VLRAPI.imageURL(from: resolvedLogo)) { phase in
             if let image = phase.image {
                 image
                     .resizable()
                     .scaledToFit()
+                    // Many events have one black logo for both themes.
+                    .logoContrast(for: resolvedLogo)
             } else {
                 Image(systemName: "trophy.fill")
                     .font(.system(size: size * 0.4))

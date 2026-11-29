@@ -72,3 +72,130 @@ final class FavoriteTeamsTests: XCTestCase {
         XCTAssertEqual(FavoriteTeamRecord.merge([tombstone], [], now: base + 150, tombstoneLifetime: 100), [])
     }
 }
+
+final class MatchReminderPlannerTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+    private let sentinels = FavoriteTeam(id: 2, name: "Sentinels", logo: nil)
+
+    private func candidate(
+        id: Int,
+        startsIn minutes: Double?,
+        status: V3MatchStatus = .scheduled,
+        teams: [MatchReminderCandidate.Team] = [.init(id: 2, name: "Sentinels"), .init(id: 1034, name: "NRG")]
+    ) -> MatchReminderCandidate {
+        MatchReminderCandidate(
+            matchID: id,
+            status: status,
+            startsAt: minutes.map { now.addingTimeInterval($0 * 60) },
+            eventName: "VCT 2027: Americas Kickoff",
+            teams: teams
+        )
+    }
+
+    func testSchedulesOnlyScheduledMatchesWithFavoriteAndStartTime() {
+        let reminders = MatchReminderPlanner.plan(
+            candidates: [
+                candidate(id: 1, startsIn: 120),
+                candidate(id: 2, startsIn: 120, status: .live),
+                candidate(id: 3, startsIn: nil),
+                candidate(id: 4, startsIn: 120, teams: [.init(id: 5, name: "FNATIC"), .init(id: 6, name: "NAVI")]),
+                candidate(id: 1, startsIn: 120),
+            ],
+            favorites: [sentinels],
+            leadTime: .fifteenMinutes,
+            now: now
+        )
+
+        XCTAssertEqual(reminders.map(\.matchID), [1])
+        XCTAssertEqual(reminders.first?.identifier, "match-1")
+        XCTAssertEqual(reminders.first?.title, "Sentinels vs NRG starts in 15 min")
+        XCTAssertEqual(reminders.first?.body, "VCT 2027: Americas Kickoff")
+    }
+
+    func testNoFavoritesSchedulesNothing() {
+        XCTAssertTrue(
+            MatchReminderPlanner.plan(
+                candidates: [candidate(id: 1, startsIn: 120)],
+                favorites: [],
+                leadTime: .atStart,
+                now: now
+            ).isEmpty
+        )
+    }
+
+    func testFireDateSubtractsLeadTimeAndSkipsPastReminders() {
+        let candidates = [candidate(id: 1, startsIn: 90), candidate(id: 2, startsIn: 30)]
+
+        let oneHour = MatchReminderPlanner.plan(candidates: candidates, favorites: [sentinels], leadTime: .oneHour, now: now)
+        XCTAssertEqual(oneHour.map(\.matchID), [1])
+        XCTAssertEqual(oneHour.first?.fireDate, now.addingTimeInterval(30 * 60))
+        XCTAssertEqual(oneHour.first?.title, "Sentinels vs NRG starts in 1 hour")
+
+        let atStart = MatchReminderPlanner.plan(candidates: candidates, favorites: [sentinels], leadTime: .atStart, now: now)
+        XCTAssertEqual(atStart.map(\.matchID), [2, 1])
+        XCTAssertEqual(atStart.first?.fireDate, now.addingTimeInterval(30 * 60))
+        XCTAssertEqual(atStart.first?.title, "Sentinels vs NRG starts now")
+    }
+
+    func testOrdersNearestFirstAndCapsAtLimit() {
+        let candidates = (1...80).reversed().map { candidate(id: $0, startsIn: Double($0) * 60) }
+
+        let reminders = MatchReminderPlanner.plan(
+            candidates: candidates,
+            favorites: [sentinels],
+            leadTime: .fifteenMinutes,
+            now: now
+        )
+
+        XCTAssertEqual(reminders.count, MatchReminderPlanner.pendingLimit)
+        XCTAssertEqual(reminders.map(\.matchID), Array(1...MatchReminderPlanner.pendingLimit))
+    }
+
+    func testTeamWithoutIDMatchesFavoriteByName() {
+        let unnamedOpponent = candidate(
+            id: 7,
+            startsIn: 120,
+            teams: [.init(id: nil, name: " sentinels "), .init(id: nil, name: "")]
+        )
+        let otherTeamSameName = candidate(
+            id: 8,
+            startsIn: 120,
+            teams: [.init(id: 99, name: "Sentinels"), .init(id: 5, name: "FNATIC")]
+        )
+
+        let reminders = MatchReminderPlanner.plan(
+            candidates: [unnamedOpponent, otherTeamSameName],
+            favorites: [sentinels],
+            leadTime: .fifteenMinutes,
+            now: now
+        )
+
+        XCTAssertEqual(reminders.map(\.matchID), [7])
+        XCTAssertEqual(reminders.first?.title, "sentinels vs TBD starts in 15 min")
+    }
+
+    @MainActor
+    func testTriggerComponentsPinTheInstantAcrossTimeZones() throws {
+        let fireDate = Date(timeIntervalSince1970: 1_800_000_000)
+        let components = MatchReminderScheduler.triggerComponents(for: fireDate)
+
+        XCTAssertEqual(components.timeZone, .gmt)
+        // Resolving with a calendar in another zone still lands on the same instant.
+        var warsaw = Calendar(identifier: .gregorian)
+        warsaw.timeZone = try XCTUnwrap(TimeZone(identifier: "Europe/Warsaw"))
+        XCTAssertEqual(warsaw.date(from: components), fireDate)
+        var tokyo = Calendar(identifier: .gregorian)
+        tokyo.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+        XCTAssertEqual(tokyo.date(from: components), fireDate)
+    }
+
+    func testReminderTeamsRoundTripThroughUserInfo() {
+        let teams = [
+            MatchReminderCandidate.Team(id: 2, name: "Sentinels"),
+            MatchReminderCandidate.Team(id: nil, name: "TBD"),
+        ]
+        let userInfo: [AnyHashable: Any] = MatchReminderPlanner.userInfo(for: teams)
+        XCTAssertEqual(MatchReminderPlanner.teams(fromUserInfo: userInfo), teams)
+        XCTAssertNil(MatchReminderPlanner.teams(fromUserInfo: ["matchID": 7]))
+    }
+}

@@ -18,14 +18,6 @@ enum V3EventListQuery: String, CaseIterable, Identifiable, Sendable {
 
     var id: Self { self }
 
-    var title: String {
-        switch self {
-        case .live: String(localized: "Live")
-        case .upcoming: String(localized: "Upcoming")
-        case .completed: String(localized: "Completed")
-        }
-    }
-
     /// VLR.GG only pages its completed events; the other lists come back whole.
     var supportsPagination: Bool { self == .completed }
 }
@@ -167,6 +159,50 @@ struct V3EventGroupTeam: Codable, Hashable, Sendable {
         case roundsLost = "rounds_lost"
         case roundDifferential = "round_differential"
     }
+
+    /// A won–lost pair, such as series or maps.
+    struct Record: Hashable, Sendable {
+        let won: Int
+        let lost: Int
+    }
+
+    /// The row's figures as shown in the standings table.
+    ///
+    /// API builds before the group-table fix read vlr.gg's columns one place to the
+    /// left: maps came back as the series record, rounds as maps, and the round
+    /// differential as `rounds_won` with no `rounds_lost`. That shape is recognised
+    /// here so the table is right whichever API version answers.
+    var standing: (series: Record?, maps: Record?, roundDifferential: Int?) {
+        if isShiftedLegacyRow {
+            // The "maps" fields hold rounds, so they give the differential when the
+            // shifted `rounds_won` is missing.
+            let differential = roundsWon ?? mapsWon.flatMap { won in mapsLost.map { won - $0 } }
+            return (nil, Self.record(seriesWins, seriesLosses), differential)
+        }
+        let differential = roundDifferential ?? {
+            guard let roundsWon, let roundsLost else { return nil }
+            return roundsWon - roundsLost
+        }()
+        return (Self.record(seriesWins, seriesLosses), Self.record(mapsWon, mapsLost), differential)
+    }
+
+    /// Whether this row came from the old, shifted parser. Two signs, either enough:
+    /// the differential landed in `rounds_won` with no `rounds_lost`; or the "maps"
+    /// total is more than five maps per series played, which no real row can be,
+    /// because it's really rounds (this also catches rows whose differential cell was
+    /// blank, so nothing landed in `rounds_won`).
+    var isShiftedLegacyRow: Bool {
+        guard roundsLost == nil, roundDifferential == nil,
+              let mapsWon, let mapsLost else { return false }
+        if roundsWon != nil { return true }
+        guard let seriesWins, let seriesLosses else { return false }
+        return mapsWon + mapsLost > 5 * max(seriesWins + seriesLosses, 1)
+    }
+
+    private static func record(_ won: Int?, _ lost: Int?) -> Record? {
+        guard let won, let lost else { return nil }
+        return Record(won: won, lost: lost)
+    }
 }
 
 /// A match inside an event's group or bracket. Lighter than `V3Match`: no event or status.
@@ -198,6 +234,13 @@ struct V3EventGroup: Codable, Hashable, Sendable {
     let name: String
     @DefaultEmpty var teams: [V3EventGroupTeam]
     @DefaultEmpty var matches: [V3EventMatch]
+
+    /// The group's own name, or nil for the API's placeholders for an unnamed group.
+    var displayName: String? {
+        guard let name = name.nilIfBlank,
+              !["unknown", "standings"].contains(name.lowercased()) else { return nil }
+        return name
+    }
 }
 
 struct V3EventBracketRound: Codable, Hashable, Sendable {

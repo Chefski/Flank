@@ -15,44 +15,79 @@ struct NewsTab: View {
         NavigationLink {
             NewsArticleView(summary: news)
         } label: {
-            VStack(alignment: .leading, spacing: 5) {
-                Text(news.title)
-                    .multilineTextAlignment(.leading)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.primary)
+            HStack(alignment: .top, spacing: 12) {
+                regionTile
 
-                if let description = news.description, !description.isEmpty {
-                    Text(description)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(news.title)
                         .multilineTextAlignment(.leading)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
 
-                if news.authorHandle != nil || news.formattedPublishedDate != nil {
-                    HStack(spacing: 6) {
-                        if let author = news.authorHandle, !author.isEmpty {
-                            Text(author)
-                                .fontWeight(.semibold)
-                                .foregroundStyle(.primary)
-                        }
-                        if let date = news.formattedPublishedDate {
-                            Text(date)
-                                .foregroundStyle(.secondary)
-                        }
+                    if let description = news.description, !description.isEmpty {
+                        Text(description)
+                            .multilineTextAlignment(.leading)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(3)
                     }
-                    .font(.footnote)
-                    .padding(.top, 1)
+
+                    // The day is the section header; the region tile's name goes here.
+                    if hasMeta {
+                        HStack(spacing: 4) {
+                            if let author = news.authorHandle, !author.isEmpty {
+                                Text(author)
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(.primary)
+                            }
+                            if let author = news.authorHandle, !author.isEmpty, news.regionName != nil {
+                                Text("·")
+                                    .foregroundStyle(.tertiary)
+                                    .accessibilityHidden(true)
+                            }
+                            if let region = news.regionName {
+                                Text(region)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .font(.footnote)
+                        .lineLimit(1)
+                        .padding(.top, 1)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .background(.thinMaterial, in: .rect(cornerRadius: 10))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .background(.thinMaterial, in: .rect(cornerRadius: 16, style: .continuous))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens the article in Flank")
+    }
+
+    private var hasMeta: Bool {
+        !(news.authorHandle ?? "").isEmpty || news.regionName != nil
+    }
+
+    /// The region's flag, or a globe for international stories. Decorative: the
+    /// region name is in the meta line.
+    private var regionTile: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color.primary.opacity(0.06))
+            if let flag = news.regionFlag {
+                Text(flag)
+                    .font(.system(size: 26))
+            } else {
+                Image(systemName: "globe")
+                    .font(.system(size: 20, weight: .medium))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: 44, height: 44)
+        .accessibilityHidden(true)
     }
 }
 

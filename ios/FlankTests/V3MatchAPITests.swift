@@ -811,3 +811,114 @@ private final class RequestCounter: @unchecked Sendable {
         lock.withLock { count += 1 }
     }
 }
+
+final class CardAndNewsFormattingTests: XCTestCase {
+    func testCardNameDropsTopTierCircuitPrefixOnly() {
+        XCTAssertEqual(
+            EventNameFormatter.cardName("VCT 2027: EMEA Kickoff - Europe Qualifier Playoffs"),
+            "EMEA Kickoff - Europe Qualifier Playoffs"
+        )
+        XCTAssertEqual(EventNameFormatter.cardName("Champions Tour 2023: Americas League"), "Americas League")
+        XCTAssertEqual(EventNameFormatter.cardName("VCL 26: EMEA Stage 3"), "VCL 26: EMEA Stage 3")
+        XCTAssertEqual(
+            EventNameFormatter.cardName("Challengers 2026: Spain Rising Split 2"),
+            "Challengers 2026: Spain Rising Split 2"
+        )
+        XCTAssertEqual(EventNameFormatter.cardName("VCT 2027:"), "VCT 2027:")
+        XCTAssertEqual(EventNameFormatter.cardName("SEN City Classic"), "SEN City Classic")
+    }
+
+    func testNewsSectionsGroupConsecutiveDaysInFeedOrder() {
+        let articles = [
+            newsSummary(id: 1, date: "2026-11-28"),
+            newsSummary(id: 2, date: "2026-11-28"),
+            newsSummary(id: 3, date: "2026-11-27"),
+            newsSummary(id: 4, date: nil)
+        ]
+
+        let sections = NewsDaySection.group(articles, calendar: utcCalendar)
+
+        XCTAssertEqual(sections.map { $0.articles.map(\.id) }, [[1, 2], [3], [4]])
+        XCTAssertNil(sections[2].day)
+    }
+
+    func testNewsSectionsMergeOutOfOrderArticlesSoIDsStayUnique() {
+        let articles = [
+            newsSummary(id: 1, date: "2026-11-29"),
+            newsSummary(id: 2, date: "2026-11-28"),
+            newsSummary(id: 3, date: "2026-11-29"),
+            newsSummary(id: 4, date: nil),
+            newsSummary(id: 5, date: "2026-11-28"),
+            newsSummary(id: 6, date: nil)
+        ]
+
+        let sections = NewsDaySection.group(articles, calendar: utcCalendar)
+
+        XCTAssertEqual(sections.map { $0.articles.map(\.id) }, [[1, 3], [2, 5], [4, 6]])
+        XCTAssertEqual(Set(sections.map(\.id)).count, sections.count)
+    }
+
+    func testNewsSectionTitlesAreRelativeToNow() throws {
+        let calendar = utcCalendar
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 11, day: 29, hour: 12)))
+        func title(_ date: String) -> String {
+            NewsDaySection(day: newsSummary(id: 0, date: date).publishedDay(in: calendar), articles: [])
+                .title(now: now, calendar: calendar)
+        }
+
+        XCTAssertEqual(NewsDaySection(day: nil, articles: []).title(now: now, calendar: calendar), "Earlier")
+        // isDateInToday/Yesterday read the real clock, so only check the clock-free cases.
+        XCTAssertFalse(title("2026-11-25").isEmpty)
+        XCTAssertNotEqual(title("2026-10-01"), title("2025-10-01"))
+    }
+
+    func testNewsRegionTreatsUNAsInternational() {
+        XCTAssertNil(newsSummary(id: 1, date: nil, region: "un").regionFlag)
+        XCTAssertNil(newsSummary(id: 1, date: nil, region: nil).regionFlag)
+        XCTAssertEqual(newsSummary(id: 1, date: nil, region: "jp").regionFlag, "🇯🇵")
+        XCTAssertEqual(newsSummary(id: 1, date: nil, region: "eu").regionName, "Europe")
+    }
+
+    func testLogoToneDetectsMarksThatVanishOnTheirOwnTone() {
+        XCTAssertEqual(LogoTone.measure(logo(.black)), .darkMonochrome)
+        XCTAssertEqual(LogoTone.measure(logo(UIColor(red: 0.2, green: 0.05, blue: 0.05, alpha: 1))), .darkColored)
+        XCTAssertEqual(LogoTone.measure(logo(.white)), .lightMonochrome)
+        XCTAssertEqual(LogoTone.measure(logo(.systemRed)), .balanced)
+        // A mark on its own opaque square already carries its contrast.
+        XCTAssertEqual(LogoTone.measure(logo(.black, opaqueSquare: true)), .balanced)
+    }
+
+    private var utcCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }
+
+    private func newsSummary(id: Int, date: String?, region: String? = "jp") -> V3NewsSummary {
+        V3NewsSummary(
+            id: id,
+            slug: "article-\(id)",
+            title: "Article \(id)",
+            description: nil,
+            publishedDate: date,
+            authorHandle: "author",
+            regionCode: region,
+            url: "https://www.vlr.gg/\(id)"
+        )
+    }
+
+    private func logo(_ color: UIColor, opaqueSquare: Bool = false) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = opaqueSquare
+        return UIGraphicsImageRenderer(size: CGSize(width: 64, height: 64), format: format).image { context in
+            if opaqueSquare {
+                color.setFill()
+                context.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+            } else {
+                color.setFill()
+                context.fill(CGRect(x: 8, y: 8, width: 48, height: 48))
+            }
+        }
+    }
+}

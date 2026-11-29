@@ -934,7 +934,8 @@ struct ProfileMetric: View {
     var body: some View {
         VStack(spacing: 3) {
             Text(label).font(.caption2).foregroundStyle(.secondary)
-            Text(value).font(.subheadline.weight(.semibold).monospacedDigit()).lineLimit(2).minimumScaleFactor(0.8)
+            Text(value).font(.subheadline.weight(.semibold).monospacedDigit())// One line: a wrapped amount reads as two numbers ("$1,401,15" / "0").
+                .lineLimit(1).minimumScaleFactor(0.6)
         }
         .frame(maxWidth: .infinity, minHeight: 48)
         .padding(.horizontal, 8)

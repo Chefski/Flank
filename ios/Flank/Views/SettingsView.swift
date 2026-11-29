@@ -31,15 +31,24 @@ struct SettingsView: View {
         "cn": "China",
         "gc": "Game Changers",
         "la-n": "LA North",
-        "mn": "Mena"
+        "mn": "MENA"
     ]
+
+    /// Region keys ordered by their display name.
+    private var sortedRegionKeys: [String] {
+        regionNames.keys.sorted {
+            (regionNames[$0] ?? $0).localizedCaseInsensitiveCompare(regionNames[$1] ?? $1) == .orderedAscending
+        }
+    }
     
     var body: some View {
         NavigationStack {
             List {
                 FavoriteTeamsSection()
 
-                Section(header: Text("Info"), footer: Text("General app information")) {
+                MatchRemindersSection()
+
+                Section(header: Text("Info")) {
                     Button(action: {
                         showAboutView = true
                     }) {
@@ -49,7 +58,7 @@ struct SettingsView: View {
                     Button(action: {
                         showTermsOfService = true
                     }) {
-                        Label("Terms of service", systemImage: "doc.text")
+                        Label("Terms of Service", systemImage: "doc.text")
                     }
                     .safariView(isPresented: $showTermsOfService) {
                         SafariView(
@@ -82,7 +91,7 @@ struct SettingsView: View {
                     }
                 }
                 
-                Section(header: Text("Preferences"), footer: Text("Customize app behavior")) {
+                Section {
                     Picker("Default Tab", selection: $defaultTab) {
                         Text("Upcoming").tag("Upcoming")
                         Text("Results").tag("Results")
@@ -95,7 +104,7 @@ struct SettingsView: View {
                     }
                     
                     Picker("Default Region", selection: $defaultRegion) {
-                        ForEach(Array(regionNames.keys.sorted()), id: \.self) { key in
+                        ForEach(sortedRegionKeys, id: \.self) { key in
                             Text(regionNames[key] ?? key).tag(key)
                         }
                     }
@@ -105,6 +114,10 @@ struct SettingsView: View {
                             .preferenceChanged(preference: "default_region", value: value)
                         )
                     }
+                } header: {
+                    Text("Preferences")
+                } footer: {
+                    Text("Default Tab picks the list the Matches tab opens on. Default Region picks the first region shown in Rankings.")
                 }
                 
                 Button(action: {
@@ -155,6 +168,98 @@ struct SettingsView: View {
             alertMessage = "No mail app available"
             showAlert = true
         }
+    }
+}
+
+/// Settings section for local reminders before favourite teams' matches.
+private struct MatchRemindersSection: View {
+    @AppStorage(MatchReminderScheduler.enabledKey) private var isEnabled = false
+    @AppStorage(MatchReminderScheduler.leadTimeKey) private var leadMinutes = MatchReminderLeadTime.default.rawValue
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
+
+    private var scheduler: MatchReminderScheduler { .shared }
+    private var favorites: FavoriteTeamsStore { .shared }
+
+    private var isDenied: Bool {
+        isEnabled && scheduler.authorizationStatus == .denied
+    }
+
+    var body: some View {
+        Section {
+            Toggle(isOn: enabledBinding) {
+                Label("Match reminders", systemImage: "bell.badge")
+            }
+
+            if isEnabled {
+                Picker("Remind me", selection: $leadMinutes) {
+                    ForEach(MatchReminderLeadTime.allCases) { leadTime in
+                        Text(leadTime.title).tag(leadTime.rawValue)
+                    }
+                }
+                .pickerStyle(.menu)
+                .disabled(isDenied)
+                .onChange(of: leadMinutes) { _, value in
+                    Analytics.track(.preferenceChanged(preference: "match_reminder_lead_minutes", value: String(value)))
+                    reconcile()
+                }
+            }
+
+            if isDenied {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("Notifications are off for Flank", systemImage: "bell.slash")
+                        .font(.subheadline.weight(.semibold))
+                    Text("Allow notifications in Settings to get match reminders.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Button("Open Settings") {
+                        if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                            openURL(url)
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                }
+                .padding(.vertical, 4)
+            }
+        } header: {
+            Text("Notifications")
+        } footer: {
+            Text(footer)
+        }
+        .task {
+            await scheduler.refreshAuthorizationStatus()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // Back from the system Settings app with notifications possibly allowed.
+            guard phase == .active else { return }
+            Task { await scheduler.refreshAuthorizationStatus() }
+        }
+    }
+
+    private var footer: String {
+        if favorites.teams.isEmpty {
+            return "Get a notification before your favourite teams play. Follow a team with the star on its page first."
+        }
+        return "Get a notification before your favourite teams play."
+    }
+
+    private var enabledBinding: Binding<Bool> {
+        Binding {
+            isEnabled
+        } set: { newValue in
+            isEnabled = newValue
+            Analytics.track(.preferenceChanged(preference: "match_reminders", value: newValue ? "on" : "off"))
+            Task {
+                if newValue {
+                    await scheduler.requestAuthorization()
+                }
+                await scheduler.reconcile()
+            }
+        }
+    }
+
+    private func reconcile() {
+        Task { await scheduler.reconcile() }
     }
 }
 

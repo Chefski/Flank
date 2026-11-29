@@ -79,7 +79,7 @@ struct UpcomingMatchTab: View {
     }
 
     private var accessibilityLabel: String {
-        "\(match.firstTeam?.name ?? "Team one") versus \(match.secondTeam?.name ?? "Team two"), \(scheduleText), \(match.event.name)"
+        "\(match.firstTeam?.name ?? "Team one") versus \(match.secondTeam?.name ?? "Team two"), \(scheduleText), \(match.accessibilityEventDescription)"
     }
 }
 
@@ -172,6 +172,7 @@ struct MatchCardLayout<Accessory: View, Center: View>: View {
     let center: () -> Center
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.matchCardHidesEventName) private var hidesEventName
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -186,12 +187,20 @@ struct MatchCardLayout<Accessory: View, Center: View>: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
+        // Cards are read as one element whose label the wrapping link supplies, so
+        // flags, the "vs" and the stage line aren't announced as separate items.
+        .accessibilityElement(children: .ignore)
+    }
+
+    private var eventLogo: String? {
+        match.event.image.preferred(for: colorScheme)
     }
 
     private var header: some View {
         HStack(spacing: 10) {
-            AsyncImage(url: VLRAPI.imageURL(from: match.event.image.preferred(for: colorScheme))) { image in
+            AsyncImage(url: VLRAPI.imageURL(from: eventLogo)) { image in
                 image.resizable().scaledToFit()
+                    .logoContrast(for: eventLogo)
             } placeholder: {
                 Image(systemName: "trophy.fill")
                     .font(.footnote)
@@ -201,10 +210,19 @@ struct MatchCardLayout<Accessory: View, Center: View>: View {
             .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 1) {
-                Text(match.event.name)
-                    .font(.footnote.weight(.semibold))
-                    .lineLimit(1)
-                if !eventDetail.isEmpty {
+                if hidesEventName {
+                    // Inside the event's own page the name is already on screen.
+                    Text(eventDetail.isEmpty ? String(localized: "Match") : eventDetail)
+                        .font(.footnote.weight(.semibold))
+                        .lineLimit(1)
+                } else {
+                    // The card's accessibility label carries the full event name.
+                    Text(EventNameFormatter.cardName(match.event.name))
+                        .font(.footnote.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.9)
+                }
+                if !hidesEventName, !eventDetail.isEmpty {
                     Text(eventDetail)
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -311,8 +329,38 @@ enum MatchCardAccent {
     }
 }
 
+extension V3Match {
+    /// The full event name with its stage and series, for card accessibility labels.
+    var accessibilityEventDescription: String {
+        [event.name, event.stage, event.series]
+            .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .joined(separator: ", ")
+    }
+}
+
+/// Shorter event names for space-constrained rows.
+enum EventNameFormatter {
+    /// Drops the "VCT 2027: " style circuit prefix that every top-tier event shares, so
+    /// cards show the part that tells events apart ("EMEA Kickoff - Europe Qualifier
+    /// Playoffs"). Other circuits (Challengers, Game Changers) keep their prefix, which
+    /// is what tells their tier apart. Use the full name in accessibility labels.
+    static func cardName(_ name: String) -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let range = trimmed.range(
+            of: #"^(VCT|Champions Tour)\s+(\d{4}|\d{2})\s*:\s*"#,
+            options: [.regularExpression, .caseInsensitive]
+        ) else {
+            return trimmed
+        }
+        let remainder = trimmed[range.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
+        return remainder.isEmpty ? trimmed : remainder
+    }
+}
+
 func countryFlag(_ code: String?) -> String? {
-    guard let code, code.count == 2 else { return nil }
+    // VLR.GG uses "un" for international or unknown, not the United Nations.
+    guard let code, code.count == 2, code.lowercased() != "un" else { return nil }
     let scalars = code.uppercased().unicodeScalars.compactMap {
         UnicodeScalar(127_397 + Int($0.value))
     }
@@ -362,6 +410,9 @@ struct TeamLogoDirectory: Equatable, Sendable {
 
 extension EnvironmentValues {
     @Entry var teamLogoDirectory = TeamLogoDirectory()
+    /// Set by an event's own page: match cards there show stage · series instead of
+    /// repeating the event name.
+    @Entry var matchCardHidesEventName = false
 }
 
 struct MatchTeamLogo: View {
@@ -383,9 +434,12 @@ struct MatchTeamLogo: View {
     var body: some View {
         AsyncImage(url: VLRAPI.imageURL(from: logo)) { phase in
             if let image = phase.image {
+                // List payloads (notably live scores) often carry only the light logo,
+                // so a black mark would vanish on the always-dark live card.
                 image
                     .resizable()
                     .scaledToFit()
+                    .logoContrast(for: logo)
             } else {
                 Image("unknown_team")
                     .resizable()

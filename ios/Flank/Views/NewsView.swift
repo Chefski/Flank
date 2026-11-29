@@ -65,13 +65,20 @@ struct NewsView: View {
 
         default:
             ScrollView(showsIndicators: false) {
-                LazyVStack(spacing: 10) {
+                LazyVStack(alignment: .leading, spacing: 10) {
                     if case .showingSaved(_, let isOffline) = news.state {
                         cachedNewsNotice(isOffline: isOffline)
                     }
 
-                    ForEach(news.articles) { article in
-                        NewsTab(news: article)
+                    ForEach(NewsDaySection.group(news.articles)) { section in
+                        Text(section.title())
+                            .font(.title3.weight(.semibold))
+                            .padding(.top, 8)
+                            .accessibilityAddTraits(.isHeader)
+
+                        ForEach(section.articles) { article in
+                            NewsTab(news: article)
+                        }
                     }
                 }
                 .padding(.horizontal)

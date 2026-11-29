@@ -193,6 +193,8 @@ struct MatchDetailView: View {
     @State private var showingCalendarAlert = false
     @State private var calendarAlertMessage = ""
     @State private var hasTrackedOpen = false
+    @State private var heroHeight: CGFloat = 0
+    @State private var isSectionPickerPinned = false
     @Namespace private var sectionNamespace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -340,63 +342,86 @@ struct MatchDetailView: View {
     }
 
     private func loadedContent(detail: V3MatchDetail, isStale: Bool) -> some View {
-        ScrollView {
-            LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
-                MatchHeroView(
-                    status: detail.status,
-                    startsAt: detail.startsAt,
-                    teams: detail.teams,
-                    event: detail.event,
-                    games: detail.games,
-                    format: detail.format
-                )
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
+                    MatchHeroView(
+                        status: detail.status,
+                        startsAt: detail.startsAt,
+                        teams: detail.teams,
+                        event: detail.event,
+                        games: detail.games,
+                        format: detail.format
+                    )
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
 
-                SwiftUI.Section {
-                    VStack(spacing: 16) {
-                        if isStale {
-                            Label(
-                                "Showing a cached copy. Pull to retry when you’re online.",
-                                systemImage: "icloud.slash"
-                            )
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(12)
-                            .background(.thinMaterial, in: .rect(cornerRadius: 16, style: .continuous))
-                            .accessibilityLabel("Offline. Showing cached match details.")
-                        }
+                    // Where a section starts: scrolling here puts the section chips at the top
+                    // of the screen with the section's first card right under them.
+                    Color.clear
+                        .frame(height: 0)
+                        .id(Self.sectionTopAnchor)
 
-                        switch selectedSection {
-                        case .overview:
-                            overview(detail)
-                        case .maps:
-                            maps(detail)
-                        case .stats:
-                            stats(detail)
-                        case .rounds:
-                            rounds(detail)
-                        case .economy:
-                            economy(detail)
-                        case .history:
-                            history(detail)
+                    SwiftUI.Section {
+                        VStack(spacing: 16) {
+                            if isStale {
+                                Label(
+                                    "Showing a cached copy. Pull to retry when you’re online.",
+                                    systemImage: "icloud.slash"
+                                )
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(12)
+                                .background(.thinMaterial, in: .rect(cornerRadius: 16, style: .continuous))
+                                .accessibilityLabel("Offline. Showing cached match details.")
+                            }
+
+                            switch selectedSection {
+                            case .overview:
+                                overview(detail)
+                            case .maps:
+                                maps(detail)
+                            case .stats:
+                                stats(detail)
+                            case .rounds:
+                                rounds(detail)
+                            case .economy:
+                                economy(detail)
+                            case .history:
+                                history(detail)
+                            }
                         }
+                        .id(selectedSection)
+                        .padding(.horizontal, 16)
+                        .padding(.top, 4)
+                        .padding(.bottom, 24)
+                    } header: {
+                        sectionPicker(for: detail)
                     }
-                    .id(selectedSection)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 4)
-                    .padding(.bottom, 24)
-                } header: {
-                    sectionPicker(for: detail)
+                }
+            }
+            .refreshable { await viewModel.load(forceRefresh: true) }
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                // True once the hero has scrolled away and the chips are pinned.
+                geometry.contentOffset.y + geometry.contentInsets.top > heroHeight + 1
+            } action: { _, isPinned in
+                isSectionPickerPinned = isPinned
+            }
+            .onChange(of: selectedSection) {
+                // A new section opens at its top instead of wherever the last one was
+                // scrolled to. Left alone while the hero is still on screen.
+                guard isSectionPickerPinned else { return }
+                proxy.scrollTo(Self.sectionTopAnchor, anchor: .top)
+            }
+            .onChange(of: availableSections(for: detail)) { _, sections in
+                if !sections.contains(selectedSection) {
+                    selectedSection = .overview
                 }
             }
         }
-        .refreshable { await viewModel.load(forceRefresh: true) }
-        .onChange(of: availableSections(for: detail)) { _, sections in
-            if !sections.contains(selectedSection) {
-                selectedSection = .overview
-            }
-        }
     }
+
+    private static let sectionTopAnchor = "match-detail-section-top"
 
     private func availableSections(for detail: V3MatchDetail) -> [Section] {
         Section.allCases.filter { section in
@@ -473,7 +498,10 @@ struct MatchDetailView: View {
         MatchDetailCard(title: "Overview", symbol: "info.circle") {
             MatchMetadataGrid(detail: detail)
 
-            if let startsAt = detail.startsAt {
+            // Only worth adding before the match starts.
+            if let startsAt = detail.startsAt,
+               detail.status != .live, detail.status != .completed,
+               startsAt > .now {
                 Button {
                     addToCalendar(detail: detail, startsAt: startsAt)
                 } label: {
@@ -504,9 +532,13 @@ struct MatchDetailView: View {
 
         if let vetos = detail.mapVetos, !vetos.isEmpty {
             MatchDetailCard(title: "Map picks and vetoes", symbol: "checklist") {
-                Text(vetos)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .textSelection(.enabled)
+                if let steps = MapVetoStep.parse(vetos) {
+                    MapVetoView(steps: steps, teams: detail.teams, teamTags: teamTags(in: detail))
+                } else {
+                    Text(vetos)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+                }
             }
         }
 
@@ -522,45 +554,139 @@ struct MatchDetailView: View {
 
     @ViewBuilder
     private func maps(_ detail: V3MatchDetail) -> some View {
+        let currentGameID = liveGameID(in: detail)
+        let upNextGameID = upNextGameID(in: detail, currentGameID: currentGameID)
         ForEach(detail.games) { game in
-            MatchDetailCard(
-                title: game.mapName ?? "Map \(game.number)",
-                symbol: "map"
+            let isLive = game.id == currentGameID
+            let isUnplayed = !isLive && isUnplayedGame(game)
+            let isUpNext = isUnplayed && game.id == upNextGameID
+            MapGameCard(
+                game: game,
+                subtitle: mapSubtitle(game, in: detail, isUnplayed: isUnplayed),
+                isLive: isLive
             ) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(game.pick?.team.map { "Picked by \($0.name)" } ?? game.status.displayName)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    if let duration = game.duration {
-                        Text(duration)
-                            .font(.subheadline.monospacedDigit())
-                    }
+                if isUnplayed {
+                    Label(
+                        unplayedLabel(isUpNext: isUpNext, matchStatus: detail.status),
+                        systemImage: isUpNext ? "play.circle" : "hourglass"
+                    )
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                } else {
+                    MapScoreView(game: game, teams: detail.teams)
                 }
-
-                MapScoreView(game: game, teams: detail.teams)
 
                 if game.sideScores.team1.attack != nil || game.sideScores.team2.attack != nil {
                     SideScoreGrid(sideScores: game.sideScores, teams: detail.teams)
                 }
 
-                if game.status == .completed || game.status == .inProgress {
-                    roundReplayLink(game, detail: detail)
+                if game.status == .completed || game.status == .inProgress || isLive {
+                    roundReplayLink(game, detail: detail, isLive: isLive)
                 }
             }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(mapAccessibilityLabel(game, teams: detail.teams))
+            .accessibilityLabel(
+                mapAccessibilityLabel(
+                    game,
+                    teams: detail.teams,
+                    isLive: isLive,
+                    unplayedLabel: isUnplayed ? unplayedLabel(isUpNext: isUpNext, matchStatus: detail.status) : nil
+                )
+            )
         }
     }
 
-    private func roundReplayLink(_ game: V3Game, detail: V3MatchDetail) -> some View {
+    /// While the series is live but no map shows rounds or a score yet (a 0–0 opening,
+    /// or the break between maps), the first unfinished map is the one being set up or
+    /// just started. The data can't tell warm-up from play, so it says "Up next"
+    /// instead of claiming LIVE or "Not played yet".
+    private func upNextGameID(in detail: V3MatchDetail, currentGameID: Int?) -> Int? {
+        guard detail.status == .live, currentGameID == nil else { return nil }
+        return detail.games.first { $0.status != .completed }?.id
+    }
+
+    private func unplayedLabel(isUpNext: Bool, matchStatus: V3MatchStatus) -> String {
+        if isUpNext { return "Up next" }
+        return matchStatus == .completed ? "Not played" : "Not played yet"
+    }
+
+    /// The map being played right now: the one the API marks in progress, or, while
+    /// the match is live, the first unfinished map that already has rounds or a score.
+    private func liveGameID(in detail: V3MatchDetail) -> Int? {
+        guard detail.status == .live else { return nil }
+        if let game = detail.games.first(where: { $0.status == .inProgress }) {
+            return game.id
+        }
+        return detail.games.first { game in
+            game.status != .completed && (!game.rounds.isEmpty || (game.score.team1 ?? 0) + (game.score.team2 ?? 0) > 0)
+        }?.id
+    }
+
+    private func isUnplayedGame(_ game: V3Game) -> Bool {
+        game.status != .completed && game.status != .inProgress
+            && game.rounds.isEmpty
+            && (game.score.team1 ?? 0) == 0 && (game.score.team2 ?? 0) == 0
+    }
+
+    private func mapSubtitle(_ game: V3Game, in detail: V3MatchDetail, isUnplayed: Bool) -> String? {
+        if let team = game.pick?.team {
+            return "Picked by \(team.name)"
+        }
+        if isDecider(game, in: detail) {
+            return "Decider"
+        }
+        return isUnplayed ? nil : game.status.displayName
+    }
+
+    /// The map left over after the veto. Only said with evidence: the veto names it
+    /// ("Lotus remains"), or, without a veto, it's the last map of a best-of series
+    /// (map 3 of a Bo3). A partial map list ending early is not enough.
+    private func isDecider(_ game: V3Game, in detail: V3MatchDetail) -> Bool {
+        if let vetos = detail.mapVetos,
+           let remaining = MapVetoStep.parse(vetos)?.last(where: { $0.action == .remains })?.map {
+            guard let mapName = game.mapName else { return false }
+            return mapName.compare(remaining, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+        }
+        // Only odd series have a decider: a Bo2 is two picks and can end 1–1.
+        guard let bestOf = Self.bestOf(detail.format), bestOf > 1, !bestOf.isMultiple(of: 2) else { return false }
+        return game.number == bestOf
+    }
+
+    /// 3 for "Bo3" or "Best of 3"; nil when the format doesn't say.
+    static func bestOf(_ format: String?) -> Int? {
+        guard let format = format?.lowercased(),
+              format.hasPrefix("bo") || format.hasPrefix("best of") else { return nil }
+        return Int(format.filter(\.isNumber))
+    }
+
+    /// Short team names the veto line uses ("JL", "MIR"), in team order. The API rarely
+    /// sends team tags, so the players' tags fill in.
+    private func teamTags(in detail: V3MatchDetail) -> [String?] {
+        func tag(_ index: Int) -> String? {
+            let team = detail.teams.dropFirst(index).first
+            if let tag = team?.tag, !tag.isEmpty { return tag }
+            for game in detail.games {
+                let players = index == 0 ? game.players.team1 : game.players.team2
+                if let tag = players.lazy.compactMap(\.teamTag).first(where: { !$0.isEmpty }) {
+                    return tag
+                }
+            }
+            return nil
+        }
+        return [tag(0), tag(1)]
+    }
+
+    /// `isLive` covers a map the detail inferred is being played although the API
+    /// didn't mark it in progress; otherwise its partial replay would be saved as final.
+    private func roundReplayLink(_ game: V3Game, detail: V3MatchDetail, isLive: Bool) -> some View {
         NavigationLink {
             MatchReplayView(
                 matchID: detail.id,
                 gameID: game.id,
                 mapName: game.mapName,
                 teams: detail.teams,
-                isMapInProgress: game.status == .inProgress
+                isMapInProgress: game.status == .inProgress || isLive
             )
         } label: {
             HStack {
@@ -641,12 +767,7 @@ struct MatchDetailView: View {
                 title: game.mapName ?? "Map \(game.number)",
                 symbol: "circle.grid.3x3.fill"
             ) {
-                ForEach(game.rounds) { round in
-                    RoundRow(round: round, teams: detail.teams)
-                    if round.number != game.rounds.last?.number {
-                        Divider()
-                    }
-                }
+                RoundTimelineView(rounds: game.rounds, teams: detail.teams)
             }
         }
     }
@@ -844,12 +965,21 @@ struct MatchDetailView: View {
         return summary?.url ?? fallbackURL
     }
 
-    private func mapAccessibilityLabel(_ game: V3Game, teams: [V3TeamRef]) -> String {
+    private func mapAccessibilityLabel(
+        _ game: V3Game,
+        teams: [V3TeamRef],
+        isLive: Bool,
+        unplayedLabel: String?
+    ) -> String {
         let name = game.mapName ?? "Map \(game.number)"
+        // Same words the card shows: "Up next", "Not played yet" or "Not played".
+        if let unplayedLabel {
+            return "\(name), \(unplayedLabel)"
+        }
         let first = teams.first?.name ?? "Team one"
         let second = teams.dropFirst().first?.name ?? "Team two"
         let score = "\(first) \(game.score.team1.map(String.init) ?? "score unavailable"), \(second) \(game.score.team2.map(String.init) ?? "score unavailable")"
-        return "\(name), \(game.status.displayName), \(score)"
+        return "\(name), \(isLive ? "Live" : game.status.displayName), \(score)"
     }
 
     private func matchupLine(_ matchup: V3Matchup) -> String {
@@ -929,8 +1059,11 @@ private struct MatchDetailCard<Content: View>: View {
             } icon: {
                 Image(systemName: symbol)
                     .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
             }
             .font(.headline)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(title)
             .accessibilityAddTraits(.isHeader)
             content
         }
@@ -1115,6 +1248,8 @@ private struct MatchHeroView: View {
     private var statusBadge: some View {
         if status == .live {
             LiveBadge()
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Live")
         } else {
             Text(status == .completed ? "Final" : status.displayName)
                 .font(.caption.weight(.semibold))
@@ -1332,16 +1467,18 @@ private struct MatchMetadataGrid: View {
     }
 
     private func metadata(_ label: String, _ value: String) -> some View {
+        // Modifiers on a GridRow land on every cell, so the label cell is hidden and the
+        // value cell speaks for the row: VoiceOver reads each row once.
         GridRow {
             Text(label)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
             Text(value)
                 .font(.subheadline.weight(.semibold))
                 .multilineTextAlignment(.leading)
+                .accessibilityLabel("\(label), \(value)")
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(label), \(value)")
     }
 }
 
@@ -1465,22 +1602,29 @@ private struct PlayerStatsRow: View {
                     }
                 }
                 Spacer()
-                if let country = player.countryCode {
+                if let flag = countryFlag(player.countryCode) {
+                    Text(flag)
+                        .font(.title3)
+                } else if let country = player.countryCode {
                     Text(country.uppercased())
                         .font(.caption2.weight(.bold))
                         .foregroundStyle(.secondary)
                 }
             }
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 18) {
-                    stat("Rating", player.rating)
+            // Two rows of four so every column fits without sideways scrolling.
+            Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 8) {
+                GridRow {
+                    stat("Rating", rating)
                     stat("ACS", player.averageCombatScore, decimals: 0)
-                    stat("K / D / A", kda)
+                    stat("K/D/A", kda)
+                    stat("+/–", signed(player.killDeathDifferential))
+                }
+                GridRow {
                     stat("KAST", percent(player.kastPercent))
                     stat("ADR", player.averageDamagePerRound, decimals: 0)
                     stat("HS", percent(player.headshotPercent))
-                    stat("FK / FD", firsts)
+                    stat("FK/FD", firsts)
                 }
             }
         }
@@ -1492,12 +1636,21 @@ private struct PlayerStatsRow: View {
 
     private var kda: String? {
         guard player.kills != nil || player.deaths != nil || player.assists != nil else { return nil }
-        return "\(player.kills.map(String.init) ?? "–") / \(player.deaths.map(String.init) ?? "–") / \(player.assists.map(String.init) ?? "–")"
+        return "\(player.kills.map(String.init) ?? "–")/\(player.deaths.map(String.init) ?? "–")/\(player.assists.map(String.init) ?? "–")"
     }
 
     private var firsts: String? {
         guard player.firstKills != nil || player.firstDeaths != nil else { return nil }
-        return "\(player.firstKills.map(String.init) ?? "–") / \(player.firstDeaths.map(String.init) ?? "–")"
+        return "\(player.firstKills.map(String.init) ?? "–")/\(player.firstDeaths.map(String.init) ?? "–")"
+    }
+
+    /// Ratings always show two decimals, so 1 reads "1.00" like the rest of the column.
+    private var rating: String? {
+        player.rating.map { $0.formatted(.number.precision(.fractionLength(2))) }
+    }
+
+    private func signed(_ value: Int?) -> String? {
+        value.map { $0 > 0 ? "+\($0)" : String($0) }
     }
 
     private func percent(_ value: Double?) -> String? {
@@ -1518,17 +1671,20 @@ private struct PlayerStatsRow: View {
                 .foregroundStyle(.secondary)
             Text(value ?? "–")
                 .font(.system(.subheadline, design: .rounded, weight: .semibold).monospacedDigit())
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
         }
-        .frame(minHeight: 36)
+        .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
     }
 
     private var accessibilitySummary: String {
         [
             player.player.name,
             player.agent.map { "agent \($0)" },
-            player.rating.map { "rating \($0)" },
+            rating.map { "rating \($0)" },
             player.averageCombatScore.map { "average combat score \($0)" },
             kda.map { "kills deaths assists \($0)" },
+            signed(player.killDeathDifferential).map { "kill death difference \($0)" },
             percent(player.kastPercent).map { "KAST \($0)" },
             player.averageDamagePerRound.map { "average damage per round \($0)" },
             percent(player.headshotPercent).map { "headshots \($0)" },
@@ -1605,46 +1761,612 @@ private struct AdvancedPerformanceRow: View {
     }
 }
 
-private struct RoundRow: View {
-    let round: V3Round
+// MARK: - Rounds
+
+/// Colours for the two teams in round cells and veto chips.
+private enum TeamPalette {
+    static func color(_ position: Int) -> Color {
+        position == 0 ? Color(uiColor: .systemTeal) : Color(uiColor: .systemOrange)
+    }
+}
+
+/// How a round was won, from the API's `method_code` (or its `method` text).
+private enum RoundWinMethod {
+    case elimination
+    case defuse
+    case detonation
+    case time
+    case other(String)
+
+    init?(round: V3Round) {
+        let raw = (round.methodCode ?? round.method)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        guard let raw, !raw.isEmpty else { return nil }
+        switch raw {
+        case "elim", "elimination", "eliminated":
+            self = .elimination
+        case "defuse", "spike_defused", "defused":
+            self = .defuse
+        case "boom", "spike_exploded", "spike_detonated", "detonate", "detonated", "exploded":
+            self = .detonation
+        case "time", "time_expired", "timeout":
+            self = .time
+        default:
+            self = .other(raw)
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .elimination: "Elimination"
+        case .defuse: "Spike defused"
+        case .detonation: "Spike detonated"
+        case .time: "Time expired"
+        case .other(let raw):
+            raw.replacingOccurrences(of: "_", with: " ").capitalizedSentence
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .elimination: "scope"
+        case .defuse: "wrench.and.screwdriver.fill"
+        case .detonation: "flame.fill"
+        case .time: "timer"
+        case .other: "circle.fill"
+        }
+    }
+
+    static let legend: [RoundWinMethod] = [.elimination, .detonation, .defuse, .time]
+}
+
+private extension String {
+    var capitalizedSentence: String {
+        prefix(1).uppercased() + dropFirst()
+    }
+}
+
+/// One map's rounds as a compact grid: a row of cells per half (and overtime), each
+/// coloured by the team that won it and marked with how. Tapping a cell shows the
+/// round's details underneath.
+private struct RoundTimelineView: View {
+    let rounds: [V3Round]
     let teams: [V3TeamRef]
 
+    @State private var selectedRound: Int?
+
+    private static let roundsPerRow = 12
+
     var body: some View {
-        HStack(spacing: 12) {
-            Text(String(round.number))
-                .font(.caption.bold().monospacedDigit())
-                .frame(width: 28, height: 28)
-                .background(.insetFill, in: Circle())
-            VStack(alignment: .leading, spacing: 2) {
-                Text(winnerName)
-                    .font(.subheadline.weight(.semibold))
-                Text([round.side.displayName, round.method].compactMap { $0 }.joined(separator: " · "))
-                    .font(.caption)
+        VStack(alignment: .leading, spacing: 14) {
+            legend
+
+            ForEach(Array(halves.enumerated()), id: \.offset) { _, half in
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(half.title)
+                        Spacer()
+                        if let score = half.scoreAtEnd {
+                            Text(score)
+                                .monospacedDigit()
+                        }
+                    }
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
+                    .accessibilityElement(children: .combine)
+
+                    HStack(spacing: 4) {
+                        ForEach(0..<Self.roundsPerRow, id: \.self) { index in
+                            if index < half.rounds.count {
+                                cell(half.rounds[index])
+                            } else {
+                                Color.clear
+                                    .aspectRatio(1, contentMode: .fit)
+                                    .frame(maxWidth: .infinity)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                    }
+                }
             }
-            Spacer()
-            Text("\(round.scoreAfter.team1.map(String.init) ?? "–") – \(round.scoreAfter.team2.map(String.init) ?? "–")")
-                .font(.subheadline.bold().monospacedDigit())
+
+            selectedDetail
         }
-        .frame(minHeight: 44)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(
-            "Round \(round.number), \(outcomeDescription), \(round.method ?? "method unavailable"), score \(round.scoreAfter.team1.map(String.init) ?? "unavailable") to \(round.scoreAfter.team2.map(String.init) ?? "unavailable")"
-        )
     }
 
-    private var outcomeDescription: String {
-        guard round.winner != .unknown else { return "winner unavailable" }
-        guard let side = round.side.displayName else { return "\(winnerName) won" }
-        return "\(winnerName) won on \(side.lowercased())"
+    private var legend: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 14) {
+                ForEach(0..<2, id: \.self) { position in
+                    HStack(spacing: 6) {
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                            .fill(TeamPalette.color(position))
+                            .frame(width: 12, height: 12)
+                        Text(teamName(position))
+                            .lineLimit(1)
+                    }
+                }
+            }
+            .font(.caption.weight(.semibold))
+
+            // Wraps whole entries instead of breaking "Spike defused" mid-phrase.
+            FlowLayout(spacing: 12) {
+                ForEach(Array(RoundWinMethod.legend.enumerated()), id: \.offset) { _, method in
+                    Label(method.title, systemImage: method.symbol)
+                        .labelStyle(CompactLegendLabelStyle())
+                }
+            }
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+        }
+        .accessibilityHidden(true)
     }
 
-    private var winnerName: String {
+    private func cell(_ round: V3Round) -> some View {
+        let position = winnerPosition(round)
+        let isSelected = selectedRound == round.number
+        let method = RoundWinMethod(round: round)
+        return Button {
+            withAnimation(.snappy(duration: 0.2)) {
+                selectedRound = isSelected ? nil : round.number
+            }
+        } label: {
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                .fill(position.map(TeamPalette.color) ?? Color(uiColor: .tertiarySystemFill))
+                .overlay {
+                    if let method {
+                        Image(systemName: method.symbol)
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(.white)
+                    }
+                }
+                .overlay {
+                    if isSelected {
+                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            .strokeBorder(Color.primary, lineWidth: 2)
+                    }
+                }
+                .aspectRatio(1, contentMode: .fit)
+                .frame(maxWidth: .infinity)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(accessibilityLabel(round))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    @ViewBuilder
+    private var selectedDetail: some View {
+        if let number = selectedRound, let round = rounds.first(where: { $0.number == number }) {
+            HStack(spacing: 12) {
+                Text(String(round.number))
+                    .font(.caption.bold().monospacedDigit())
+                    .frame(width: 28, height: 28)
+                    .background(.insetFill, in: Circle())
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(outcome(round))
+                        .font(.subheadline.weight(.semibold))
+                    if let method = RoundWinMethod(round: round) {
+                        Label(method.title, systemImage: method.symbol)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                Text(score(round))
+                    .font(.subheadline.bold().monospacedDigit())
+            }
+            .padding(10)
+            .background(.insetFill, in: .rect(cornerRadius: 12, style: .continuous))
+            .accessibilityElement(children: .combine)
+            .transition(.opacity)
+        } else {
+            Text("Tap a round for details.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private struct Half {
+        let title: String
+        let rounds: [V3Round]
+        let scoreAtEnd: String?
+    }
+
+    /// Rounds 1–12, 13–24, then overtime in rows of 12.
+    private var halves: [Half] {
+        let sorted = rounds.sorted { $0.number < $1.number }
+        var result: [Half] = []
+        let regulation = Self.roundsPerRow * 2
+        let first = sorted.filter { $0.number <= Self.roundsPerRow }
+        let second = sorted.filter { $0.number > Self.roundsPerRow && $0.number <= regulation }
+        let overtime = sorted.filter { $0.number > regulation }
+        if !first.isEmpty {
+            result.append(Half(title: "First half", rounds: first, scoreAtEnd: first.last.map(score)))
+        }
+        if !second.isEmpty {
+            result.append(Half(title: "Second half", rounds: second, scoreAtEnd: second.last.map(score)))
+        }
+        if !overtime.isEmpty {
+            var start = 0
+            while start < overtime.count {
+                let chunk = Array(overtime[start..<min(start + Self.roundsPerRow, overtime.count)])
+                result.append(Half(title: "Overtime", rounds: chunk, scoreAtEnd: chunk.last.map(score)))
+                start += Self.roundsPerRow
+            }
+        }
+        return result
+    }
+
+    private func winnerPosition(_ round: V3Round) -> Int? {
         switch round.winner {
-        case .team1: teams.first?.name ?? "Team one"
-        case .team2: teams.dropFirst().first?.name ?? "Team two"
-        case .unknown: "Winner unavailable"
+        case .team1: 0
+        case .team2: 1
+        case .unknown: nil
         }
+    }
+
+    private func teamName(_ position: Int) -> String {
+        teams.dropFirst(position).first?.name ?? (position == 0 ? "Team one" : "Team two")
+    }
+
+    private func score(_ round: V3Round) -> String {
+        "\(round.scoreAfter.team1.map(String.init) ?? "–") – \(round.scoreAfter.team2.map(String.init) ?? "–")"
+    }
+
+    private func outcome(_ round: V3Round) -> String {
+        guard let position = winnerPosition(round) else { return "Winner unavailable" }
+        let name = teamName(position)
+        guard let side = round.side.displayName else { return "\(name) won" }
+        return "\(name) won on \(side.lowercased())"
+    }
+
+    private func accessibilityLabel(_ round: V3Round) -> String {
+        var label = "Round \(round.number), \(outcome(round))"
+        if let method = RoundWinMethod(round: round) {
+            label += " by \(method.title.lowercased())"
+        }
+        return label + ", score \(score(round).replacingOccurrences(of: " – ", with: " to "))"
+    }
+}
+
+private struct CompactLegendLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 3) {
+            configuration.icon
+            configuration.title
+        }
+    }
+}
+
+// MARK: - Maps
+
+/// Wide map artwork from valorant-api.com's media CDN, keyed by map name.
+private enum MapArtwork {
+    private static let uuids: [String: String] = [
+        "ascent": "7eaecc1b-4337-bbf6-6ab9-04b8f06b3319",
+        "split": "d960549e-485c-e861-8d71-aa9d1aed12a2",
+        "fracture": "b529448b-4d60-346e-e89e-00a4c527a405",
+        "bind": "2c9d57ec-4431-9c5e-2939-8f9ef6dd5cba",
+        "breeze": "2fb9a4fd-47b8-4e7d-a969-74b4046ebd53",
+        "abyss": "224b0a95-48b9-f703-1bd8-67aca101a61f",
+        "lotus": "2fe4ed3a-450a-948b-6d6b-e89a78e680a9",
+        "sunset": "92584fbe-486a-b1b2-9faa-39b0f486b498",
+        "pearl": "fd267378-4d1d-484f-ff52-77821ed10dc2",
+        "summit": "756da597-416b-c0f2-f47b-afbdf28670bc",
+        "icebox": "e2ad5c54-4114-a870-9641-8ea21279579a",
+        "corrode": "1c18ab1f-420d-0d8b-71d0-77ad3c439115",
+        "haven": "2bee0dc9-4ffe-519b-1cbd-7fbe763a6047",
+    ]
+
+    static func url(for mapName: String?) -> URL? {
+        guard let key = mapName?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+              let uuid = uuids[key] else { return nil }
+        return URL(string: "https://media.valorant-api.com/maps/\(uuid)/listviewicon.png")
+    }
+}
+
+/// A map in the Maps tab: artwork banner with the map's name, who picked it and
+/// whether it's live, over the score and side splits.
+private struct MapGameCard<Content: View>: View {
+    let game: V3Game
+    let subtitle: String?
+    let isLive: Bool
+    @ViewBuilder let content: Content
+
+    init(game: V3Game, subtitle: String?, isLive: Bool, @ViewBuilder content: () -> Content) {
+        self.game = game
+        self.subtitle = subtitle
+        self.isLive = isLive
+        self.content = content()
+    }
+
+    private var title: String { game.mapName ?? "Map \(game.number)" }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            banner
+            VStack(alignment: .leading, spacing: 14) {
+                content
+            }
+            .padding(18)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(uiColor: .secondarySystemGroupedBackground))
+        .clipShape(.rect(cornerRadius: MatchCardMetrics.cornerRadius, style: .continuous))
+    }
+
+    @ViewBuilder
+    private var banner: some View {
+        if let url = MapArtwork.url(for: game.mapName) {
+            ZStack(alignment: .bottomLeading) {
+                Color(white: 0.18)
+                    .frame(height: 104)
+                    .overlay {
+                        AsyncImage(url: url, transaction: Transaction(animation: .easeOut(duration: 0.2))) { phase in
+                            if let image = phase.image {
+                                image
+                                    .resizable()
+                                    .scaledToFill()
+                            }
+                        }
+                    }
+                    .clipped()
+                    .accessibilityHidden(true)
+
+                // Keeps the white text legible over bright artwork.
+                LinearGradient(
+                    colors: [.black.opacity(0.05), .black.opacity(0.7)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .accessibilityHidden(true)
+
+                header(onArtwork: true)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 12)
+            }
+            .frame(height: 104)
+        } else {
+            header(onArtwork: false)
+                .padding([.horizontal, .top], 18)
+        }
+    }
+
+    private func header(onArtwork: Bool) -> some View {
+        HStack(alignment: .lastTextBaseline, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 8) {
+                    if !onArtwork {
+                        Image(systemName: "map")
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                    }
+                    Text(title)
+                        .font(onArtwork ? .title3.weight(.bold) : .headline)
+                }
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.subheadline)
+                        .foregroundStyle(onArtwork ? Color.white.opacity(0.85) : Color.secondary)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+
+            Spacer(minLength: 8)
+
+            if isLive {
+                LiveBadge()
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Live")
+            } else if let duration = game.duration {
+                Label(duration, systemImage: "clock")
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(onArtwork ? Color.white.opacity(0.9) : Color.secondary)
+                    .accessibilityLabel("Duration \(duration)")
+            }
+        }
+        .foregroundStyle(onArtwork ? Color.white : Color.primary)
+    }
+}
+
+// MARK: - Veto
+
+/// One step of the map veto line, e.g. "JL ban Bind" or "Lotus remains".
+private struct MapVetoStep: Hashable {
+    enum Action: Hashable {
+        case ban
+        case pick
+        case remains
+    }
+
+    let action: Action
+    let teamTag: String?
+    let map: String
+
+    /// Parses "JL ban Bind; MIR ban Summit; JL pick Corrode; …; Lotus remains".
+    /// Returns nil when any step isn't in that shape, so the raw text shows instead.
+    static func parse(_ text: String) -> [MapVetoStep]? {
+        let parts = text
+            .split(separator: ";")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        guard !parts.isEmpty else { return nil }
+
+        var steps: [MapVetoStep] = []
+        for part in parts {
+            let words = part.split(separator: " ").map(String.init)
+            if words.count >= 2, words.last?.lowercased() == "remains" {
+                steps.append(MapVetoStep(action: .remains, teamTag: nil, map: words.dropLast().joined(separator: " ")))
+                continue
+            }
+            guard words.count >= 3,
+                  let index = words.firstIndex(where: { ["ban", "pick"].contains($0.lowercased()) }),
+                  index > 0, index < words.count - 1 else { return nil }
+            let action: Action = words[index].lowercased() == "ban" ? .ban : .pick
+            steps.append(
+                MapVetoStep(
+                    action: action,
+                    teamTag: words[..<index].joined(separator: " "),
+                    map: words[(index + 1)...].joined(separator: " ")
+                )
+            )
+        }
+        return steps
+    }
+}
+
+/// The veto as a wrapping row of chips: bans struck through, picks in the picking
+/// team's colour, and the leftover decider.
+private struct MapVetoView: View {
+    let steps: [MapVetoStep]
+    let teams: [V3TeamRef]
+    let teamTags: [String?]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            FlowLayout(spacing: 8) {
+                ForEach(Array(steps.enumerated()), id: \.offset) { _, step in
+                    chip(step)
+                }
+            }
+
+            HStack(spacing: 14) {
+                Label("Ban", systemImage: "xmark")
+                Label("Pick", systemImage: "checkmark")
+                Label("Decider", systemImage: "arrow.triangle.branch")
+            }
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .accessibilityHidden(true)
+        }
+    }
+
+    private func chip(_ step: MapVetoStep) -> some View {
+        let position = teamPosition(step.teamTag)
+        let tint: Color = switch step.action {
+        case .ban: .red
+        case .pick: position.map(TeamPalette.color) ?? .green
+        case .remains: .secondary
+        }
+        let symbol = switch step.action {
+        case .ban: "xmark"
+        case .pick: "checkmark"
+        case .remains: "arrow.triangle.branch"
+        }
+
+        return HStack(spacing: 6) {
+            Image(systemName: symbol)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(tint)
+            if let tag = step.teamTag {
+                Text(tag)
+                    .font(.caption2.weight(.heavy))
+                    .foregroundStyle(position.map(TeamPalette.color) ?? .secondary)
+            }
+            Text(step.map)
+                .font(.subheadline.weight(.semibold))
+                .strikethrough(step.action == .ban, color: .secondary)
+                .foregroundStyle(step.action == .ban ? Color.secondary : Color.primary)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(
+            step.action == .pick ? tint.opacity(0.15) : Color(uiColor: .tertiarySystemFill),
+            in: Capsule()
+        )
+        .overlay {
+            if step.action == .remains {
+                Capsule().strokeBorder(Color.secondary.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityLabel(step, position: position))
+    }
+
+    private func teamPosition(_ tag: String?) -> Int? {
+        guard let tag = tag?.lowercased() else { return nil }
+        if let index = teamTags.firstIndex(where: { $0?.lowercased() == tag }) {
+            return index
+        }
+        // Fall back to a team whose name starts with the tag ("MIR" → "MIR Gaming").
+        return teams.prefix(2).firstIndex { $0.name.lowercased().hasPrefix(tag) }
+    }
+
+    private func accessibilityLabel(_ step: MapVetoStep, position: Int?) -> String {
+        let team = position.flatMap { teams.dropFirst($0).first?.name } ?? step.teamTag ?? "A team"
+        switch step.action {
+        case .ban: return "\(team) banned \(step.map)"
+        case .pick: return "\(team) picked \(step.map)"
+        case .remains: return "\(step.map) is the decider"
+        }
+    }
+}
+
+/// Lays chips out left to right, wrapping onto new lines.
+private struct FlowLayout: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        let rows = rows(for: subviews, width: width)
+        let height = rows.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(rows.count - 1, 0))
+        let usedWidth = rows.map(\.width).max() ?? 0
+        return CGSize(width: proposal.width ?? usedWidth, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in rows(for: subviews, width: bounds.width) {
+            var x = bounds.minX
+            for index in row.indices {
+                let size = measure(subviews[index], width: bounds.width)
+                subviews[index].place(
+                    at: CGPoint(x: x, y: y + (row.height - size.height) / 2),
+                    proposal: ProposedViewSize(size)
+                )
+                x += size.width + spacing
+            }
+            y += row.height + spacing
+        }
+    }
+
+    /// A subview's natural size, or, when that's wider than the row (a long chip at
+    /// a large text size), its size when offered the row's width so it wraps inside.
+    private func measure(_ subview: LayoutSubview, width: CGFloat) -> CGSize {
+        let natural = subview.sizeThatFits(.unspecified)
+        guard natural.width > width, width.isFinite else { return natural }
+        let fitted = subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
+        return CGSize(width: min(fitted.width, width), height: fitted.height)
+    }
+
+    private struct Row {
+        var indices: [Int] = []
+        var width: CGFloat = 0
+        var height: CGFloat = 0
+    }
+
+    private func rows(for subviews: Subviews, width: CGFloat) -> [Row] {
+        var rows: [Row] = []
+        var current = Row()
+        for index in subviews.indices {
+            let size = measure(subviews[index], width: width)
+            let needed = current.indices.isEmpty ? size.width : current.width + spacing + size.width
+            if needed > width, !current.indices.isEmpty {
+                rows.append(current)
+                current = Row()
+            }
+            current.width = current.indices.isEmpty ? size.width : current.width + spacing + size.width
+            current.height = max(current.height, size.height)
+            current.indices.append(index)
+        }
+        if !current.indices.isEmpty {
+            rows.append(current)
+        }
+        return rows
     }
 }
 
@@ -1711,7 +2433,7 @@ private struct HistoryRow: View {
                 Text(match.teams.map(\.name).joined(separator: " vs "))
                     .font(.body.weight(.semibold))
                     .multilineTextAlignment(.leading)
-                Text([match.eventName, match.eventSeries, match.dateText].compactMap { $0 }.joined(separator: " · "))
+                Text([match.eventName, match.eventSeries, formattedDate].compactMap { $0 }.joined(separator: " · "))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.leading)
@@ -1727,9 +2449,26 @@ private struct HistoryRow: View {
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(
-            "\(match.teams.map(\.name).joined(separator: " versus ")), score \(match.score.team1.map(String.init) ?? "unavailable") to \(match.score.team2.map(String.init) ?? "unavailable"), \(match.eventName ?? "event unavailable")"
+            "\(match.teams.map(\.name).joined(separator: " versus ")), score \(match.score.team1.map(String.init) ?? "unavailable") to \(match.score.team2.map(String.init) ?? "unavailable"), \(match.eventName ?? "event unavailable")\(formattedDate.map { ", \($0)" } ?? "")"
         )
     }
+
+    /// VLR.GG sends "2026/07/01"; shown as "1 Jul 2026" in the user's locale.
+    private var formattedDate: String? {
+        guard let text = match.dateText?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
+            return nil
+        }
+        guard let date = Self.parser.date(from: text) else { return text }
+        return date.formatted(.dateTime.day().month(.abbreviated).year())
+    }
+
+    private static let parser: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        // Local time zone, so the formatted day matches the one VLR.GG printed.
+        formatter.dateFormat = "yyyy/MM/dd"
+        return formatter
+    }()
 }
 
 private extension ShapeStyle where Self == Color {

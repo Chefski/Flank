@@ -124,7 +124,7 @@ struct LiveMatchTab: View {
     }
 
     private var accessibilityLabel: String {
-        "Live, \(match.firstTeam?.name ?? "team one") versus \(match.secondTeam?.name ?? "team two"), score \(score(match.firstTeam)) to \(score(match.secondTeam)), \(match.event.name)"
+        "Live, \(match.firstTeam?.name ?? "team one") versus \(match.secondTeam?.name ?? "team two"), score \(score(match.firstTeam)) to \(score(match.secondTeam)), \(progress.map { "\($0), " } ?? "")\(match.accessibilityEventDescription)"
     }
 
     private static func cardColor(_ colors: LogoColors?, fallback: Color) -> Color {

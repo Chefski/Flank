@@ -18,6 +18,9 @@ struct SearchView: View {
 
     @StateObject private var viewModel = SearchViewModel()
     @Binding var query: String
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var favorites = FavoriteTeamsStore.shared
+    @State private var path: [SearchDestination] = []
     @State private var retryToken = 0
     @State private var expandedSections: Set<SearchCategory> = []
     @State private var lastTaskQuery = ""
@@ -27,11 +30,22 @@ struct SearchView: View {
     private var trimmedQuery: String { SearchQuery.normalized(query) }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             content
                 .navigationTitle("Search")
+                .navigationDestination(for: SearchDestination.self) { destination in
+                    destinationView(destination)
+                }
                 .onSubmit(of: .search) {
                     viewModel.recordRecentSearch(query)
+                }
+                // Rows push values instead of carrying a tap gesture: a gesture on a
+                // NavigationLink inside a List swallows the tap, so nothing opened.
+                // The query is saved once the push has happened.
+                .onChange(of: path.count) { oldCount, newCount in
+                    if oldCount == 0, newCount > 0 {
+                        recordCurrentQuery()
+                    }
                 }
                 .task(id: "\(trimmedQuery)|\(retryToken)") {
                     // A new query waits out the debounce; a retry of the same query doesn't.
@@ -44,6 +58,7 @@ struct SearchView: View {
                 }
                 .onAppear {
                     viewModel.reloadLocalMatches()
+                    viewModel.reloadSuggestions()
                 }
                 .safariView(item: $safariEntity) { entity in
                     SafariView(
@@ -92,9 +107,18 @@ struct SearchView: View {
         viewModel.resultsQuery != trimmedQuery || viewModel.state == .loading
     }
 
+    private var hasSuggestions: Bool {
+        !viewModel.recentSearches.isEmpty
+            || !favorites.teams.isEmpty
+            || !viewModel.suggestedEvents.isEmpty
+            || !viewModel.topTeams.isEmpty
+    }
+
+    /// The empty query: recent searches, then favourite teams, events happening now
+    /// and the top-ranked teams, all from data already on the device.
     @ViewBuilder
     private var recentSearchesContent: some View {
-        if viewModel.recentSearches.isEmpty {
+        if !hasSuggestions {
             ContentUnavailableView(
                 "Search VLR.GG",
                 systemImage: "magnifyingglass",
@@ -102,34 +126,132 @@ struct SearchView: View {
             )
         } else {
             List {
-                Section {
-                    ForEach(viewModel.recentSearches, id: \.self) { recent in
-                        Button {
-                            query = recent
-                        } label: {
-                            Label(recent, systemImage: "clock.arrow.circlepath")
-                                .foregroundStyle(.primary)
-                        }
-                        .accessibilityLabel("Search for \(recent)")
-                        .swipeActions {
-                            Button("Remove", role: .destructive) {
-                                viewModel.removeRecentSearch(recent)
+                if !viewModel.recentSearches.isEmpty {
+                    Section {
+                        ForEach(viewModel.recentSearches, id: \.self) { recent in
+                            Button {
+                                query = recent
+                            } label: {
+                                Label(recent, systemImage: "clock.arrow.circlepath")
+                                    .foregroundStyle(.primary)
+                            }
+                            .accessibilityLabel("Search for \(recent)")
+                            .swipeActions {
+                                Button("Remove", role: .destructive) {
+                                    viewModel.removeRecentSearch(recent)
+                                }
                             }
                         }
-                    }
-                } header: {
-                    HStack {
-                        Text("Recent Searches")
-                        Spacer()
-                        Button("Clear") {
-                            viewModel.clearRecentSearches()
+                    } header: {
+                        HStack {
+                            Text("Recent Searches")
+                            Spacer()
+                            Button("Clear") {
+                                viewModel.clearRecentSearches()
+                            }
+                            .font(.subheadline)
+                            .foregroundStyle(Color.accentColor)
+                            .textCase(nil)
+                            .accessibilityLabel("Clear recent searches")
                         }
-                        .font(.subheadline)
-                        .textCase(nil)
-                        .accessibilityLabel("Clear recent searches")
+                    }
+                }
+
+                if !favorites.teams.isEmpty {
+                    Section("Favourite Teams") {
+                        ForEach(favorites.teams) { team in
+                            NavigationLink(value: SearchDestination.team(id: team.id, name: team.name, logo: team.logo)) {
+                                SuggestionRow(
+                                    title: team.name,
+                                    image: VLRAPI.imageURL(from: team.logo),
+                                    placeholderSymbol: "star.fill"
+                                )
+                            }
+                            .accessibilityHint("Opens team profile")
+                        }
+                    }
+                }
+
+                if !viewModel.suggestedEvents.isEmpty {
+                    Section("Happening Now") {
+                        ForEach(viewModel.suggestedEvents) { event in
+                            NavigationLink(
+                                value: SearchDestination.event(
+                                    id: event.id,
+                                    name: event.name,
+                                    logo: event.image.preferred(for: .light)
+                                )
+                            ) {
+                                SuggestionRow(
+                                    title: EventNameFormatter.cardName(event.name),
+                                    subtitle: event.detail,
+                                    image: VLRAPI.imageURL(from: event.image.preferred(for: colorScheme)),
+                                    placeholderSymbol: "trophy.fill",
+                                    isLive: event.isLive
+                                )
+                            }
+                            .accessibilityHint("Opens event details")
+                        }
+                    }
+                }
+
+                if !viewModel.topTeams.isEmpty {
+                    Section {
+                        ForEach(viewModel.topTeams, id: \.self) { team in
+                            NavigationLink(value: SearchDestination.rankedTeam(team)) {
+                                SuggestionRow(
+                                    title: team.team,
+                                    subtitle: team.record,
+                                    image: VLRAPI.imageURL(from: VLRAPI.preferredLogo(
+                                        fallback: team.logo,
+                                        light: team.logo_light,
+                                        dark: team.logo_dark,
+                                        for: colorScheme
+                                    )),
+                                    placeholderSymbol: "person.2.fill",
+                                    rank: team.rank
+                                )
+                            }
+                            .accessibilityHint("Opens team profile")
+                        }
+                    } header: {
+                        Text("Top Ranked · \(Self.regionName(viewModel.topTeamsRegion))")
                     }
                 }
             }
+        }
+    }
+
+    /// Names for the Rankings region codes (see `RankingsView`).
+    private static func regionName(_ code: String) -> String {
+        switch code {
+        case "na": String(localized: "North America")
+        case "eu": String(localized: "Europe")
+        case "br": String(localized: "Brazil")
+        case "ap": String(localized: "Asia-Pacific")
+        case "la-s": String(localized: "LA South")
+        case "la-n": String(localized: "LA North")
+        case "kr": String(localized: "Korea")
+        case "cn": String(localized: "China")
+        case "gc": String(localized: "Game Changers")
+        case "mn": String(localized: "MENA")
+        default: code.uppercased()
+        }
+    }
+
+    @ViewBuilder
+    private func destinationView(_ destination: SearchDestination) -> some View {
+        switch destination {
+        case .team(let id, let name, let logo):
+            TeamProfileView(teamID: id, name: name, logo: logo, source: "search")
+        case .player(let id, let name):
+            PlayerProfileView(playerID: id, name: name, source: "search")
+        case .event(let id, let name, let logo):
+            EventDetailView(eventID: id, name: name, logo: logo)
+        case .match(let match):
+            MatchDetailView(match: match)
+        case .rankedTeam(let team):
+            RankedTeamProfileView(team: team, source: "search")
         }
     }
 
@@ -164,7 +286,7 @@ struct SearchView: View {
                     rows(for: section)
                     if section.count > Self.collapsedRowLimit {
                         let isExpanded = expandedSections.contains(section.category)
-                        Button(isExpanded ? "Show fewer" : "Show all \(section.count)") {
+                        Button {
                             withAnimation {
                                 if isExpanded {
                                     expandedSections.remove(section.category)
@@ -172,6 +294,15 @@ struct SearchView: View {
                                     expandedSections.insert(section.category)
                                 }
                             }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Text(isExpanded ? "Show fewer" : "Show all \(section.count)")
+                                Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                                    .font(.caption.weight(.semibold))
+                                    .accessibilityHidden(true)
+                            }
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color.accentColor)
                         }
                         .accessibilityLabel(
                             isExpanded
@@ -201,12 +332,9 @@ struct SearchView: View {
             }
         case .matches(let matches):
             ForEach(matches.prefix(limit)) { match in
-                NavigationLink {
-                    MatchDetailView(match: match)
-                } label: {
+                NavigationLink(value: SearchDestination.match(match)) {
                     SearchMatchRow(match: match)
                 }
-                .simultaneousGesture(TapGesture().onEnded { recordCurrentQuery() })
                 .accessibilityHint("Opens match details")
             }
         }
@@ -215,30 +343,13 @@ struct SearchView: View {
     @ViewBuilder
     private func entityRow(_ entity: SearchEntity) -> some View {
         switch entity.category {
-        case .teams:
-            NavigationLink {
-                TeamProfileView(teamID: entity.vlrID, name: entity.name, logo: entity.image, source: "search")
-            } label: {
-                SearchEntityRow(entity: entity)
+        case .teams, .players, .events where entity.opensEventDetail:
+            if let destination = SearchDestination(entity) {
+                NavigationLink(value: destination) {
+                    SearchEntityRow(entity: entity)
+                }
+                .accessibilityHint(accessibilityHint(for: entity.category))
             }
-            .simultaneousGesture(TapGesture().onEnded { recordCurrentQuery() })
-            .accessibilityHint("Opens team profile")
-        case .players:
-            NavigationLink {
-                PlayerProfileView(playerID: entity.vlrID, name: entity.name, source: "search")
-            } label: {
-                SearchEntityRow(entity: entity)
-            }
-            .simultaneousGesture(TapGesture().onEnded { recordCurrentQuery() })
-            .accessibilityHint("Opens player profile")
-        case .events where entity.opensEventDetail:
-            NavigationLink {
-                EventDetailView(eventID: entity.vlrID, name: entity.name, logo: entity.image)
-            } label: {
-                SearchEntityRow(entity: entity)
-            }
-            .simultaneousGesture(TapGesture().onEnded { recordCurrentQuery() })
-            .accessibilityHint("Opens event details")
         case .events:
             // Series have no page in the app; show them on VLR.GG.
             Button {
@@ -259,6 +370,15 @@ struct SearchView: View {
             .accessibilityHint("Opens the series on VLR.GG")
         case .matches:
             EmptyView()
+        }
+    }
+
+    private func accessibilityHint(for category: SearchCategory) -> String {
+        switch category {
+        case .teams: String(localized: "Opens team profile")
+        case .players: String(localized: "Opens player profile")
+        case .events: String(localized: "Opens event details")
+        case .matches: String(localized: "Opens match details")
         }
     }
 
@@ -338,6 +458,66 @@ private struct SearchEntityRow: View {
     }
 }
 
+/// A favourite team, event or ranked team offered before anything is typed.
+private struct SuggestionRow: View {
+    let title: String
+    var subtitle: String?
+    let image: URL?
+    let placeholderSymbol: String
+    var isLive = false
+    var rank: String?
+
+    var body: some View {
+        HStack(spacing: 12) {
+            if let rank {
+                Text(rank)
+                    .font(.subheadline.weight(.bold).monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .frame(minWidth: 18, alignment: .leading)
+            }
+
+            SearchThumbnail(url: image, placeholderSymbol: placeholderSymbol, isCircular: false)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.body.weight(.semibold))
+                    .lineLimit(1)
+                if let subtitle, !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+
+            Spacer(minLength: 0)
+
+            if isLive {
+                Text("LIVE")
+                    .font(.caption2.weight(.heavy))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(.red, in: Capsule())
+            }
+        }
+        .contentShape(.rect)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText)
+    }
+
+    private var accessibilityText: String {
+        [
+            rank.map { String(localized: "Rank \($0)") },
+            title,
+            isLive ? String(localized: "Live") : nil,
+            subtitle,
+        ]
+        .compactMap { $0 }
+        .joined(separator: ", ")
+    }
+}
+
 private struct SearchMatchRow: View {
     @Environment(\.colorScheme) private var colorScheme
     let match: V3Match
@@ -408,9 +588,18 @@ private struct SearchThumbnail: View {
 
     var body: some View {
         AsyncImage(url: url) { image in
-            image
-                .resizable()
-                .aspectRatio(contentMode: isCircular ? .fill : .fit)
+            if isCircular {
+                image
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+            } else {
+                // Saved logos can be a single theme's variant (a favourite keeps the
+                // one it was starred with), so a white mark would vanish on a light row.
+                image
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .logoContrast(for: url?.absoluteString)
+            }
         } placeholder: {
             Image(systemName: placeholderSymbol)
                 .foregroundStyle(.secondary)

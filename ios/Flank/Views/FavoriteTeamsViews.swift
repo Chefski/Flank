@@ -38,8 +38,11 @@ struct FavoriteTeamsSection: View {
     var body: some View {
         Section {
             if store.teams.isEmpty {
-                Label("Tap the star on a team's page to follow it.", systemImage: "star")
-                    .foregroundStyle(.secondary)
+                Label(
+                    "Tap the star on a team's page to follow it. Open a team from Search, Rankings or a match.",
+                    systemImage: "star"
+                )
+                .foregroundStyle(.secondary)
             } else {
                 ForEach(store.teams) { team in
                     NavigationLink {

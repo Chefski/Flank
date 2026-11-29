@@ -69,6 +69,7 @@ struct EventDetailView: View {
             // Match rows take missing logos from the event's own team lists before
             // asking the API for each match.
             .environment(\.teamLogoDirectory, viewModel.teamLogoDirectory)
+            .environment(\.matchCardHidesEventName, true)
         }
         .navigationTitle(viewModel.detail?.name ?? fallbackName)
         .navigationBarTitleDisplayMode(.inline)
@@ -86,9 +87,10 @@ struct EventDetailView: View {
         }
         .task(id: "\(selectedSection.rawValue)-\(reloadToken)") {
             switch selectedSection {
-            case .matches: await viewModel.fetchMatches()
+            // The overview leads with the event's live and next matches.
+            case .overview, .matches: await viewModel.fetchMatches()
             case .stats: await viewModel.fetchStats()
-            case .overview, .stages: break
+            case .stages: break
             }
         }
         .task(id: "\(selectedStage ?? "")-\(reloadToken)") {
@@ -101,7 +103,7 @@ struct EventDetailView: View {
         async let detail: Void = viewModel.fetchDetail()
         switch selectedSection {
         case .overview:
-            break
+            await viewModel.fetchMatches(force: true)
         case .stages:
             if let selectedStage {
                 await viewModel.fetchStage(selectedStage, force: true)
@@ -121,7 +123,9 @@ struct EventDetailView: View {
         switch selectedSection {
         case .overview:
             detailGate { detail in
-                EventOverviewSection(detail: detail)
+                EventOverviewSection(detail: detail, matches: viewModel.matches) {
+                    selectedSection = .matches
+                }
             }
         case .stages:
             detailGate { detail in
@@ -306,7 +310,7 @@ private struct EventHeaderCard: View {
             facts.append(Fact(title: String(localized: "Prize pool"), value: prize, symbol: "dollarsign.circle"))
         }
         if let location = detail.location?.nilIfBlank {
-            let flag = countryFlag(detail.regionCode).map { "\($0) " } ?? ""
+            let flag = eventRegionFlag(detail.regionCode).map { "\($0) " } ?? ""
             facts.append(Fact(title: String(localized: "Location"), value: flag + location, symbol: "mappin.and.ellipse"))
         }
         return facts
@@ -414,12 +418,63 @@ private struct EventSectionHeader: View {
 // MARK: - Overview
 
 private struct EventOverviewSection: View {
+    /// Upcoming matches shown before "All matches".
+    private static let nextUpLimit = 2
+
     let detail: V3EventDetail
+    let matches: [V3Match]
+    let showAllMatches: () -> Void
 
     private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
 
+    private var liveMatches: [V3Match] {
+        matches.filter { $0.status == .live }
+    }
+
+    /// The soonest scheduled matches; ones without a start time keep VLR.GG's order, last.
+    private var nextMatches: [V3Match] {
+        let scheduled = matches.enumerated().filter { $0.element.status == .scheduled }
+        return scheduled
+            .sorted { lhs, rhs in
+                switch (lhs.element.startsAt, rhs.element.startsAt) {
+                case let (left?, right?): left < right
+                case (.some, nil): true
+                case (nil, .some): false
+                case (nil, nil): lhs.offset < rhs.offset
+                }
+            }
+            .prefix(Self.nextUpLimit)
+            .map(\.element)
+    }
+
     var body: some View {
-        if detail.prizes.isEmpty && detail.teams.isEmpty {
+        let live = liveMatches
+        let next = nextMatches
+
+        if !live.isEmpty {
+            EventSectionHeader(title: "Live now", count: live.count)
+            ForEach(live) { match in
+                LiveMatchTab(match: match)
+            }
+        }
+
+        if !next.isEmpty {
+            EventSectionHeader(title: "Next up")
+            ForEach(next) { match in
+                EventScheduledMatchCard(match: match)
+            }
+        }
+
+        if !live.isEmpty || !next.isEmpty {
+            Button(action: showAllMatches) {
+                Label("All matches", systemImage: "list.bullet")
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+        }
+
+        if detail.prizes.isEmpty && detail.teams.isEmpty && live.isEmpty && next.isEmpty {
             ContentUnavailableView(
                 "No event details yet",
                 systemImage: "trophy",
@@ -491,12 +546,12 @@ private struct EventOverviewSection: View {
                     Text(entry.team.name)
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .truncationMode(.tail)
                     if let qualification = entry.qualification?.nilIfBlank {
                         Text(qualification)
                             .font(.caption2)
                             .foregroundStyle(.secondary)
-                            .lineLimit(2)
+                            .lineLimit(1)
                     }
                 }
                 Spacer(minLength: 0)
@@ -563,48 +618,51 @@ private struct EventStageContent: View {
 private struct EventGroupCard: View {
     let group: V3EventGroup
 
-    private static let numberColumn: CGFloat = 44
+    private static let recordColumn: CGFloat = 42
+    private static let differentialColumn: CGFloat = 38
 
     var body: some View {
-        EventCard(title: Text(verbatim: group.name)) {
+        EventCard(title: group.displayName.map { Text(verbatim: $0) } ?? Text("Standings")) {
             VStack(spacing: 8) {
-                HStack(spacing: 8) {
+                HStack(spacing: 6) {
                     Text("#")
-                        .frame(width: 22, alignment: .leading)
+                        .frame(width: 20, alignment: .leading)
                     Text("Team")
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Text("W–L").frame(width: Self.numberColumn, alignment: .trailing)
-                    Text("Maps").frame(width: Self.numberColumn, alignment: .trailing)
-                    Text("RD").frame(width: Self.numberColumn, alignment: .trailing)
+                    if showsSeries {
+                        Text("W–L").frame(width: Self.recordColumn, alignment: .trailing)
+                    }
+                    Text("Maps").frame(width: Self.recordColumn, alignment: .trailing)
+                    Text("RD").frame(width: Self.differentialColumn, alignment: .trailing)
                 }
-                .font(.caption.weight(.semibold))
+                .font(.caption2.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
 
                 ForEach(Array(group.teams.enumerated()), id: \.offset) { _, row in
+                    let standing = row.standing
                     Divider()
                     EventTeamLink(team: row.team) {
-                        HStack(spacing: 8) {
+                        HStack(spacing: 6) {
                             Text("\(row.rank)")
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(rankColor(row.state))
-                                .frame(width: 22, alignment: .leading)
+                                .frame(width: 20, alignment: .leading)
                             HStack(spacing: 8) {
                                 MatchTeamLogo(team: row.team, matchID: nil, teamPosition: 0, size: 22)
                                 Text(row.team.name)
+                                    .font(.subheadline)
                                     .lineLimit(1)
-                                    .minimumScaleFactor(0.8)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            Text(pair(row.seriesWins, row.seriesLosses))
-                                .frame(width: Self.numberColumn, alignment: .trailing)
-                            Text(pair(row.mapsWon, row.mapsLost))
-                                .frame(width: Self.numberColumn, alignment: .trailing)
-                            Text(row.roundDifferential.map(signed) ?? "–")
-                                .frame(width: Self.numberColumn, alignment: .trailing)
+                            if showsSeries {
+                                numberCell(record(standing.series), width: Self.recordColumn)
+                                    .fontWeight(.semibold)
+                            }
+                            numberCell(record(standing.maps), width: Self.recordColumn)
+                            numberCell(standing.roundDifferential.map(signed) ?? "–", width: Self.differentialColumn)
+                                .foregroundStyle(differentialColor(standing.roundDifferential))
                         }
-                        .font(.subheadline)
-                        .monospacedDigit()
                         .opacity(row.state == .eliminated ? 0.55 : 1)
                     }
                     .accessibilityElement(children: .combine)
@@ -612,6 +670,21 @@ private struct EventGroupCard: View {
                 }
             }
         }
+    }
+
+    /// Hidden when no row has a series record, e.g. against an API that couldn't read it.
+    private var showsSeries: Bool {
+        group.teams.contains { $0.standing.series != nil }
+    }
+
+    /// One number column. Never wraps: an unexpectedly long value shrinks instead.
+    private func numberCell(_ text: String, width: CGFloat) -> some View {
+        Text(text)
+            .font(.footnote)
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .frame(width: width, alignment: .trailing)
     }
 
     private func rankColor(_ state: V3EventGroupTeamState) -> Color {
@@ -622,9 +695,14 @@ private struct EventGroupCard: View {
         }
     }
 
-    private func pair(_ first: Int?, _ second: Int?) -> String {
-        guard let first, let second else { return "–" }
-        return "\(first)–\(second)"
+    private func differentialColor(_ value: Int?) -> Color {
+        guard let value, value != 0 else { return .secondary }
+        return value > 0 ? .green : .red
+    }
+
+    private func record(_ record: V3EventGroupTeam.Record?) -> String {
+        guard let record else { return "–" }
+        return "\(record.won)–\(record.lost)"
     }
 
     private func signed(_ value: Int) -> String {
@@ -632,11 +710,15 @@ private struct EventGroupCard: View {
     }
 
     private func accessibilityLabel(_ row: V3EventGroupTeam) -> String {
+        let standing = row.standing
         var parts = ["\(row.rank)", row.team.name]
-        if let wins = row.seriesWins, let losses = row.seriesLosses {
-            parts.append(String(localized: "\(wins) wins, \(losses) losses"))
+        if let series = standing.series {
+            parts.append(String(localized: "\(series.won) wins, \(series.lost) losses"))
         }
-        if let diff = row.roundDifferential {
+        if let maps = standing.maps {
+            parts.append(String(localized: "maps \(maps.won) to \(maps.lost)"))
+        }
+        if let diff = standing.roundDifferential {
             parts.append(String(localized: "round difference \(signed(diff))"))
         }
         switch row.state {
