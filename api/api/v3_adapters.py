@@ -139,10 +139,15 @@ def optional_datetime(value) -> datetime | None:
 
 
 def _pair(value) -> tuple[int | None, int | None]:
+    """Two non-negative counts such as ``6–1``, ``90-49`` or ``3/5``.
+
+    Every pair parsed here is a count, so a hyphen is a separator, not a sign:
+    ``90-49`` is (90, 49), never (90, -49).
+    """
     text = nullable_text(value)
     if text is None:
         return None, None
-    parts = re.findall(r"[+-]?\d+", text)
+    parts = re.findall(r"\d+", text)
     return (
         optional_int(parts[0]) if parts else None,
         optional_int(parts[1]) if len(parts) > 1 else None,
@@ -524,8 +529,15 @@ def _group_team(source: dict) -> V3GroupTeam:
         maps_lost=maps_lost,
         rounds_won=rounds_won,
         rounds_lost=rounds_lost,
-        round_differential=optional_int(source.get("round_differential")),
+        round_differential=_round_differential(source.get("round_differential"), rounds_won, rounds_lost),
     )
+
+
+def _round_differential(value, rounds_won: int | None, rounds_lost: int | None) -> int | None:
+    differential = optional_int(value)
+    if differential is None and rounds_won is not None and rounds_lost is not None:
+        return rounds_won - rounds_lost
+    return differential
 
 
 def adapt_event_detail(source: dict) -> V3EventDetail:
@@ -607,7 +619,8 @@ def adapt_event_detail(source: dict) -> V3EventDetail:
         groups.append(
             V3EventGroup(
                 id=entity_id(item.get("id")),
-                name=nullable_text(item.get("name")) or "Unknown",
+                # Released app builds require a name, so an unnamed group stays non-null.
+                name=nullable_text(item.get("name")) or "Standings",
                 teams=group_teams,
                 matches=group_matches,
             )

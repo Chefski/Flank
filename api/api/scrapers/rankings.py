@@ -48,6 +48,17 @@ def _extract_ranked_team_name(item) -> str:
     return _normalize_text(raw_text)
 
 
+_TEAM_HREF_ID = re.compile(r"/team/(\d+)(?:/|$)")
+
+
+def _extract_ranked_team_id(team_link) -> int | None:
+    """Extract the VLR team id from the ranked team's link (``/team/1034/nrg``)."""
+    if not team_link:
+        return None
+    match = _TEAM_HREF_ID.search(team_link.attributes.get("href", "") or "")
+    return int(match.group(1)) if match else None
+
+
 def _extract_last_played_summary(item) -> tuple[str, str, str]:
     """Extract last-played time, opponent label, and opponent logo."""
     last_match = item.css_first("a.rank-item-last")
@@ -125,6 +136,8 @@ def _parse_rankings(html) -> list[dict]:
             {
                 "rank": rank,
                 "team": team,
+                # Additive: older app builds ignore it; newer ones open the profile by id.
+                "team_id": _extract_ranked_team_id(team_link),
                 "country": country,
                 "rating": rating,
                 "streak": streak,

@@ -560,3 +560,49 @@ async def test_v3_match_detail_passes_light_through(client, monkeypatch, query, 
     assert seen == [light]
     # The edge keys on the full URL, so light and full payloads never mix.
     assert "public" in resp.headers["cache-control"]
+
+
+
+def test_event_group_adapter_names_unnamed_groups_and_derives_round_differential():
+    detail = adapt_event_detail(
+        {
+            "event": {"event_id": "78", "name": "Example", "url": "https://www.vlr.gg/event/78", "calendar": {}},
+            "groups": [
+                {
+                    "id": "",
+                    "name": "",
+                    "teams": [
+                        {
+                            "rank": 1,
+                            "id": "10",
+                            "name": "Alpha",
+                            "url": "https://www.vlr.gg/team/10/alpha",
+                            "state": "active",
+                            "record": "3–0",
+                            "maps": "6/1",
+                            "rounds": "90/49",
+                            "round_differential": "",
+                        }
+                    ],
+                    "matches": [],
+                }
+            ],
+        }
+    )
+
+    group = detail.groups[0]
+    assert group.name == "Standings"
+    team = group.teams[0]
+    assert (team.series_wins, team.series_losses) == (3, 0)
+    assert (team.maps_won, team.maps_lost, team.rounds_won, team.rounds_lost) == (6, 1, 90, 49)
+    assert team.round_differential == 41
+
+
+def test_count_pairs_treat_a_hyphen_as_a_separator():
+    from api.v3_adapters import _pair
+
+    assert _pair("90-49") == (90, 49)
+    assert _pair("6–1") == (6, 1)
+    assert _pair("3 / 5") == (3, 5)
+    assert _pair("") == (None, None)
+    assert _pair("7") == (7, None)

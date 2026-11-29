@@ -4,6 +4,7 @@ from selectolax.lexbor import LexborHTMLParser as HTMLParser
 
 from api.scrapers.rankings import (
     _extract_last_played_summary,
+    _extract_ranked_team_id,
     _extract_ranked_team_name,
     vlr_rankings,
 )
@@ -111,6 +112,7 @@ async def test_vlr_rankings_preserves_current_output_shape(monkeypatch):
                 {
                     "rank": "1",
                     "team": "NRG",
+                    "team_id": 1034,
                     "country": "United States",
                     "rating": "1916",
                     "streak": "1L",
@@ -149,3 +151,12 @@ def test_rankings_helpers_fall_back_to_structured_text_nodes():
         "vs. Evil Geniuses",
         "",
     )
+
+
+def test_ranked_team_id_comes_from_the_team_link():
+    row = HTMLParser(FALLBACK_ROW_HTML).css_first("div.rank-item")
+    assert _extract_ranked_team_id(row.css_first("a.rank-item-team")) == 1
+
+    no_href = HTMLParser('<a class="rank-item-team">X</a>').css_first("a")
+    assert _extract_ranked_team_id(no_href) is None
+    assert _extract_ranked_team_id(None) is None

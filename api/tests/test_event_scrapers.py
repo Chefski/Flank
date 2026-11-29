@@ -10,6 +10,7 @@ from fastapi import HTTPException
 
 import api.scrapers.events as events_module
 from api.scrapers.event_detail import (
+    _parse_event_groups,
     _parse_event_stages,
     _parse_event_teams,
     _parse_prizes,
@@ -268,6 +269,38 @@ def test_parse_standings_names_each_group_of_a_multi_group_stage():
     ]
 
 
+
+# Trimmed from vlr.gg/event/3233 (VCT 2027: EMEA Kickoff - Europe Qualifier Playoffs,
+# swiss-stage view): wins, losses and ties are separate td.mod-record cells.
+SWISS_GROUP_HTML = f"""
+<div style=" margin-bottom: 22px;">
+    <div class="wf-label mod-large">
+        Swiss Stage
+    </div>
+    <div class="event-group mod-fullwidth">
+        {_group_table("", [
+            _group_row("/team/14478/eintracht-frankfurt", "Eintracht Frankfurt", "Germany", 3, 0, 0, (6, 1), (90, 49), "+41"),
+            _group_row("/team/14461/bar-a-esports", "Barça eSports", "Spain", 3, 1, 0, (7, 3), (118, 91), "+27"),
+        ])}
+    </div>
+</div>
+"""
+
+
+def test_parse_event_groups_reads_series_record_cells_and_shifts_no_columns():
+    groups = _parse_event_groups(parse_html(SWISS_GROUP_HTML))
+
+    assert groups[0]["name"] == "Swiss Stage"
+    first = groups[0]["teams"][0]
+    assert first["name"] == "Eintracht Frankfurt"
+    assert (first["record"], first["maps"], first["rounds"], first["round_differential"]) == (
+        "3–0",
+        "6/1",
+        "90/49",
+        "+41",
+    )
+
+
 STANDINGS_PTABLE_HTML = """
 <div class="wf-card">
     <div class="wf-label mod-large">Swiss Stage</div>
@@ -492,3 +525,18 @@ async def test_live_events_fall_back_to_the_last_good_list_on_pushback(monkeypat
     client.responses["https://www.vlr.gg"] = FakeResponse(429)
     assert await events_module.vlr_events(upcoming=False, completed=False, live=True) == good
     cache_manager.clear_all()
+
+
+def test_group_row_stats_reads_one_combined_record_cell():
+    from selectolax.lexbor import LexborHTMLParser
+
+    from api.scrapers.event_detail import _group_row_stats
+
+    row = LexborHTMLParser(
+        "<table><tr>"
+        '<td class="mod-record">3–0</td>'
+        '<td class="mod-stat">6/1</td><td class="mod-stat">90/49</td><td class="mod-stat">+41</td>'
+        "</tr></table>"
+    ).css_first("tr")
+
+    assert _group_row_stats(row) == ("3–0", "6/1", "90/49", "+41")

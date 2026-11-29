@@ -280,11 +280,33 @@ def _parse_group_match(item) -> dict:
     }
 
 
+def _group_row_stats(row) -> tuple[str, str, str, str]:
+    """(record, maps, rounds, round differential) text for one group-table row.
+
+    vlr.gg puts series wins, losses and ties in separate ``td.mod-record`` cells,
+    followed by ``td.mod-stat`` cells for maps, rounds and the differential. Older
+    pages put the "W–L" record in the first ``td.mod-stat`` instead.
+    """
+    stats = [extract_text_content(cell) for cell in row.css("td.mod-stat")]
+    records = [extract_text_content(cell) for cell in row.css("td.mod-record")]
+    if len(records) >= 2:
+        record = f"{records[0]}–{records[1]}"
+    elif len(records) == 1:
+        # One combined "3–0" record cell; the mod-stat cells are maps, rounds, Δ.
+        record = records[0]
+    else:
+        record, stats = (stats[0] if stats else ""), stats[1:]
+    stats += [""] * (3 - len(stats))
+    return record, stats[0], stats[1], stats[2]
+
+
 def _parse_event_groups(html: HTMLParser) -> list[dict]:
     """Parse current ``event-group`` standings and their embedded schedules."""
     groups: list[dict] = []
     for group in html.css(".event-group"):
-        title = extract_text_content(group.css_first("th.mod-title"))
+        # A single-group stage leaves th.mod-title empty; name it after the stage
+        # label above it ("Swiss Stage", "Round Robin") instead.
+        title = extract_text_content(group.css_first("th.mod-title")) or _preceding_label(group)
         expand = group.css_first(".group-expand-btn")
         group_id = expand.attributes.get("data-group-id", "") if expand else ""
         teams: list[dict] = []
@@ -303,7 +325,7 @@ def _parse_event_groups(html: HTMLParser) -> list[dict]:
             if region:
                 name = name.removesuffix(region).strip()
             logo = row.css_first(".event-group-team-logo")
-            stats = row.css("td.mod-stat")
+            record, maps, rounds, differential = _group_row_stats(row)
             classes = row.attributes.get("class", "")
             state = "advanced" if "mod-adv" in classes else "eliminated" if "mod-elim" in classes else "active"
             teams.append(
@@ -316,10 +338,10 @@ def _parse_event_groups(html: HTMLParser) -> list[dict]:
                         logo.attributes.get("src", "") if logo else ""
                     ),
                     "state": state,
-                    "record": extract_text_content(stats[0]) if len(stats) > 0 else "",
-                    "maps": extract_text_content(stats[1]) if len(stats) > 1 else "",
-                    "rounds": extract_text_content(stats[2]) if len(stats) > 2 else "",
-                    "round_differential": extract_text_content(stats[3]) if len(stats) > 3 else "",
+                    "record": record,
+                    "maps": maps,
+                    "rounds": rounds,
+                    "round_differential": differential,
                     "url": build_full_url(href),
                 }
             )
