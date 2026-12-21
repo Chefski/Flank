@@ -6,10 +6,10 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
 dependencies = [
-    "httpx==0.28.1",
+    "httpx==0.29.0",
     "cachetools==7.2.8",
-    "uvicorn==0.54.0",
-    "fastapi==0.162.4",
+    "uvicorn==0.56.0",
+    "fastapi==0.165.2",
     "selectolax==1.0.2",
     "tzdata>=2024.1; sys_platform == 'win32'",
 ]
@@ -17,7 +17,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest==9.2.0",
-    "pytest-asyncio==1.4.1.post1",
+    "pytest-asyncio==1.5.0",
     "pytest-cov==7.1.0",
     "pip-audit",
     "ruff",
