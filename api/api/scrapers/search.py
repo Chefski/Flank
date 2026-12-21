@@ -13,7 +13,6 @@ from utils.html_parsers import extract_text_content, normalize_image_url, parse_
 from utils.http_client import fetch_with_retries, get_http_client
 from utils.id_mapper import id_mapper
 
-
 # A result row's ``data-acp`` attribute is a type letter followed by the vlr.gg
 # id, e.g. "p9" (player), "t2" (team), "e2766" (event), "g99" (event series).
 # It is the only reliable id source for a series, whose link can be a vanity

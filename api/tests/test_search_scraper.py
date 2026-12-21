@@ -33,6 +33,21 @@ def _section(label: str, *rows: str) -> str:
     </div>"""
 
 
+# Built outside SEARCH_HTML because comments inside f-string replacement
+# fields need Python 3.12+, and the API supports 3.11.
+_EVENTS_SECTION = _section(
+    "Events",
+    _row("/event/2283/valorant-champions-2025", "e2283", "Valorant Champions 2025",
+         sub="Sep 12 – Oct 5, 2025", chip="Completed"),
+    _row("/search/r/event/2284/idx", "", "Legacy redirect link"),
+    _row("/event/2285/no-name", "e2285", ""),
+    # A malformed data-acp falls back to the link.
+    _row("/event/2286/bad-acp", "e0", "Bad data-acp"),
+    # No link at all: the hit keeps its id but gets no url.
+    _row("", "e2287", "No link"),
+)
+
+
 SEARCH_HTML = f"""
 <html><body>
   <div class="header-search"><form action="/search/"><input name="q"></form></div>
@@ -53,15 +68,7 @@ SEARCH_HTML = f"""
                        chip="Completed"),
                   _row("/series/89/vct-partner-series-2026", "", "VCT Partner Series 2026"),
                   _row("/vct-2027", "", "Series with no usable id"))}
-        {_section("Events",
-                  _row("/event/2283/valorant-champions-2025", "e2283", "Valorant Champions 2025",
-                       sub="Sep 12 – Oct 5, 2025", chip="Completed"),
-                  _row("/search/r/event/2284/idx", "", "Legacy redirect link"),
-                  _row("/event/2285/no-name", "e2285", ""),
-                  # A malformed data-acp falls back to the link.
-                  _row("/event/2286/bad-acp", "e0", "Bad data-acp"),
-                  # No link at all: the hit keeps its id but gets no url.
-                  _row("", "e2287", "No link"))}
+        {_EVENTS_SECTION}
       </div>
     </div>
   </div>
