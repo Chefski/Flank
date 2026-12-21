@@ -622,7 +622,7 @@ GET /v2/event/2124?stage=playoffs
 Cross-entity search for players, teams, and events.
 **Params:** `q` (required) | **Cache:** 5 min
 
-Every hit in `results.events` carries `type`, either `"event"` (a single event; its `id` is an event id) or `"series"` (an event series such as "Valorant Champions Tour"; its `id` is not an event id), and `url`, the absolute vlr.gg URL of the result.
+Every hit in `results.events` carries `type`, either `"event"` (a single event; its `id` is an event id) or `"series"` (an event series such as "Valorant Champions Tour"; its `id` is not an event id), and `url`, the absolute vlr.gg URL of the result. `description` is the hit's subline (a player's real name, an event's date range) and `tag` its status chip ("Completed", "Upcoming", "Coach"); either may be empty.
 
 ```
 GET /v2/search?q=tenz
@@ -637,11 +637,11 @@ GET /v2/search?q=tenz
     "segments": {
       "query": "tenz",
       "results": {
-        "players": [{ "id": "9", "name": "TenZ", "img": "https://owcdn.net/img/...", "description": "", "tag": "" }],
-        "teams": [{ "id": "16647", "name": "TenZ and Friends", "img": "https://...", "description": "", "tag": "(inactive)" }],
+        "players": [{ "id": "9", "name": "TenZ", "img": "https://owcdn.net/img/...", "description": "Tyson Ngo", "tag": "" }],
+        "teams": [{ "id": "20543", "name": "Team TenZ", "img": "https://www.vlr.gg/img/vlr/tmp/vlr.png", "description": "", "tag": "" }],
         "events": [
-          { "id": "2283", "name": "Valorant Champions 2025", "img": "https://owcdn.net/img/...", "description": "", "tag": "", "type": "event", "url": "https://www.vlr.gg/search/r/event/2283/idx" },
-          { "id": "14", "name": "Valorant Champions Tour", "img": "https://owcdn.net/img/...", "description": "", "tag": "", "type": "series", "url": "https://www.vlr.gg/search/r/eventgroup/14/idx" }
+          { "id": "2766", "name": "Valorant Champions 2026", "img": "https://owcdn.net/img/...", "description": "Sep 24 – Oct 18, 2026", "tag": "Completed", "type": "event", "url": "https://www.vlr.gg/event/2766/valorant-champions-2026" },
+          { "id": "86", "name": "Valorant Champions Tour 2026", "img": "https://owcdn.net/img/...", "description": "Jan 15 – Oct 18, 2026", "tag": "Completed", "type": "series", "url": "https://www.vlr.gg/vct-2026" }
         ]
       }
     }

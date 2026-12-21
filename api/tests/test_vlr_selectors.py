@@ -711,12 +711,14 @@ PAGE_CHECKS: ClassVar[list[PageCheck]] = [
             ".wf-card",
         ],
         required=[
-            ".search-item",
-            ".search-item-title",
+            "a.sr-row",
+            ".sr-name",
         ],
         optional=[
-            ".search-item-desc",
-            ".search-item-thumb img",
+            "a.sr-row[data-acp]",
+            ".sr-sub",
+            ".sr-chip",
+            "img.sr-thumb",
         ],
     ),
     # --- Team sub-pages ---------------------------------------------------

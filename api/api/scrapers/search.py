@@ -14,34 +14,52 @@ from utils.http_client import fetch_with_retries, get_http_client
 from utils.id_mapper import id_mapper
 
 
-def _extract_id_from_search_href(href: str) -> str:
-    """Extract numeric ID from a search redirect href like /search/r/player/9/idx."""
-    if not href:
-        return ""
-    parts = [p for p in href.strip("/").split("/") if p.isdigit()]
-    return parts[0] if parts else ""
+# A result row's ``data-acp`` attribute is a type letter followed by the vlr.gg
+# id, e.g. "p9" (player), "t2" (team), "e2766" (event), "g99" (event series).
+# It is the only reliable id source for a series, whose link can be a vanity
+# path such as /vct-2026.
+_ACP_TYPES = {"p": "player", "t": "team", "e": "event", "g": "series"}
+
+def _is_positive_id(value: str) -> bool:
+    return value.isdigit() and int(value) > 0
 
 
-# Search result types that are event series rather than single events. vlr.gg
-# links a series hit as /search/r/eventgroup/<id>/...
-_SERIES_TYPES = frozenset({"eventgroup", "series"})
+# Path heads of a result link: direct entity pages (/player/9/tenz) and the
+# older search redirects (/search/r/eventgroup/14/idx).
+_HREF_TYPES = {
+    "player": "player",
+    "team": "team",
+    "event": "event",
+    "series": "series",
+    "eventgroup": "series",
+}
 
 
-def _infer_type_from_href(href: str) -> str:
-    """Infer entity type from the search redirect URL path.
+def _type_and_id_from_acp(acp: str) -> tuple[str, str]:
+    """Read (type, id) from a row's data-acp value, or ("", "") if unusable."""
+    acp = acp.strip()
+    entity_type = _ACP_TYPES.get(acp[:1], "")
+    entity_id = acp[1:]
+    if not entity_type or not _is_positive_id(entity_id):
+        return "", ""
+    return entity_type, entity_id
 
-    /search/r/player/9/idx  → player
-    /search/r/team/16647/idx → team
-    /search/r/event/...      → event
-    /search/r/eventgroup/... → eventgroup (an event series)
+
+def _type_and_id_from_href(href: str) -> tuple[str, str]:
+    """Read (type, id) from a result link, or ("", "") if unusable.
+
+    /player/9/tenz              → ("player", "9")
+    /series/89/vct-partner-...  → ("series", "89")
+    /search/r/eventgroup/14/idx → ("series", "14")
+    /vct-2026                   → ("", "")
     """
-    if not href:
-        return "unknown"
-    parts = href.strip("/").split("/")
-    for i, part in enumerate(parts):
-        if part == "r" and i + 1 < len(parts):
-            return parts[i + 1]  # e.g., "player", "team", "event"
-    return "unknown"
+    parts = [p for p in href.split("?")[0].strip("/").split("/") if p]
+    if len(parts) >= 3 and parts[:2] == ["search", "r"]:
+        parts = parts[2:]
+    if len(parts) < 2 or not _is_positive_id(parts[1]):
+        return "", ""
+    entity_type = _HREF_TYPES.get(parts[0], "")
+    return (entity_type, parts[1]) if entity_type else ("", "")
 
 
 @handle_scraper_errors
@@ -70,53 +88,51 @@ async def vlr_search(query: str) -> dict:
         teams: list[dict] = []
         events: list[dict] = []
 
-        # Result cards: all .wf-card elements except the search form (.mod-dark)
-        for card in html.css(".wf-card"):
-            cls = card.attributes.get("class", "")
-            if "mod-dark" in cls:
-                continue  # skip search form card
+        # Each hit is an a.sr-row inside a per-type section (Players, Teams,
+        # Series, Events).
+        for row in html.css("a.sr-row"):
+            href = row.attributes.get("href") or ""
+            entity_type, entity_id = _type_and_id_from_acp(row.attributes.get("data-acp") or "")
+            if not entity_type:
+                entity_type, entity_id = _type_and_id_from_href(href)
+            if not entity_type:
+                continue
 
-            items = card.css(".search-item")
-            for item in items:
-                href = item.attributes.get("href", "")
-                entity_type = _infer_type_from_href(href)
-                entity_id = _extract_id_from_search_href(href)
+            name_elem = row.css_first(".sr-name")
+            name = extract_text_content(name_elem) if name_elem else ""
+            if not name:
+                continue
 
-                name_elem = item.css_first(".search-item-title")
-                name = extract_text_content(name_elem) if name_elem else ""
+            desc_elem = row.css_first(".sr-sub")
+            desc = extract_text_content(desc_elem) if desc_elem else ""
 
-                desc_elem = item.css_first(".search-item-desc")
-                desc = extract_text_content(desc_elem) if desc_elem else ""
+            img_elem = row.css_first("img.sr-thumb")
+            img = normalize_image_url(img_elem.attributes.get("src") or "") if img_elem else ""
 
-                img_elem = item.css_first(".search-item-thumb img")
-                img = normalize_image_url(img_elem.attributes.get("src", "")) if img_elem else ""
+            # Status chip next to the name: "Completed", "Upcoming", "Coach", ...
+            tag_elem = row.css_first(".sr-chip")
+            tag = extract_text_content(tag_elem) if tag_elem else ""
 
-                # Tags (inactive, etc.) are inline spans within the title
-                tag = ""
-                if name_elem:
-                    tag_span = name_elem.css_first("span")
-                    if tag_span:
-                        tag = extract_text_content(tag_span)
+            entry = {
+                "id": entity_id,
+                "name": name,
+                "img": img,
+                "description": desc,
+                "tag": tag,
+            }
 
-                entry = {
-                    "id": entity_id,
-                    "name": name,
-                    "img": img,
-                    "description": desc,
-                    "tag": tag,
-                }
-
-                if entity_type == "player":
-                    players.append(entry)
-                elif entity_type == "team":
-                    teams.append(entry)
-                    id_mapper.register_team(name, entity_id)
-                elif entity_type == "event" or entity_type in _SERIES_TYPES:
-                    kind = "event" if entity_type == "event" else "series"
-                    events.append({**entry, "type": kind, "url": urljoin(VLR_BASE_URL, href)})
-                    if kind == "event":
-                        # A series id is not an event id; never map a name to it.
-                        id_mapper.register_event(name, entity_id)
+            if entity_type == "player":
+                players.append(entry)
+            elif entity_type == "team":
+                teams.append(entry)
+                id_mapper.register_team(name, entity_id)
+            else:
+                # No link means no url: joining "" would point at the vlr.gg homepage.
+                url = urljoin(VLR_BASE_URL, href) if href.strip() else ""
+                events.append({**entry, "type": entity_type, "url": url})
+                if entity_type == "event":
+                    # A series id is not an event id; never map a name to it.
+                    id_mapper.register_event(name, entity_id)
 
         data = {
             "data": {
