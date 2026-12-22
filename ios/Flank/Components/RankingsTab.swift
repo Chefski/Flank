@@ -9,6 +9,7 @@ import SwiftUI
 
 struct RankingsTab: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private static let fallbackColor = Color(red: 0.35, green: 0.35, blue: 0.35)
 
     @State private var primaryTeamColor: Color
@@ -64,7 +65,7 @@ struct RankingsTab: View {
     private var row: some View {
         HStack(spacing: 14) {
             Text(team.rank)
-                .font(.system(size: 17, weight: .bold).monospacedDigit())
+                .font(.body.weight(.bold).monospacedDigit())
                 .frame(minWidth: 24, alignment: .leading)
             AsyncImage(
                 url: VLRAPI.imageURL(from: logo),
@@ -88,11 +89,11 @@ struct RankingsTab: View {
                 }
             }
             Text(team.team)
-                .font(.system(size: 17, weight: .semibold))
-                .lineLimit(1)
+                .font(.headline)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
             Spacer(minLength: 8)
             Text(team.record)
-                .font(.system(size: 17, weight: .semibold).monospacedDigit())
+                .font(.headline.monospacedDigit())
                 .foregroundStyle(.secondary)
             Image(systemName: "chevron.right")
                 .font(.footnote.weight(.semibold))

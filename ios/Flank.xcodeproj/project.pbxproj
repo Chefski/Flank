@@ -49,7 +49,6 @@
 		4774E5372BD6A452009D9E4C /* NewsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4774E5362BD6A452009D9E4C /* NewsView.swift */; };
 		4774E5392BD6A45B009D9E4C /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4774E5382BD6A45B009D9E4C /* SettingsView.swift */; };
 		4774E53B2BD6A49C009D9E4C /* NewsTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4774E53A2BD6A49C009D9E4C /* NewsTab.swift */; };
-		479B27402BDE6FFD0005CAEF /* UIImageColors in Frameworks */ = {isa = PBXBuildFile; productRef = 479B273F2BDE6FFD0005CAEF /* UIImageColors */; };
 		47AF05E12BD6B55100DC4128 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47AF05E02BD6B55100DC4128 /* HomeView.swift */; };
 		47C02EEF2C298D0D00A093B3 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 47C02EEE2C298D0D00A093B3 /* Localizable.xcstrings */; };
 		47D203632C596082008C33BA /* FlagEmojis.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47D203622C596082008C33BA /* FlagEmojis.swift */; };
@@ -137,7 +136,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				A15086802F26082600000001 /* PostHog in Frameworks */,
-				479B27402BDE6FFD0005CAEF /* UIImageColors in Frameworks */,
 				470C1DFE2C69A2DD00ED8D29 /* LookingGlassUI in Frameworks */,
 				4774E5112BD6A1D5009D9E4C /* FluidGradient in Frameworks */,
 				4774E5142BD6A1DC009D9E4C /* BetterSafariView in Frameworks */,
@@ -290,7 +288,6 @@
 				A15086802F26082600000003 /* PostHog */,
 				4774E5102BD6A1D5009D9E4C /* FluidGradient */,
 				4774E5132BD6A1DC009D9E4C /* BetterSafariView */,
-				479B273F2BDE6FFD0005CAEF /* UIImageColors */,
 				470C1DFD2C69A2DD00ED8D29 /* LookingGlassUI */,
 			);
 			productName = Flank;
@@ -347,7 +344,6 @@
 				A15086802F26082600000002 /* XCRemoteSwiftPackageReference "posthog-ios" */,
 				4774E50F2BD6A1D5009D9E4C /* XCRemoteSwiftPackageReference "FluidGradient" */,
 				4774E5122BD6A1DC009D9E4C /* XCRemoteSwiftPackageReference "BetterSafariView" */,
-				479B273E2BDE6FFD0005CAEF /* XCRemoteSwiftPackageReference "UIImageColors" */,
 				470C1DFC2C69A2DD00ED8D29 /* XCRemoteSwiftPackageReference "LookingGlassUI" */,
 			);
 			productRefGroup = 4774E4FF2BD6A1BC009D9E4C /* Products */;
@@ -747,14 +743,6 @@
 				minimumVersion = 2.4.2;
 			};
 		};
-		479B273E2BDE6FFD0005CAEF /* XCRemoteSwiftPackageReference "UIImageColors" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/jathu/UIImageColors";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 2.2.0;
-			};
-		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -777,11 +765,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 4774E5122BD6A1DC009D9E4C /* XCRemoteSwiftPackageReference "BetterSafariView" */;
 			productName = BetterSafariView;
-		};
-		479B273F2BDE6FFD0005CAEF /* UIImageColors */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 479B273E2BDE6FFD0005CAEF /* XCRemoteSwiftPackageReference "UIImageColors" */;
-			productName = UIImageColors;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

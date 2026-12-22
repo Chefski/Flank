@@ -64,19 +64,20 @@ struct RankingsView: View {
                                         )
                                     } label: {
                                         HStack {
-                                            Image(region.image)
+                                            Image(decorative: region.image)
                                                 .resizable()
                                                 .aspectRatio(contentMode: .fill)
                                                 .frame(width: 23, height: 23)
                                                 .clipped()
                                             Text(region.name)
-                                                .font(.system(size: 17, weight: .semibold))
+                                                .font(.headline)
                                                 .foregroundStyle(.primary)
                                         }
                                         .padding(.horizontal, 21)
                                         .padding(.vertical, 10)
                                     }
                                     .buttonStyle(.plain)
+                                    .accessibilityAddTraits(selectedRegion == region.id ? .isSelected : [])
                                     .glassEffect(
                                         .regular
                                             .tint(selectedRegion == region.id ? region.color.opacity(0.25) : nil)

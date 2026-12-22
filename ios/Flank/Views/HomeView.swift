@@ -14,6 +14,7 @@ struct HomeView: View {
     @State private var lastTrackedSearchContext = ""
     @AppStorage("matchesFavoritesOnly") private var favoritesOnly = false
     @Environment(\.scenePhase) private var scenePhase
+    @ScaledMetric(relativeTo: .title2) private var tabTitleSize: CGFloat = 24
 
     private var favorites: FavoriteTeamsStore { .shared }
 
@@ -224,7 +225,9 @@ struct HomeView: View {
             Analytics.track(.filterChanged(surface: "matches", filter: "list", value: title.lowercased()))
         } label: {
             Text(title)
-                .font(.system(size: 24, weight: .semibold, design: .default))
+                .font(.system(size: tabTitleSize, weight: .semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
                 .foregroundStyle(selectedTab == title ? .primary : .secondary)
                 .frame(minHeight: 44)
         }
