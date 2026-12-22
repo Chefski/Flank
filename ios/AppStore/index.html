@@ -18,13 +18,13 @@ body.o h1{color:#1a1714}body.o p{color:#3a2408}
 <script>
 // callout: src [x,y,w,h] in capture px, r = corner radius in capture px, w = output width, cx/cy = output centre
 const S=[
- {o:1,img:'maps',h:'Every match.<br>Every map.',p:'Scores, maps and results from pro Valorant',c:[{s:[48,372,1110,574],r:74,w:1224}]},
- {img:'replay-map',h:'Replay it round&nbsp;by&nbsp;round',p:'Every kill, with player positions on the map',c:[{s:[102,1270,860,560],r:44,w:1224,cy:1500},{img:'replay-timeline',s:[102,1664,1002,452],r:46,w:1224,cy:2300}]},
- {img:'stats',h:'Stats for every&nbsp;player',p:'Rating, ACS, K/D/A and more on each map',c:[{s:[102,1424,1002,445],r:54,w:1224}]},
- {img:'rounds',h:'See how each round&nbsp;was&nbsp;won',p:'Eliminations, detonations and defuses',c:[{s:[102,1540,1002,312],r:56,w:1224,pad:44}]},
- {img:'bracket',h:'Follow the whole&nbsp;bracket',p:'Standings, playoffs and results in one place',c:[{s:[95,2112,1016,250],r:56,w:1224,pad:36,dy:-40}]},
- {img:'team-maps',h:'Know every map&nbsp;pool',p:'Every team’s win rates on attack and defence',c:[{s:[96,1926,1014,236],r:56,w:1224,pad:44,bg:'#202020'}]},
- {img:'settings',h:'Never miss your&nbsp;team',p:'Get a reminder before your favourites play',c:[{s:[48,961,1110,311],r:78,w:1224}]},
+ {o:1,img:'maps',h:'Every match.<br>Every map.',p:'Scores, maps and results from pro Valorant',c:[{s:[48,372,1110,577],r:74,w:1224}]},
+ {img:'replay-map',h:'Replay it round&nbsp;by&nbsp;round',p:'Every kill, with player positions on the map',c:[{s:[102,1276,860,560],r:44,w:1224,cy:1500},{img:'replay-timeline',s:[102,1833,1002,456],r:46,w:1224,cy:2300}]},
+ {img:'stats',h:'Stats for every&nbsp;player',p:'Rating, ACS, K/D/A and more on each map',c:[{s:[102,1429,1002,447],r:54,w:1224}]},
+ {img:'rounds',h:'See how each round&nbsp;was&nbsp;won',p:'Eliminations, detonations and defuses',c:[{s:[102,1546,1002,314],r:56,w:1224,pad:44}]},
+ {img:'bracket',h:'Follow the whole&nbsp;bracket',p:'Standings, playoffs and results in one place',c:[{s:[95,1946,1016,258],r:56,w:1224,pad:36,dy:-40}]},
+ {img:'team-maps',h:'Know every map&nbsp;pool',p:'Every team’s win rates on attack and defence',c:[{s:[96,1930,1014,238],r:56,w:1224,pad:44,bg:'#202020'}]},
+ {img:'settings',h:'Never miss your&nbsp;team',p:'Get a reminder before your favourites play',c:[{s:[48,992,1110,311],r:78,w:1224}]},
  {img:'rankings',h:'Team rankings by&nbsp;region',p:'See who’s on top, from Europe to Brazil',c:[{s:[48,984,1110,212],r:60,w:1224,dy:-76},{s:[48,1221,1110,212],r:60,w:1224,dy:-6},{s:[48,1458,1110,212],r:60,w:1224,dy:64}]},
 ];
 const i=+new URLSearchParams(location.search).get('i')||0,d=S[i],$=q=>document.querySelector(q);
