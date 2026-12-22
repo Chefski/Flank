@@ -8,6 +8,7 @@ from selectolax.lexbor import LexborHTMLParser as HTMLParser
 
 from api.scrapers.event_detail import _parse_event_brackets, _parse_event_groups
 from api.v3_adapters import adapt_event_detail
+from tests.test_vlr_selectors import PAGE_CHECKS, PageData, grade_page
 
 FIXTURES = Path(__file__).parent / "fixtures"
 TBD = {"id": "", "name": "TBD", "logo": "", "score": "", "is_winner": False}
@@ -236,3 +237,25 @@ def test_group_standings_still_parse(fixture, group_id, first, last):
     assert tuple(group["teams"][-1][key] for key in fields) == last
     assert len(group["matches"]) == 2
     assert {group["matches"][0]["team1"]["score"], group["matches"][0]["team2"]["score"]} <= {"0", "1", "2"}
+
+
+@pytest.mark.parametrize(
+    ("label", "fixture", "redesign"),
+    [
+        ("event_detail", "event_2977_double_elimination.html", ("bk-", "brk-")),
+        ("event_detail", "event_2977_double_elimination.html", ("top:", "inset-block-start:")),
+        ("event_round_robin", "event_2977_round_robin.html", ("event-group", "stage-group")),
+        ("event_swiss", "event_2282_swiss.html", ("mod-record", "mod-series")),
+    ],
+)
+def test_live_selector_check_notices_a_redesign(label, fixture, redesign):
+    check = next(pc for pc in PAGE_CHECKS if pc.label == label)
+    assert len(check.urls) == 1, "a second layout could hide a break in the first"
+    header = '<div class="event-header"><div class="event-header-main"><h1 class="event-header-main-title">E</h1></div></div>'
+
+    def failed(markup: str) -> bool:
+        return grade_page(check, [PageData(url=check.urls[0], tree=HTMLParser(header + markup))])["failed"]
+
+    markup = _load(fixture)
+    assert not failed(markup)
+    assert failed(markup.replace(*redesign))
