@@ -288,6 +288,25 @@ async def discover_player_ids(client: httpx.AsyncClient) -> list[str]:
 # exactly like a layout break (see the module docstring and #183).
 _TEAM_URL = f"{VLR_BASE_URL}/team/2/sentinels"
 
+# Standings and embedded schedules, common to every group layout.
+_EVENT_GROUP_SELECTORS = [
+    ".event-group .event-group-block tbody tr",
+    ".event-group th.mod-title",
+    ".event-group .group-expand-btn[data-group-id]",
+    ".event-group tr.mod-adv",
+    ".event-group tr.mod-elim",
+    ".event-group td.mod-stat",
+    ".event-group a.event-group-team .event-group-team-name",
+    ".event-group a.event-group-team .event-group-team-region",
+    ".event-group .event-group-team-logo",
+    "table.wf-table.mod-group thead th",
+    ".event-group a.event-group-series-match .team .team-name",
+    ".event-group a.event-group-series-match .team.mod-winner",
+    ".event-group a.event-group-series-match .score-left",
+    ".event-group a.event-group-series-match .score-right",
+    ".event-group a.event-group-series-match .ss-name.mod-full",
+]
+
 PAGE_CHECKS: ClassVar[list[PageCheck]] = [
     # --- Homepage ---------------------------------------------------------
     PageCheck(
@@ -549,7 +568,9 @@ PAGE_CHECKS: ClassVar[list[PageCheck]] = [
     # --- Event detail -----------------------------------------------------
     PageCheck(
         label="event_detail",
-        urls=[f"{VLR_BASE_URL}/event/2977"],
+        # A finished playoff stage, so its markup only changes when vlr.gg's
+        # template does.
+        urls=[f"{VLR_BASE_URL}/event/2977/-/playoffs"],
         source="api/scrapers/event_detail.py",
         anchors=[
             ".event-header",
@@ -557,6 +578,17 @@ PAGE_CHECKS: ClassVar[list[PageCheck]] = [
         ],
         required=[
             "h1.event-header-main-title",
+            # Brackets. Required, not anchors: a page without any anchor is
+            # skipped as a partial render, which would hide the next redesign.
+            ".bk-bracket .bk-label[style*='left:'][style*='top:']",
+            ".bk-bracket .bk-cell[data-key][data-col][style*='left:'][style*='top:']",
+            ".bk-cell a.bk-item[href]",
+            ".bk-item .bk-team[data-team-id]",
+            ".bk-team.mod-winner",
+            ".bk-team .bk-team-name span",
+            ".bk-team .bk-team-name img",
+            ".bk-team .bk-team-score",
+            ".bk-item .bk-status[data-utc-ts]",
         ],
         optional=[
             ".event-header-thumb img",
@@ -570,6 +602,23 @@ PAGE_CHECKS: ClassVar[list[PageCheck]] = [
             ".event-team-players-item",
             ".wf-label",
         ],
+    ),
+    # --- Event group standings --------------------------------------------
+    # Round-robin and Swiss stages render different tables. Each gets its own
+    # check, because a selector found on either page would pass for both.
+    PageCheck(
+        label="event_round_robin",
+        urls=[f"{VLR_BASE_URL}/event/2977/-/group-stage"],
+        source="api/scrapers/event_detail.py",
+        anchors=[".event-header"],
+        required=[*_EVENT_GROUP_SELECTORS, ".event-group td.mod-stat:nth-child(6)"],
+    ),
+    PageCheck(
+        label="event_swiss",
+        urls=[f"{VLR_BASE_URL}/event/2282/-/swiss-stage"],
+        source="api/scrapers/event_detail.py",
+        anchors=[".event-header"],
+        required=[*_EVENT_GROUP_SELECTORS, ".event-group td.mod-record"],
     ),
     # --- Player profile ---------------------------------------------------
     PageCheck(

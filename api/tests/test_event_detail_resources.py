@@ -5,7 +5,6 @@ from selectolax.lexbor import LexborHTMLParser as HTMLParser
 import api.scrapers.event_detail as detail_mod
 import api.scrapers.event_resources as resources_mod
 from api.scrapers.event_detail import (
-    _parse_bracket_match,
     _parse_calendar_links,
     _parse_event_brackets,
     _parse_event_groups,
@@ -94,15 +93,16 @@ DETAIL_HTML = """
       <span class="ss-name mod-full">Week 1</span><span>Bo3</span>
     </a>
   </div>
-  <div class="bracket-container mod-upper">
-    <div class="bracket-col"><div class="bracket-col-label">Upper Final</div>
-      <a class="bracket-item" href="/888/final" title="Winners vs. Losers">
-        <div class="bracket-item-team mod-first mod-winner" data-team-id="10"><div class="bracket-item-team-name"><span>Winners</span></div><div class="bracket-item-team-score">3</div></div>
-        <div class="bracket-item-team" data-team-id="20"><div class="bracket-item-team-name"><span>Losers</span></div><div class="bracket-item-team-score">1</div></div>
-        <div class="bracket-item-status" data-utc-ts="1786003200"><span>9:00 am</span><i class="fa fa-video-camera"></i></div>
+  <div class="bk-bracket"><div class="bk-canvas">
+    <div class="bk-label" style="left: 0px; top: 0px; width: 144px;">Upper Final</div>
+    <div class="bk-cell" data-key="111" data-col="0" style="left: 0px; top: 26px;">
+      <a class="bk-item" href="/888/final" title="Winners vs. Losers">
+        <div class="bk-team mod-first mod-winner" data-team-id="10"><div class="bk-team-name"><span>Winners</span></div><div class="bk-team-score">3</div></div>
+        <div class="bk-team mod-loser" data-team-id="20"><div class="bk-team-name"><span>Losers</span></div><div class="bk-team-score">1</div></div>
+        <div class="bk-status moment-tz-convert" data-utc-ts="1786003200"><div><span></span>9:00 am, Aug 6</div></div>
       </a>
     </div>
-  </div>
+  </div></div>
   <div class="wf-card event-team">
     <a class="event-team-name" href="/team/10/winners">Winners</a>
     <img class="event-team-players-mask-team" src="//cdn.test/team.png">
@@ -244,13 +244,6 @@ def test_prizes_skip_earlier_dark_cards_and_teams_skip_placeholders():
     assert team["logo"] == "https://cdn.test/team.png"
     assert team["players"] == [{"id": "100", "name": "Ace", "flag": "us"}]
     assert team["qualification_url"].endswith("/event/9/test/group-stage")
-
-
-def test_bracket_match_handles_tbd_slots():
-    item = HTMLParser('<a class="bracket-item" href="/1/tbd"><div class="bracket-item-team"></div></a>').css_first("a")
-    parsed = _parse_bracket_match(item)
-    assert parsed["team1"]["name"] == "TBD"
-    assert parsed["team2"]["name"] == "TBD"
 
 
 @pytest.mark.parametrize("stage", ["group-stage", "playoffs", "stage-2"])
