@@ -64,7 +64,7 @@ struct VLRAPIConfiguration: Sendable {
     var timeout: TimeInterval
 
     static let production = VLRAPIConfiguration(
-        host: "https://flank-vlr-api.vercel.app",
+        host: FlankAPIHost.production,
         v2Path: "v2",
         v3Path: "v3",
         timeout: 20
@@ -74,7 +74,7 @@ struct VLRAPIConfiguration: Sendable {
     /// `FLANKAPIHost` user default, e.g. launch argument `-FLANKAPIHost http://127.0.0.1:8000`.
     static var current: VLRAPIConfiguration {
         #if DEBUG
-        if let host = UserDefaults.standard.string(forKey: "FLANKAPIHost"), !host.isEmpty {
+        if let host = UserDefaults.standard.string(forKey: FlankAPIHost.overrideKey), !host.isEmpty {
             return VLRAPIConfiguration(host: host)
         }
         #endif
@@ -780,6 +780,11 @@ struct VLRAPIClient: Sendable {
     /// - Parameter page: Only `.results` and `.upcomingExtended` have pages after the
     ///   first. One page per request: the API waits between the pages of a longer range.
     func fetchMatches(query: V3MatchQuery, page: Int = 1) async throws -> [V3Match] {
+        try await fetchMatchList(query: query, page: page).matches
+    }
+
+    /// `isStale` is true when the API repeated an older answer; see `FlankAPIHost.isStale`.
+    func fetchMatchList(query: V3MatchQuery, page: Int = 1) async throws -> (matches: [V3Match], isStale: Bool) {
         var queryItems = [URLQueryItem(name: "q", value: query.rawValue)]
         if page > 1 {
             queryItems.append(URLQueryItem(name: "from_page", value: String(page)))
@@ -790,8 +795,8 @@ struct VLRAPIClient: Sendable {
             path: ["matches"],
             queryItems: queryItems
         )
-        let body: V3Response<[V3Match], V3MatchListMeta> = try await request(url)
-        return body.data
+        let (body, response): (V3Response<[V3Match], V3MatchListMeta>, _) = try await requestWithResponse(url)
+        return (body.data, FlankAPIHost.isStale(response))
     }
 
     /// The match page. `light` skips the per-map performance and economy tabs, which
@@ -839,6 +844,12 @@ struct VLRAPIClient: Sendable {
     /// GETs `url` and decodes the JSON body, mapping transport, HTTP and decoding
     /// failures to `VLRAPIError`.
     func request<Value: Decodable>(_ url: URL) async throws -> Value {
+        try await requestWithResponse(url).value
+    }
+
+    private func requestWithResponse<Value: Decodable>(
+        _ url: URL
+    ) async throws -> (value: Value, response: HTTPURLResponse) {
         var request = URLRequest(url: url)
         request.timeoutInterval = configuration.timeout
         request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -867,7 +878,7 @@ struct VLRAPIClient: Sendable {
         }
 
         do {
-            return try VLRAPI.decoder.decode(Value.self, from: data)
+            return (try VLRAPI.decoder.decode(Value.self, from: data), httpResponse)
         } catch {
             throw VLRAPIError.requestFailed("The VLR API response could not be decoded: \(error.localizedDescription)")
         }

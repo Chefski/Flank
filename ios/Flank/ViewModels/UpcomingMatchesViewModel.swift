@@ -83,7 +83,7 @@ class V3MatchListStore: ObservableObject {
         defer { paging.endRefresh() }
 
         do {
-            let response = try await client.fetchMatches(query: query)
+            let (response, isStale) = try await client.fetchMatchList(query: query)
             try Task.checkCancellation()
             guard let updated = paging.applyFirstPage(
                 response,
@@ -94,7 +94,7 @@ class V3MatchListStore: ObservableObject {
             matches = updated
             state = updated.isEmpty ? .empty : .loaded
             // Only the first page is kept offline.
-            cache.save(response, forKey: cacheKey)
+            cache.save(response, forKey: cacheKey, isStale: isStale)
             if query == .upcoming {
                 MatchReminderScheduler.shared.update(upcoming: response)
             }
