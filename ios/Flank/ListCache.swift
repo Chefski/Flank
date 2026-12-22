@@ -22,6 +22,8 @@ struct ListCache: Sendable {
             directory: caches.appending(path: "ListCache", directoryHint: .isDirectory),
             onSave: MatchWidgetBridge.saveList
         )
+        // First: migrated entries get a new file date, which would pass them off as fresh.
+        MatchWidgetBridge.seedLists(from: cache)
         cache.migrateLegacyEntries(from: .standard)
         return cache
     }()
@@ -33,6 +35,15 @@ struct ListCache: Sendable {
     func load<Value: Decodable>(_ type: Value.Type, forKey key: String) -> Value? {
         guard let data = try? Data(contentsOf: fileURL(forKey: key)) else { return nil }
         return try? VLRAPI.decoder.decode(type, from: data)
+    }
+
+    /// A saved list as stored, and when it was saved.
+    func savedData(forKey key: String) -> (data: Data, savedAt: Date)? {
+        let url = fileURL(forKey: key)
+        guard let data = try? Data(contentsOf: url),
+              let savedAt = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+        else { return nil }
+        return (data, savedAt)
     }
 
     func save<Value: Encodable>(_ value: Value, forKey key: String) {

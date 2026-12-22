@@ -46,8 +46,8 @@ final class MatchWidgetTests: XCTestCase {
     func testMatchesWithoutAStartTimeUseTheCountdown() {
         XCTAssertEqual(start("1h 31m"), .about(now.addingTimeInterval(91 * 60)))
         XCTAssertEqual(start("31m"), .about(now.addingTimeInterval(31 * 60)))
-        XCTAssertEqual(start("5d 2h"), .roughly(text: "5d 2h", earliest: now.addingTimeInterval(122 * 3600)))
-        XCTAssertEqual(start("1mo"), .roughly(text: "1mo", earliest: now.addingTimeInterval(30 * 86_400)))
+        XCTAssertEqual(start("5d 2h"), .roughly(now.addingTimeInterval(122 * 3600)))
+        XCTAssertEqual(start("1mo"), .roughly(now.addingTimeInterval(30 * 86_400)))
         for unreadable in ["", "soon", "5x", "h", "LIVE"] {
             XCTAssertEqual(start(unreadable), .unknown, unreadable)
         }
@@ -82,10 +82,43 @@ final class MatchWidgetTests: XCTestCase {
         let snapshot = live(match(1, teams: [8, 9]))
         XCTAssertEqual(MatchWidgetPicker.live(in: snapshot, favorites: [], at: now.addingTimeInterval(3600)).count, 1)
         XCTAssertTrue(MatchWidgetPicker.live(in: snapshot, favorites: [], at: now.addingTimeInterval(3 * 3600)).isEmpty)
-        XCTAssertEqual(
-            MatchWidgetPicker.changeDates(live: snapshot, upcoming: nil, after: now),
-            [now.addingTimeInterval(MatchWidgetPicker.liveLifetime)]
+        XCTAssertFalse(MatchWidgetPicker.isCurrent(snapshot, at: now.addingTimeInterval(3 * 3600)), "Not \"nothing live\"")
+    }
+
+    func testScoresExpireOnTimeHoweverManyMatchesStartFirst() {
+        let expiry = now.addingTimeInterval(MatchWidgetPicker.liveLifetime)
+        let many = WidgetSnapshot(
+            fetchedAt: now,
+            matches: (1...30).map { match($0, teams: [8, 9], startsIn: Double($0) / 10) }
         )
+        let dates = MatchWidgetPicker.changeDates(live: live(match(99, teams: [8, 9])), upcoming: many, after: now)
+
+        XCTAssertEqual(dates.first, expiry, "Starts hidden behind live scores need no entry")
+        XCTAssertTrue(MatchWidgetPicker.changeDates(live: live(), upcoming: many, after: now).contains(expiry))
+    }
+
+    // MARK: Wording
+
+    func testTomorrowBecomesTodayAtMidnight() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Europe/Dublin"))
+        let evening = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 23, minute: 30)))
+        let midnight = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 23)))
+        let start = WidgetMatchStart.exact(evening.addingTimeInterval(90 * 60))
+
+        XCTAssertTrue(start.text(at: evening, calendar: calendar).hasPrefix("Tomorrow"))
+        XCTAssertTrue(start.text(at: midnight, calendar: calendar).hasPrefix("Today"))
+        XCTAssertTrue(
+            MatchWidgetPicker.changeDates(live: nil, upcoming: nil, after: evening, calendar: calendar).contains(midnight)
+        )
+    }
+
+    func testCountdownInDaysKeepsCountingDown() {
+        let countdown = start("5d 2h")
+        XCTAssertTrue(countdown.text(at: now).contains("5"), countdown.text(at: now))
+        let later = countdown.text(at: now.addingTimeInterval(3 * 86_400))
+        XCTAssertTrue(later.contains("2"), later)
+        XCTAssertEqual(countdown.text(at: now.addingTimeInterval(123 * 3600)), "Starting now")
     }
 
     // MARK: Refreshing
@@ -143,6 +176,28 @@ final class MatchWidgetTests: XCTestCase {
         XCTAssertEqual(saved.first?.startsAt, response.first?.startsAt)
         XCTAssertEqual(saved.first?.display?.relative, "2h 5m")
         XCTAssertEqual(saved.first?.firstTeam?.id, 2)
+    }
+
+    func testListsSavedBeforeTheWidgetsExistedAreCopiedWithTheirAge() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let cache = ListCache(directory: root.appending(path: "ListCache"))
+        cache.save([match(1, teams: [2, 9])], forKey: "v3.matches.live_score")
+        let savedAt = Date(timeIntervalSince1970: 1_700_000_000)
+        try FileManager.default.setAttributes(
+            [.modificationDate: savedAt],
+            ofItemAtPath: root.appending(path: "ListCache/v3.matches.live_score.json").path
+        )
+        let store = WidgetStore(directory: root.appending(path: "Widgets"))
+
+        MatchWidgetBridge.seedLists(from: cache, into: store)
+        XCTAssertEqual(store.snapshot(.live)?.fetchedAt, savedAt)
+        XCTAssertEqual(store.snapshot(.live)?.matches.map(\.id), [1])
+        XCTAssertTrue(MatchWidgetPicker.live(in: store.snapshot(.live), favorites: [], at: now).isEmpty)
+
+        cache.save([match(5, teams: [2, 9])], forKey: "v3.matches.live_score")
+        MatchWidgetBridge.seedLists(from: cache, into: store)
+        XCTAssertEqual(store.snapshot(.live)?.matches.map(\.id), [1], "Only fills a missing list")
     }
 
     func testStoreKeepsTheNewestListAndReportsChanges() {

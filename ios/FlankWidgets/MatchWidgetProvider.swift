@@ -11,7 +11,11 @@ struct MatchWidgetEntry: TimelineEntry {
     let date: Date
     /// Live matches, favourites first. Always empty for the next match widget.
     var live: [WidgetMatch] = []
+    /// A recent answer said no match is live, as opposed to not knowing.
+    var isNothingLive = false
     var next: WidgetMatch?
+    /// False when no upcoming list could be loaded, so a missing `next` means nothing.
+    var hasUpcomingList = true
     var nextStart: WidgetMatchStart = .unknown
     /// When the matches shown were fetched, or nil when nothing could be loaded.
     var updatedAt: Date?
@@ -106,16 +110,17 @@ struct MatchWidgetProvider: TimelineProvider {
             )
         }
         let next = MatchWidgetPicker.next(in: upcoming, favorites: favorites, at: date)
+        let isNothingLive = MatchWidgetPicker.isCurrent(live, at: date)
         return MatchWidgetEntry(
             date: date,
+            isNothingLive: isNothingLive,
             next: next,
+            hasUpcomingList: upcoming != nil,
             nextStart: next.flatMap { match in
                 upcoming.map { WidgetMatchStart(match, fetchedAt: $0.fetchedAt) }
             } ?? .unknown,
             // "Nothing live" is only as recent as the older of the two lists.
-            updatedAt: showsLive
-                ? live.flatMap { live in upcoming.map { min(live.fetchedAt, $0.fetchedAt) } }
-                : upcoming?.fetchedAt
+            updatedAt: [isNothingLive ? live?.fetchedAt : nil, upcoming?.fetchedAt].compactMap { $0 }.min()
         )
     }
 }
@@ -142,7 +147,11 @@ private actor MatchListLoader {
         guard !favorites.isEmpty,
               let snapshot = short.snapshot,
               !MatchWidgetPicker.hasFavorite(in: snapshot, favorites: favorites, at: now) else { return short }
-        let long = await load(.upcomingExtended)
+        // After a failure only look at the saved copy: a second timeout could use up the
+        // time the system gives a widget to refresh.
+        let long = short.failed
+            ? Result(snapshot: WidgetStore.shared.snapshot(.upcomingExtended), failed: true)
+            : await load(.upcomingExtended)
         guard let extended = long.snapshot,
               MatchWidgetPicker.hasFavorite(in: extended, favorites: favorites, at: now) else { return short }
         return long
@@ -169,7 +178,7 @@ private actor MatchListLoader {
             components?.queryItems = [URLQueryItem(name: "q", value: list.rawValue)]
             guard let url = components?.url else { throw URLError(.badURL) }
             var request = URLRequest(url: url)
-            request.timeoutInterval = 15
+            request.timeoutInterval = 8
             request.cachePolicy = .reloadIgnoringLocalCacheData
 
             let (data, response) = try await URLSession.shared.data(for: request)
@@ -215,7 +224,7 @@ private enum LogoLoader {
 
     private static func image(_ url: URL) async -> UIImage? {
         var request = URLRequest(url: url)
-        request.timeoutInterval = 8
+        request.timeoutInterval = 4
         request.cachePolicy = .returnCacheDataElseLoad
         guard let (data, response) = try? await URLSession.shared.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200,

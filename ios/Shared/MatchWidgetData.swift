@@ -122,13 +122,13 @@ enum WidgetMatchStart: Equatable, Sendable {
     case exact(Date)
     /// Worked out from "1h 31m" and when that was fetched, so good to a few minutes.
     case about(Date)
-    /// Only days or weeks are known. `earliest` is for ordering, not for showing.
-    case roughly(text: String, earliest: Date)
+    /// Worked out from "5d 2h" or "2w 5d", so the time of day isn't known.
+    case roughly(Date)
     case unknown
 
     var date: Date? {
         switch self {
-        case .exact(let date), .about(let date), .roughly(_, let date): date
+        case .exact(let date), .about(let date), .roughly(let date): date
         case .unknown: nil
         }
     }
@@ -144,7 +144,46 @@ enum WidgetMatchStart: Equatable, Sendable {
             return
         }
         let date = fetchedAt.addingTimeInterval(interval)
-        self = hasMinutes ? .about(date) : .roughly(text: text, earliest: date)
+        self = hasMinutes ? .about(date) : .roughly(date)
+    }
+
+    /// The start in words, as of `now`: an entry's date, not when the system draws it.
+    func text(at now: Date, calendar: Calendar = .current) -> String {
+        if let date, date <= now { return String(localized: "Starting now") }
+        switch self {
+        case .exact(let date):
+            return String(localized: "\(Self.day(date, now, calendar)), \(Self.time(date, calendar))")
+        case .about(let date):
+            // The countdown is minutes old by the time it arrives; 15:02 means 15:00.
+            let rounded = Date(timeIntervalSince1970: (date.timeIntervalSince1970 / 300).rounded() * 300)
+            return String(localized: "\(Self.day(rounded, now, calendar)), about \(Self.time(rounded, calendar))")
+        case .roughly(let date):
+            if date.timeIntervalSince(now) < 24 * 60 * 60 { return Self.day(date, now, calendar) }
+            let formatter = RelativeDateTimeFormatter()
+            formatter.calendar = calendar
+            return String(localized: "Starts \(formatter.localizedString(for: date, relativeTo: now))")
+        case .unknown:
+            return String(localized: "Time to be confirmed")
+        }
+    }
+
+    private static func time(_ date: Date, _ calendar: Calendar) -> String {
+        date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, calendar: calendar, timeZone: calendar.timeZone))
+    }
+
+    private static func day(_ date: Date, _ now: Date, _ calendar: Calendar) -> String {
+        let days = calendar.dateComponents(
+            [.day],
+            from: calendar.startOfDay(for: now),
+            to: calendar.startOfDay(for: date)
+        ).day
+        switch days {
+        case 0: return String(localized: "Today")
+        case 1: return String(localized: "Tomorrow")
+        default:
+            let style = Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone)
+            return date.formatted(style.weekday(.abbreviated).day().month(.abbreviated))
+        }
     }
 
     /// Reads VLR.GG's countdowns: "31m", "1h 31m", "5d 2h", "2w 5d", "1mo".
@@ -282,26 +321,41 @@ enum MatchWidgetPicker {
 
     /// Live matches with favourite teams' first, otherwise in the API's order.
     static func live(in snapshot: WidgetSnapshot?, favorites: [FavoriteTeam], at date: Date) -> [WidgetMatch] {
-        guard let snapshot, date.timeIntervalSince(snapshot.fetchedAt) < liveLifetime else { return [] }
+        guard let snapshot, isCurrent(snapshot, at: date) else { return [] }
         let matcher = FavoriteTeamMatcher(favorites)
         let live = snapshot.matches.filter { $0.status == "live" }
         return live.filter { $0.involvesFavorite(matcher) } + live.filter { !$0.involvesFavorite(matcher) }
     }
 
+    /// Whether `snapshot` is recent enough to say what is, or isn't, live.
+    static func isCurrent(_ snapshot: WidgetSnapshot?, at date: Date) -> Bool {
+        guard let snapshot else { return false }
+        return date.timeIntervalSince(snapshot.fetchedAt) < liveLifetime
+    }
+
     /// When the widget's content changes without new data: a match starts and the next one
-    /// takes its place, or saved scores become too old to call live.
-    static func changeDates(live: WidgetSnapshot?, upcoming: WidgetSnapshot?, after now: Date) -> [Date] {
-        let horizon = now.addingTimeInterval(12 * 60 * 60)
-        var dates: [Date] = []
-        if let upcoming {
-            dates += upcoming.matches.compactMap { match in
-                WidgetMatchStart(match, fetchedAt: upcoming.fetchedAt).date?.addingTimeInterval(startGrace)
-            }
+    /// takes its place, the live list becomes too old to go by, or "tomorrow" becomes
+    /// "today". These have to be planned, as the next refresh can be late or fail.
+    static func changeDates(
+        live: WidgetSnapshot?,
+        upcoming: WidgetSnapshot?,
+        after now: Date,
+        calendar: Calendar = .current
+    ) -> [Date] {
+        var starts = (upcoming?.matches ?? []).compactMap { match in
+            upcoming.flatMap { WidgetMatchStart(match, fetchedAt: $0.fetchedAt).date }?.addingTimeInterval(startGrace)
         }
-        if let live, live.matches.contains(where: { $0.status == "live" }) {
-            dates.append(live.fetchedAt.addingTimeInterval(liveLifetime))
+        let today = calendar.startOfDay(for: now)
+        var always = (1...2).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
+        if let live {
+            let expiry = live.fetchedAt.addingTimeInterval(liveLifetime)
+            always.append(expiry)
+            // Upcoming matches are hidden until the scores expire.
+            if !self.live(in: live, favorites: [], at: now).isEmpty { starts.removeAll { $0 <= expiry } }
         }
-        return Array(Set(dates.filter { $0 > now && $0 < horizon }).sorted().prefix(10))
+        let horizon = now.addingTimeInterval(48 * 60 * 60)
+        let nearestStarts = Set(starts.filter { $0 > now && $0 < horizon }).sorted().prefix(10)
+        return Set(nearestStarts + always.filter { $0 > now }).sorted()
     }
 
     /// When to ask the system for a refresh. It allows a widget roughly 40 to 70 a day, so

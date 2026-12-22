@@ -17,7 +17,7 @@ struct FlankWidgetBundle: WidgetBundle {
 struct NextMatchWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "NextMatch", provider: MatchWidgetProvider(showsLive: false)) { entry in
-            MatchWidgetView(entry: entry, showsLive: false)
+            MatchWidgetView(entry: entry)
                 .containerBackground(.background, for: .widget)
         }
         .configurationDisplayName("Next Match")
@@ -29,7 +29,7 @@ struct NextMatchWidget: Widget {
 struct LiveScoresWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "LiveScores", provider: MatchWidgetProvider(showsLive: true)) { entry in
-            MatchWidgetView(entry: entry, showsLive: true)
+            MatchWidgetView(entry: entry)
                 .containerBackground(.background, for: .widget)
         }
         .configurationDisplayName("Live Scores")
@@ -40,7 +40,6 @@ struct LiveScoresWidget: Widget {
 
 struct MatchWidgetView: View {
     let entry: MatchWidgetEntry
-    let showsLive: Bool
 
     @Environment(\.widgetFamily) private var family
 
@@ -67,7 +66,7 @@ struct MatchWidgetView: View {
     private var header: some View {
         HStack(spacing: 5) {
             if entry.live.isEmpty {
-                Text(showsLive && entry.updatedAt != nil ? "Nothing live · Next" : "Next match")
+                Text(entry.isNothingLive ? "Nothing live · Next" : "Next match")
                     .foregroundStyle(.secondary)
             } else {
                 Image(systemName: "circle.fill")
@@ -106,13 +105,15 @@ struct MatchWidgetView: View {
         } else if let next = entry.next {
             MatchTeams(match: next, logos: entry.logos, showsScore: false)
             VStack(alignment: .leading, spacing: 1) {
-                StartText(start: entry.nextStart, now: entry.date)
+                Text(entry.nextStart.text(at: entry.date))
                     .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                 if family != .systemSmall {
                     EventLine(match: next)
                 }
             }
-        } else if entry.updatedAt == nil {
+        } else if !entry.hasUpcomingList {
             Text("Couldn’t load matches. Open Flank to try again.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -216,51 +217,6 @@ private struct EventLine: View {
     }
 }
 
-private struct StartText: View {
-    let start: WidgetMatchStart
-    let now: Date
-
-    var body: some View {
-        Group {
-            switch start {
-            case .exact(let date) where date <= now, .about(let date) where date <= now:
-                Text("Starting now")
-            case .exact(let date):
-                Text("\(day(date)), \(time(date))")
-            case .about(let date):
-                // The countdown is minutes old by the time it arrives; 15:02 means 15:00.
-                let rounded = Date(timeIntervalSince1970: (date.timeIntervalSince1970 / 300).rounded() * 300)
-                Text("\(day(rounded)), about \(time(rounded))")
-            case .roughly(let text, _):
-                Text("In \(text)")
-            case .unknown:
-                Text("Time to be confirmed")
-            }
-        }
-        .lineLimit(1)
-        .minimumScaleFactor(0.75)
-    }
-
-    private func time(_ date: Date) -> String {
-        date.formatted(date: .omitted, time: .shortened)
-    }
-
-    /// Worded for the entry's date, not for when the system happens to draw it.
-    private func day(_ date: Date) -> String {
-        let calendar = Calendar.current
-        let days = calendar.dateComponents(
-            [.day],
-            from: calendar.startOfDay(for: now),
-            to: calendar.startOfDay(for: date)
-        ).day
-        switch days {
-        case 0: return String(localized: "Today")
-        case 1: return String(localized: "Tomorrow")
-        default: return date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-        }
-    }
-}
-
 private struct TeamLogo: View {
     let team: WidgetMatch.Team?
     let logos: [URL: UIImage]
@@ -296,7 +252,7 @@ private struct TeamLogo: View {
     NextMatchWidget()
 } timeline: {
     MatchWidgetEntry.sample(showsLive: false)
-    MatchWidgetEntry(date: .now)
+    MatchWidgetEntry(date: .now, hasUpcomingList: false)
 }
 
 #Preview("Live scores", as: .systemMedium) {
