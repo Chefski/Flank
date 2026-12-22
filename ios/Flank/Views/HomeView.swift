@@ -207,8 +207,17 @@ struct HomeView: View {
 
     private var tabSelector: some View {
         HStack(spacing: 15) {
-            tabButton("Upcoming")
-            tabButton("Results")
+            // Stacked once larger text no longer fits side by side.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 15) {
+                    tabButton("Upcoming")
+                    tabButton("Results")
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    tabButton("Upcoming")
+                    tabButton("Results")
+                }
+            }
             Spacer()
             if !favorites.ids.isEmpty {
                 favoritesFilterButton
@@ -227,7 +236,6 @@ struct HomeView: View {
             Text(title)
                 .font(.system(size: tabTitleSize, weight: .semibold))
                 .lineLimit(1)
-                .minimumScaleFactor(0.5)
                 .foregroundStyle(selectedTab == title ? .primary : .secondary)
                 .frame(minHeight: 44)
         }

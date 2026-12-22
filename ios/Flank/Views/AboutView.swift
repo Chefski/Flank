@@ -71,7 +71,6 @@ struct AboutView: View {
             Spacer()
                 .frame(height: 40)
             Text("Made with 🍀 by \nPatryk Radziszewski in 🇮🇪")
-                .multilineTextAlignment(.center)
                 .font(.subheadline)
             Spacer()
             Text("Data provided by")
@@ -88,6 +87,7 @@ struct AboutView: View {
             .accessibilityLabel("VLR.GG")
             .accessibilityHint("Opens VLR.GG")
         }
+        .multilineTextAlignment(.center)
     }
 }
 

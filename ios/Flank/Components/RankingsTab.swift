@@ -88,13 +88,18 @@ struct RankingsTab: View {
                     primaryTeamColor = color
                 }
             }
-            Text(team.team)
-                .font(.headline)
-                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
-            Spacer(minLength: 8)
-            Text(team.record)
-                .font(.headline.monospacedDigit())
-                .foregroundStyle(.secondary)
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 4) {
+                    teamName
+                    record
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                teamName
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                record
+            }
             Image(systemName: "chevron.right")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.tertiary)
@@ -115,6 +120,17 @@ struct RankingsTab: View {
                 .stroke(.primary.opacity(0.1), lineWidth: 1)
         )
         .contentShape(.rect(cornerRadius: 20))
+    }
+
+    private var teamName: some View {
+        Text(team.team)
+            .font(.headline)
+    }
+
+    private var record: some View {
+        Text(team.record)
+            .font(.headline.monospacedDigit())
+            .foregroundStyle(.secondary)
     }
 
     /// Card tint for a logo's colours; near-black logos get grey so the tint stays visible.
