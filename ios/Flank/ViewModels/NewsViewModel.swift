@@ -80,12 +80,15 @@ struct NewsDaySection: Identifiable, Equatable {
     /// "Today", "Yesterday", the weekday within the past week, otherwise the date.
     func title(now: Date = .now, calendar: Calendar = .current) -> String {
         guard let day else { return String(localized: "Earlier") }
-        let startOfToday = calendar.startOfDay(for: now)
-        let daysAgo = calendar.dateComponents([.day], from: calendar.startOfDay(for: day), to: startOfToday).day
+        // Compares days rather than counting them: where clocks change at midnight, a day
+        // can start at 01:00 and would count as less than one day before the next.
+        let daysAgo = (0...6).first { offset in
+            calendar.date(byAdding: .day, value: -offset, to: now).map { calendar.isDate(day, inSameDayAs: $0) } ?? false
+        }
         if daysAgo == 0 { return String(localized: "Today") }
         if daysAgo == 1 { return String(localized: "Yesterday") }
         let style = Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone)
-        if let daysAgo, (2...6).contains(daysAgo) {
+        if daysAgo != nil {
             return day.formatted(style.weekday(.wide))
         }
         let sameYear = calendar.isDate(day, equalTo: now, toGranularity: .year)

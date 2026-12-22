@@ -878,6 +878,22 @@ final class CardAndNewsFormattingTests: XCTestCase {
         XCTAssertNotEqual(title("2026-10-01"), title("2025-10-01"))
     }
 
+    /// Santiago's clocks go forward at midnight, so 6 September 2026 starts at 01:00.
+    func testNewsSectionTitlesAcrossMidnightClockChange() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Santiago")!
+        let day = try XCTUnwrap(newsSummary(id: 1, date: "2026-09-06").publishedDay(in: calendar))
+        let section = NewsDaySection(day: day, articles: [])
+        func title(onSeptember dayOfMonth: Int) throws -> String {
+            let now = DateComponents(year: 2026, month: 9, day: dayOfMonth, hour: 12)
+            return section.title(now: try XCTUnwrap(calendar.date(from: now)), calendar: calendar)
+        }
+
+        XCTAssertEqual(try title(onSeptember: 6), "Today")
+        XCTAssertEqual(try title(onSeptember: 7), "Yesterday")
+        XCTAssertNotEqual(try title(onSeptember: 8), "Yesterday")
+    }
+
     /// The user's calendar on a Thai device: the year is 2569 for Gregorian 2026.
     func testNewsDatesStayGregorianOnBuddhistCalendar() throws {
         var calendar = Calendar(identifier: .buddhist)
