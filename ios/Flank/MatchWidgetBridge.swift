@@ -10,7 +10,7 @@ import WidgetKit
 /// Copies what the widgets need into the App Group: favourite teams and the match lists the
 /// app loads. Copies only, so the app's own data stays where it was.
 enum MatchWidgetBridge {
-    private static let hasNewMatches = Mutex(false)
+    private static let hasNewLists = Mutex(false)
     /// `V3MatchListStore` saves its lists under this and the query's name.
     private static let keyPrefix = "v3.matches."
 
@@ -42,14 +42,15 @@ enum MatchWidgetBridge {
               let list = WidgetMatchList(rawValue: String(key.dropFirst(keyPrefix.count))),
               let matches = try? WidgetMatchDecoder.savedList(data) else { return }
         if WidgetStore.shared.save(WidgetSnapshot(fetchedAt: .now, matches: matches), as: list) {
-            hasNewMatches.withLock { $0 = true }
+            hasNewLists.withLock { $0 = true }
         }
     }
 
     /// Called when the app leaves the foreground, so live scores polled every 30 seconds
-    /// cost one reload rather than one each.
-    static func reloadIfMatchesChanged() {
-        let changed = hasNewMatches.withLock { value in
+    /// cost one reload rather than one each. Unchanged matches count too: the widgets show
+    /// when their data was updated.
+    static func reloadIfListsChanged() {
+        let changed = hasNewLists.withLock { value in
             defer { value = false }
             return value
         }

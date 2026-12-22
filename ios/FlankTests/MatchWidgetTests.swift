@@ -223,14 +223,14 @@ final class MatchWidgetTests: XCTestCase {
         XCTAssertEqual(cache.load([WidgetMatch].self, forKey: "v3.matches.live_score")?.map(\.id), [1])
     }
 
-    func testStoreKeepsTheNewestListAndReportsChanges() {
+    func testStoreKeepsTheNewestList() {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = WidgetStore(directory: directory)
         let first = WidgetSnapshot(fetchedAt: now, matches: [match(1, teams: [2, 9])])
 
         XCTAssertTrue(store.save(first, as: .live))
-        XCTAssertFalse(store.save(WidgetSnapshot(fetchedAt: now.addingTimeInterval(30), matches: first.matches), as: .live))
+        XCTAssertTrue(store.save(WidgetSnapshot(fetchedAt: now.addingTimeInterval(30), matches: first.matches), as: .live))
         XCTAssertEqual(store.snapshot(.live)?.fetchedAt, now.addingTimeInterval(30))
         XCTAssertFalse(store.save(WidgetSnapshot(fetchedAt: now, matches: []), as: .live), "Older than the saved list")
         XCTAssertEqual(store.snapshot(.live)?.matches.map(\.id), [1])

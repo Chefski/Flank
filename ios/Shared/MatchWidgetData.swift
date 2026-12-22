@@ -276,12 +276,11 @@ struct WidgetStore: Sendable {
         return try? JSONDecoder().decode(WidgetSnapshot.self, from: data)
     }
 
-    /// Returns whether the saved matches changed. Never replaces a newer list.
+    /// Returns whether it was saved. Never replaces a newer list.
     @discardableResult
     func save(_ snapshot: WidgetSnapshot, as list: WidgetMatchList) -> Bool {
         guard let directory, let url = url(list) else { return false }
-        let previous = self.snapshot(list)
-        if let previous, previous.fetchedAt > snapshot.fetchedAt { return false }
+        if let previous = self.snapshot(list), previous.fetchedAt > snapshot.fetchedAt { return false }
         guard let data = try? JSONEncoder().encode(snapshot) else { return false }
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -289,7 +288,7 @@ struct WidgetStore: Sendable {
         } catch {
             return false
         }
-        return previous?.matches != snapshot.matches
+        return true
     }
 
     private func url(_ list: WidgetMatchList) -> URL? {

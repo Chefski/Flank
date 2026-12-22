@@ -31,7 +31,7 @@ struct FlankApp: App {
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             guard phase == .active else {
-                MatchWidgetBridge.reloadIfMatchesChanged()
+                MatchWidgetBridge.reloadIfListsChanged()
                 return
             }
             Task { await MatchReminderScheduler.shared.reconcile() }
