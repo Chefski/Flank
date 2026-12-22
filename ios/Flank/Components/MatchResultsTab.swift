@@ -29,7 +29,7 @@ struct MatchResultsTab: View {
                         .foregroundStyle(.tertiary)
                     score(match.secondTeam, position: 1)
                 }
-                .font(.system(.title, design: .rounded, weight: .bold))
+                .font(.title.bold())
                 .monospacedDigit()
 
                 Text("Final")

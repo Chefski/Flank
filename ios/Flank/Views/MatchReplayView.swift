@@ -172,7 +172,7 @@ struct MatchReplayView: View {
             HStack(spacing: 12) {
                 ReplayTeamScore(slot: .team1, round: round, teamInfo: teamInfo)
                 Text("–")
-                    .font(.system(.title, design: .rounded, weight: .bold))
+                    .font(.title.bold())
                     .foregroundStyle(.tertiary)
                     .accessibilityHidden(true)
                 ReplayTeamScore(slot: .team2, round: round, teamInfo: teamInfo)
@@ -678,7 +678,7 @@ private struct ReplayTeamScore: View {
                         .background(ReplayPalette.color(for: slot).opacity(0.15), in: Capsule())
                 }
                 Text(score.map(String.init) ?? "–")
-                    .font(.system(.title, design: .rounded, weight: .bold))
+                    .font(.title.bold())
                     .monospacedDigit()
                     .foregroundStyle(isWinner || round.winner == .unknown ? .primary : .secondary)
             }
@@ -1058,7 +1058,7 @@ private struct ReplayPlot: View {
                 drawCross(at: place(victimPoint), size: 8, color: color(current.victimSlot), in: &context)
                 if let victim = current.victim, !victim.isEmpty {
                     context.draw(
-                        Text(victim).font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary),
+                        Text(victim).font(.allo(fixedSize: 9).bold()).foregroundStyle(.secondary),
                         at: CGPoint(x: place(victimPoint).x, y: place(victimPoint).y + 13)
                     )
                 }
@@ -1085,7 +1085,7 @@ private struct ReplayPlot: View {
                     )
                 }
                 context.draw(
-                    Text(player.player).font(.system(size: 9, weight: isActor ? .bold : .medium)).foregroundStyle(.primary),
+                    Text(player.player).font(.allo(fixedSize: 9).weight(isActor ? .bold : .medium)).foregroundStyle(.primary),
                     at: CGPoint(x: center.x, y: center.y - radius - 7)
                 )
             }

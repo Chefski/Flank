@@ -1129,7 +1129,7 @@ private struct EventPlayerStatRow: View {
 
             VStack(alignment: .trailing, spacing: 1) {
                 Text(sort.formatted(stats))
-                    .font(.system(.title3, design: .rounded, weight: .bold))
+                    .font(.title3.bold())
                     .monospacedDigit()
                 Text(sort.title)
                     .font(.caption2.weight(.semibold))
