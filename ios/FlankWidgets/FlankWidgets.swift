@@ -131,7 +131,8 @@ struct MatchWidgetView: View {
         if let updatedAt = entry.updatedAt {
             // A date too once the time alone would read as today's.
             let isToday = Calendar.current.isDate(updatedAt, inSameDayAs: entry.date)
-            Text("Updated \(updatedAt, format: isToday ? .dateTime.hour().minute() : .dateTime.day().month().hour().minute())")
+            // Formatted here: the system would redraw a live date in its own size and clock style.
+            Text("Updated \(updatedAt.formatted(isToday ? .dateTime.hour().minute() : .dateTime.day().month().hour().minute()))")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -160,8 +161,8 @@ private struct MatchTeams: View {
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
+                .frame(maxWidth: .infinity, alignment: .leading)
             if showsScore {
-                Spacer(minLength: 4)
                 Text(team?.score.map(String.init) ?? "–")
                     .font(.system(.title3, design: .rounded, weight: .bold))
                     .monospacedDigit()
