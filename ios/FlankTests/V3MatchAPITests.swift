@@ -943,7 +943,7 @@ final class CardAndNewsFormattingTests: XCTestCase {
             context.fill(CGRect(x: 0, y: 60, width: 100, height: 40))
         }
 
-        let colors = try XCTUnwrap(LogoAnalysis(data: XCTUnwrap(image.pngData()))).colors
+        let colors = try XCTUnwrap(LogoAnalysis(data: XCTUnwrap(image.pngData()))?.colors)
 
         var red: CGFloat = 1, green: CGFloat = 1, blue: CGFloat = 0
         XCTAssertEqual(colors.background?.getRed(&red, green: &green, blue: &blue, alpha: nil), true)
@@ -961,7 +961,9 @@ final class CardAndNewsFormattingTests: XCTestCase {
             _ = LogoAnalysis(data: png.prefix(length))
         }
         // Nothing visible to sample, but still a valid image.
-        XCTAssertEqual(LogoAnalysis(data: try XCTUnwrap(logo(.clear).pngData()))?.tone, .balanced)
+        let blank = try XCTUnwrap(LogoAnalysis(data: XCTUnwrap(logo(.clear).pngData())))
+        XCTAssertNil(blank.colors)
+        XCTAssertEqual(blank.tone, .balanced)
     }
 
     func testStatsCardLabelReadsEveryMetricShown() {

@@ -80,7 +80,8 @@ enum LogoColorSampler {
 
 /// Everything the app reads from a logo's pixels, computed from one small bitmap.
 struct LogoAnalysis: Sendable, Equatable {
-    let colors: LogoColors
+    /// `nil` when the image has no visible pixels.
+    let colors: LogoColors?
     let tone: LogoTone
 
     /// VLR.GG serves most logos at 200 px, so they are read at their own size and only
@@ -132,14 +133,15 @@ struct LogoAnalysis: Sendable, Equatable {
 /// Picks a logo's dominant colours. Follows the selection rules of the UIImageColors
 /// package the app used before, so card tints keep their look.
 private enum LogoPalette {
-    static func colors(in pixels: [UInt8]) -> LogoColors {
+    static func colors(in pixels: [UInt8]) -> LogoColors? {
         var counts: [RGB: Int] = [:]
+        // Premultiplied values are used as they are, like UIImageColors did.
         for index in stride(from: 0, to: pixels.count, by: 4) where pixels[index + 3] >= 127 {
             let color = RGB(red: pixels[index], green: pixels[index + 1], blue: pixels[index + 2])
             counts[color, default: 0] += 1
         }
 
-        let background = background(from: counts)
+        guard let background = background(from: counts) else { return nil }
         var accents = accents(from: counts, on: background)
         let filler = background.isDark ? RGB(red: 255, green: 255, blue: 255) : RGB(red: 0, green: 0, blue: 0)
         while accents.count < 3 { accents.append(filler) }
@@ -153,9 +155,9 @@ private enum LogoPalette {
 
     /// The most common colour, passing over black and white for a real colour that
     /// covers at least 30% as many pixels.
-    private static func background(from counts: [RGB: Int]) -> RGB {
+    private static func background(from counts: [RGB: Int]) -> RGB? {
         let ranked = counts.sorted { ($0.value, $0.key.packed) > ($1.value, $1.key.packed) }
-        guard let top = ranked.first else { return RGB(red: 0, green: 0, blue: 0) }
+        guard let top = ranked.first else { return nil }
         guard top.key.isBlackOrWhite else { return top.key }
         return ranked
             .prefix { Double($0.value) > Double(top.value) * 0.3 }
