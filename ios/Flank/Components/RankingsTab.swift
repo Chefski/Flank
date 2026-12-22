@@ -47,7 +47,7 @@ struct RankingsTab: View {
 
     var body: some View {
         NavigationLink {
-            RankedTeamProfileView(team: team, source: "rankings")
+            RankedTeamProfileView(team: team)
                 .navigationTransition(.zoom(sourceID: transitionID, in: transitionNamespace))
         } label: {
             row
@@ -146,13 +146,11 @@ struct RankingsTab: View {
 struct RankedTeamProfileView: View {
     @Environment(\.colorScheme) private var colorScheme
     let team: Rankings
-    var source = "rankings"
 
     @State private var teamID: Int?
 
-    init(team: Rankings, source: String = "rankings") {
+    init(team: Rankings) {
         self.team = team
-        self.source = source
         // Known ids open the profile straight away, so the zoom transition doesn't
         // land on the loading view for a frame first.
         _teamID = State(initialValue: team.team_id ?? RankedTeamDirectory.cachedID(for: team.team))
@@ -172,7 +170,7 @@ struct RankedTeamProfileView: View {
     var body: some View {
         Group {
             if let teamID {
-                TeamProfileView(teamID: teamID, name: team.team, logo: team.logo_light ?? team.logo, source: source)
+                TeamProfileView(teamID: teamID, name: team.team, logo: team.logo_light ?? team.logo)
             } else if let failure {
                 failureView(failure)
                     .navigationTitle(team.team)

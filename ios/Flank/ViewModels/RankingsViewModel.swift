@@ -145,7 +145,6 @@ final class ShowRankings: ObservableObject {
 
             guard !response.segments.isEmpty else {
                 if rankings.isEmpty {
-                    Analytics.track(.loadFailed(surface: "rankings", category: .invalidResponse, retryable: true))
                     state = .empty
                 }
                 return
@@ -158,7 +157,7 @@ final class ShowRankings: ObservableObject {
             return
         } catch {
             guard !Task.isCancelled, request == latestRequest else { return }
-            state = .afterFailure(error, hasContent: !rankings.isEmpty, surface: "rankings")
+            state = .afterFailure(error, hasContent: !rankings.isEmpty)
         }
     }
 }

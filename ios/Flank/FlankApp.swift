@@ -13,7 +13,6 @@ struct FlankApp: App {
 
     init() {
         AppFont.configureUIKitAppearance()
-        Analytics.configure()
         MatchReminderScheduler.shared.configure()
     }
 

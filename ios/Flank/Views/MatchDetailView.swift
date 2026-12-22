@@ -66,11 +66,6 @@ final class MatchDetailViewModel: ObservableObject {
         return nil
     }
 
-    private var isShowingStale: Bool {
-        if case .loaded(_, let isStale) = state { return isStale }
-        return false
-    }
-
     /// Seconds until the next automatic refresh, or `nil` when none is needed.
     func autoRefreshDelay(now: Date = Date()) -> TimeInterval? {
         guard let detail = loadedDetail else { return nil }
@@ -83,10 +78,6 @@ final class MatchDetailViewModel: ObservableObject {
     }
 
     func load(forceRefresh: Bool = false) async {
-        let wasStale = isShowingStale
-        let wasFailed: Bool
-        if case .failed = state { wasFailed = true } else { wasFailed = false }
-
         if case .loaded = state {
             // Keep cached content visible while an explicit refresh is in flight.
         } else {
@@ -98,10 +89,6 @@ final class MatchDetailViewModel: ObservableObject {
             try Task.checkCancellation()
             lastFetchFinishedAt = Date()
             isFailing = result.isStale
-            // Report the cached copy once, when the screen falls back to it, not per poll.
-            if result.isStale && !wasStale {
-                Analytics.track(.offlineCachePresented(surface: "match_detail", category: nil))
-            }
             state = .loaded(result.detail, isStale: result.isStale)
         } catch is CancellationError {
             return
@@ -110,15 +97,6 @@ final class MatchDetailViewModel: ObservableObject {
             lastFetchFinishedAt = Date()
             isFailing = true
             let retryable = (error as? VLRAPIError)?.isRetryable ?? true
-            if !wasFailed {
-                Analytics.track(
-                    .loadFailed(
-                        surface: "match_detail",
-                        category: AnalyticsErrorCategory(error),
-                        retryable: retryable
-                    )
-                )
-            }
             state = .failed(
                 message: (error as? LocalizedError)?.errorDescription ?? error.localizedDescription,
                 retryable: retryable
@@ -192,7 +170,6 @@ struct MatchDetailView: View {
     @State private var reloadToken = 0
     @State private var showingCalendarAlert = false
     @State private var calendarAlertMessage = ""
-    @State private var hasTrackedOpen = false
     @State private var heroHeight: CGFloat = 0
     @State private var isSectionPickerPinned = false
     @Namespace private var sectionNamespace
@@ -208,12 +185,10 @@ struct MatchDetailView: View {
 
     private let summary: V3Match?
     private let fallbackURL: String?
-    private let analyticsSource: String
 
     init(match: V3Match, repository: V3MatchDetailRepository = .shared) {
         summary = match
         fallbackURL = match.url
-        analyticsSource = match.source.rawValue
         _viewModel = StateObject(
             wrappedValue: MatchDetailViewModel(matchID: match.id, repository: repository)
         )
@@ -222,12 +197,10 @@ struct MatchDetailView: View {
     init(
         matchID: Int,
         fallbackURL: String? = nil,
-        source: String = "direct",
         repository: V3MatchDetailRepository = .shared
     ) {
         summary = nil
         self.fallbackURL = fallbackURL
-        analyticsSource = source
         _viewModel = StateObject(
             wrappedValue: MatchDetailViewModel(matchID: matchID, repository: repository)
         )
@@ -248,16 +221,6 @@ struct MatchDetailView: View {
                     Link(destination: url) {
                         Label("View on VLR.GG", systemImage: "arrow.up.right.square")
                     }
-                    .simultaneousGesture(TapGesture().onEnded {
-                        Analytics.track(
-                            .externalLinkOpened(
-                                destination: "vlr",
-                                type: .match,
-                                id: String(viewModel.matchID),
-                                source: "match_detail"
-                            )
-                        )
-                    })
                     .accessibilityHint("Opens the match on VLR.GG")
                 }
             }
@@ -283,18 +246,6 @@ struct MatchDetailView: View {
                 }
                 await viewModel.load(forceRefresh: true)
             }
-        }
-        .onAppear {
-            guard !hasTrackedOpen else { return }
-            hasTrackedOpen = true
-            Analytics.track(
-                .contentOpened(
-                    type: .match,
-                    id: String(viewModel.matchID),
-                    source: analyticsSource,
-                    matchState: summary?.status.rawValue
-                )
-            )
         }
         .alert("Calendar Access", isPresented: $showingCalendarAlert) {
             Button("OK", role: .cancel) {}
@@ -330,7 +281,6 @@ struct MatchDetailView: View {
             } actions: {
                 if retryable {
                     Button("Try Again") {
-                        Analytics.track(.retryTapped(surface: "match_detail"))
                         reloadToken += 1
                     }
                         .buttonStyle(.borderedProminent)
@@ -798,7 +748,7 @@ struct MatchDetailView: View {
         MatchDetailCard(title: "Previous meetings", symbol: "clock.arrow.circlepath") {
             ForEach(detail.headToHead) { match in
                 NavigationLink {
-                    MatchDetailView(matchID: match.id, fallbackURL: match.url, source: "match_history")
+                    MatchDetailView(matchID: match.id, fallbackURL: match.url)
                 } label: {
                     HistoryRow(match: match)
                 }
@@ -811,8 +761,7 @@ struct MatchDetailView: View {
         name: String,
         detail: String,
         url: String,
-        symbol: String,
-        source: String
+        symbol: String
     ) -> some View {
         Group {
             if let destination = VLRAPI.pageURL(from: url) {
@@ -837,16 +786,6 @@ struct MatchDetailView: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .simultaneousGesture(TapGesture().onEnded {
-                    Analytics.track(
-                        .externalLinkOpened(
-                            destination: "media",
-                            type: .match,
-                            id: String(viewModel.matchID),
-                            source: source
-                        )
-                    )
-                })
                 .accessibilityHint("Opens externally")
             }
         }
@@ -863,8 +802,7 @@ struct MatchDetailView: View {
                         name: stream.name,
                         detail: stream.countryCode?.uppercased() ?? "",
                         url: stream.url,
-                        symbol: "dot.radiowaves.left.and.right",
-                        source: "stream"
+                        symbol: "dot.radiowaves.left.and.right"
                     )
 
                     if index < streams.count - 1 {
@@ -922,8 +860,7 @@ struct MatchDetailView: View {
                             .compactMap { $0 }
                             .joined(separator: " · "),
                         url: vod.url,
-                        symbol: "play.square.stack",
-                        source: "vod"
+                        symbol: "play.square.stack"
                     )
 
                     if index < vods.count - 1 {
@@ -1269,8 +1206,7 @@ private struct MatchHeroView: View {
                 TeamProfileView(
                     teamID: teamID,
                     name: team.name,
-                    logo: team.image.preferred(for: .dark),
-                    source: "match_detail"
+                    logo: team.image.preferred(for: .dark)
                 )
             } label: {
                 teamContent(team, position: position)
@@ -1573,8 +1509,7 @@ private struct PlayerStatsRow: View {
                 NavigationLink {
                     PlayerProfileView(
                         playerID: playerID,
-                        name: player.player.name,
-                        source: "match_detail"
+                        name: player.player.name
                     )
                 } label: {
                     rowContent

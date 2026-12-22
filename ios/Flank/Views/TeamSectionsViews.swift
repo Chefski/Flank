@@ -470,7 +470,7 @@ private struct TeamScheduleCard: View {
                     }
                     if let matchID = item.fixture.numericID {
                         NavigationLink {
-                            MatchDetailView(matchID: matchID, fallbackURL: item.fixture.url, source: "team_profile")
+                            MatchDetailView(matchID: matchID, fallbackURL: item.fixture.url)
                         } label: {
                             row
                         }
@@ -984,7 +984,7 @@ struct TeamRosterMemberLink: View {
     var body: some View {
         if let id = member.id.flatMap(Int.init) {
             NavigationLink {
-                PlayerProfileView(playerID: id, name: member.alias, source: "team_profile")
+                PlayerProfileView(playerID: id, name: member.alias)
             } label: {
                 RosterRow(member: member, showsDisclosure: true, detail: tenure)
             }
@@ -1109,7 +1109,7 @@ private struct TeamTransactionRow: View {
     var body: some View {
         if let id = transaction.player?.id.flatMap(Int.init) {
             NavigationLink {
-                PlayerProfileView(playerID: id, name: playerName, source: "team_profile")
+                PlayerProfileView(playerID: id, name: playerName)
             } label: {
                 row(showsDisclosure: true)
             }

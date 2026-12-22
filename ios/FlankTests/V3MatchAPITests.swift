@@ -463,21 +463,21 @@ final class V3MatchAPITests: XCTestCase {
         let error = VLRAPIError.transport(.notConnectedToInternet)
 
         XCTAssertEqual(
-            ListLoadState.afterFailure(error, hasContent: true, surface: "test"),
+            ListLoadState.afterFailure(error, hasContent: true),
             .showingSaved(message: error.errorDescription ?? "", isOffline: true)
         )
         // A server error with saved content must not be reported as being offline.
         let serverError = VLRAPIError.httpStatus(502)
         XCTAssertEqual(
-            ListLoadState.afterFailure(serverError, hasContent: true, surface: "test"),
+            ListLoadState.afterFailure(serverError, hasContent: true),
             .showingSaved(message: serverError.errorDescription ?? "", isOffline: false)
         )
         XCTAssertEqual(
-            ListLoadState.afterFailure(error, hasContent: false, surface: "test"),
+            ListLoadState.afterFailure(error, hasContent: false),
             .failed(message: error.errorDescription ?? "", retryable: true)
         )
         XCTAssertEqual(
-            ListLoadState.afterFailure(VLRAPIError.invalidResponse, hasContent: false, surface: "test"),
+            ListLoadState.afterFailure(VLRAPIError.invalidResponse, hasContent: false),
             .failed(message: VLRAPIError.invalidResponse.errorDescription ?? "", retryable: false)
         )
     }

@@ -59,9 +59,6 @@ struct RankingsView: View {
                                     Button {
                                         guard selectedRegion != region.id else { return }
                                         selectedRegion = region.id
-                                        Analytics.track(
-                                            .filterChanged(surface: "rankings", filter: "region", value: region.id)
-                                        )
                                     } label: {
                                         HStack {
                                             Image(decorative: region.image)
@@ -133,15 +130,6 @@ struct RankingsView: View {
                 }
             }
         }
-        .onSubmit(of: .search) {
-            guard !searchText.isEmpty else { return }
-            Analytics.track(
-                .searchPerformed(surface: "rankings", resultCount: filteredRankings.count)
-            )
-            if filteredRankings.isEmpty {
-                Analytics.track(.searchZeroResults(surface: "rankings"))
-            }
-        }
         .onAppear {
             if selectedRegion.isEmpty {
                 selectedRegion = defaultRegion
@@ -168,7 +156,6 @@ struct RankingsView: View {
                     message: message,
                     retryable: retryable
                 ) {
-                    Analytics.track(.retryTapped(surface: "rankings"))
                     retryToken += 1
                 }
                 .padding(.top, 30)

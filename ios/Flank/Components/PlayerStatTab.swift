@@ -16,7 +16,7 @@ struct PlayerStatTab: View {
         Group {
             if let playerID = stat.player_id.flatMap(Int.init) {
                 NavigationLink {
-                    PlayerProfileView(playerID: playerID, name: stat.player, source: "stats")
+                    PlayerProfileView(playerID: playerID, name: stat.player)
                 } label: {
                     statCard
                 }

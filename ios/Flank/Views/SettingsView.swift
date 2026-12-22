@@ -97,11 +97,6 @@ struct SettingsView: View {
                         Text("Results").tag("Results")
                     }
                     .pickerStyle(.menu)
-                    .onChange(of: defaultTab) { _, value in
-                        Analytics.track(
-                            .preferenceChanged(preference: "default_tab", value: value.lowercased())
-                        )
-                    }
                     
                     Picker("Default Region", selection: $defaultRegion) {
                         ForEach(sortedRegionKeys, id: \.self) { key in
@@ -109,11 +104,6 @@ struct SettingsView: View {
                         }
                     }
                     .pickerStyle(.menu)
-                    .onChange(of: defaultRegion) { _, value in
-                        Analytics.track(
-                            .preferenceChanged(preference: "default_region", value: value)
-                        )
-                    }
                 } header: {
                     Text("Preferences")
                 } footer: {
@@ -202,7 +192,6 @@ private struct MatchRemindersSection: View {
                 .pickerStyle(.menu)
                 .disabled(isDenied)
                 .onChange(of: leadMinutes) { _, value in
-                    Analytics.track(.preferenceChanged(preference: "match_reminder_lead_minutes", value: String(value)))
                     reconcile()
                 }
             }
@@ -250,7 +239,6 @@ private struct MatchRemindersSection: View {
             isEnabled
         } set: { newValue in
             isEnabled = newValue
-            Analytics.track(.preferenceChanged(preference: "match_reminders", value: newValue ? "on" : "off"))
             Task {
                 if newValue {
                     await scheduler.requestAuthorization()

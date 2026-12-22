@@ -218,7 +218,7 @@ final class ShowNews: ObservableObject {
             return
         } catch {
             guard !Task.isCancelled, paging.isLatestRefresh(refresh) else { return }
-            state = .afterFailure(error, hasContent: !articles.isEmpty, surface: "news")
+            state = .afterFailure(error, hasContent: !articles.isEmpty)
         }
     }
 

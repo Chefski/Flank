@@ -216,14 +216,14 @@ final class MatchReminderPlannerTests: XCTestCase {
     @MainActor
     func testRouterKeepsTheLatestMatchUntilTaken() {
         let router = MatchRouter()
-        router.open(matchID: 1, source: "test")
-        router.open(matchID: 2, source: "test")
+        router.open(matchID: 1)
+        router.open(matchID: 2)
 
         let first = router.take()
         XCTAssertEqual(first?.matchID, 2)
         XCTAssertNil(router.take())
 
-        router.open(matchID: 2, source: "test")
+        router.open(matchID: 2)
         let second = router.take()
         XCTAssertEqual(second?.matchID, 2)
         XCTAssertNotEqual(first, second, "Asking for the same match again must navigate again")

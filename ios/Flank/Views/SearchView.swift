@@ -243,15 +243,15 @@ struct SearchView: View {
     private func destinationView(_ destination: SearchDestination) -> some View {
         switch destination {
         case .team(let id, let name, let logo):
-            TeamProfileView(teamID: id, name: name, logo: logo, source: "search")
+            TeamProfileView(teamID: id, name: name, logo: logo)
         case .player(let id, let name):
-            PlayerProfileView(playerID: id, name: name, source: "search")
+            PlayerProfileView(playerID: id, name: name)
         case .event(let id, let name, let logo):
             EventDetailView(eventID: id, name: name, logo: logo)
         case .match(let match):
             MatchDetailView(match: match)
         case .rankedTeam(let team):
-            RankedTeamProfileView(team: team, source: "search")
+            RankedTeamProfileView(team: team)
         }
     }
 
@@ -354,14 +354,6 @@ struct SearchView: View {
             // Series have no page in the app; show them on VLR.GG.
             Button {
                 recordCurrentQuery()
-                Analytics.track(
-                    .externalLinkOpened(
-                        destination: "vlr",
-                        type: .event,
-                        id: String(entity.vlrID),
-                        source: "search_series"
-                    )
-                )
                 safariEntity = entity
             } label: {
                 SearchEntityRow(entity: entity, opensExternally: true)

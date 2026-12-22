@@ -380,8 +380,7 @@ private struct EventTeamLink<Content: View>: View {
                 TeamProfileView(
                     teamID: teamID,
                     name: team.name,
-                    logo: team.image.preferred(for: colorScheme),
-                    source: "event_detail"
+                    logo: team.image.preferred(for: colorScheme)
                 )
             } label: {
                 content()
@@ -795,7 +794,7 @@ private struct EventBracketMatchRow: View {
 
     var body: some View {
         NavigationLink {
-            MatchDetailView(matchID: match.id, fallbackURL: match.url, source: "event_bracket")
+            MatchDetailView(matchID: match.id, fallbackURL: match.url)
         } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 6) {
@@ -1087,7 +1086,7 @@ private struct EventPlayerStatRow: View {
         Group {
             if let playerID = stats.player.id {
                 NavigationLink {
-                    PlayerProfileView(playerID: playerID, name: stats.player.name, source: "event_stats")
+                    PlayerProfileView(playerID: playerID, name: stats.player.name)
                 } label: {
                     content
                 }
