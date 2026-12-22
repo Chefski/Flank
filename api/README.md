@@ -490,6 +490,9 @@ Scheduled maps are returned with empty rounds, performance, and economy data.
 
 ### `GET /v2/event/{event_id}`
 Event detail: metadata and calendar links, resource navigation, stage tabs, current `event-group` standings/schedules, brackets, prizes, and teams. Use a stage slug returned in `stages` to select a different stage.
+
+Each `brackets` entry is one section: `type` is `upper`, `middle`, `lower`, or `main` when there is only one. The grand final is the last round of the `upper` section. Undecided teams are named `TBD`. A match's start time is `utc_timestamp`; `status` is `LIVE` while it is being played and otherwise empty unless VLR.GG shows a note.
+
 **Params:** `event_id` (path, required — from `/v2/events`), `stage` (optional) | **Cache:** 30 min
 
 ```

@@ -549,7 +549,13 @@ PAGE_CHECKS: ClassVar[list[PageCheck]] = [
     # --- Event detail -----------------------------------------------------
     PageCheck(
         label="event_detail",
-        urls=[f"{VLR_BASE_URL}/event/2977"],
+        # Finished events, so their markup only changes when vlr.gg's templates
+        # do: a playoff bracket, a round-robin stage and a Swiss stage.
+        urls=[
+            f"{VLR_BASE_URL}/event/2977/-/playoffs",
+            f"{VLR_BASE_URL}/event/2977/-/group-stage",
+            f"{VLR_BASE_URL}/event/2282/-/swiss-stage",
+        ],
         source="api/scrapers/event_detail.py",
         anchors=[
             ".event-header",
@@ -557,6 +563,34 @@ PAGE_CHECKS: ClassVar[list[PageCheck]] = [
         ],
         required=[
             "h1.event-header-main-title",
+            # Brackets. Required, not anchors: a page without any anchor is
+            # skipped as a partial render, which would hide the next redesign.
+            ".bk-bracket .bk-label[style*='left:']",
+            ".bk-bracket .bk-cell[data-key][data-col][style*='left:']",
+            ".bk-cell a.bk-item[href]",
+            ".bk-item .bk-team[data-team-id]",
+            ".bk-team.mod-winner",
+            ".bk-team .bk-team-name span",
+            ".bk-team .bk-team-name img",
+            ".bk-team .bk-team-score",
+            ".bk-item .bk-status[data-utc-ts]",
+            # Group standings and their embedded schedules
+            ".event-group .event-group-block tbody tr",
+            ".event-group th.mod-title",
+            ".event-group .group-expand-btn[data-group-id]",
+            ".event-group tr.mod-adv",
+            ".event-group tr.mod-elim",
+            "a.event-group-team .event-group-team-name",
+            "a.event-group-team .event-group-team-region",
+            ".event-group-team-logo",
+            ".event-group td.mod-stat",
+            ".event-group td.mod-record",
+            "table.wf-table.mod-group thead th",
+            "a.event-group-series-match .team .team-name",
+            "a.event-group-series-match .team.mod-winner",
+            "a.event-group-series-match .score-left",
+            "a.event-group-series-match .score-right",
+            "a.event-group-series-match .ss-name.mod-full",
         ],
         optional=[
             ".event-header-thumb img",

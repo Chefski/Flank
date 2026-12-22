@@ -27,6 +27,9 @@ from utils.id_mapper import id_mapper
 logger = logging.getLogger(__name__)
 
 _STAGE_SLUG = re.compile(r"^[a-z0-9-]+$")
+_STYLE_LEFT = re.compile(r"(?:^|[;\s])left:\s*(-?\d+)")
+_STYLE_TOP = re.compile(r"(?:^|[;\s])top:\s*(-?\d+)")
+_TBD_BRACKET_TEAM = {"id": "", "name": "TBD", "logo": "", "score": "", "is_winner": False}
 
 
 def validate_event_stage(stage: str | None) -> str | None:
@@ -360,67 +363,124 @@ def _parse_event_groups(html: HTMLParser) -> list[dict]:
     return groups
 
 
+def _parse_bracket_team(team) -> dict:
+    name_node = team.css_first(".bk-team-name")
+    name = extract_text_content(name_node.css_first("span")) if name_node else ""
+    name_classes = (name_node.attributes.get("class") or "").split() if name_node else []
+    if not name or "mod-ph" in name_classes:
+        # An empty slot, or a "Loser of 1" note about where its team will come from.
+        return dict(_TBD_BRACKET_TEAM)
+    logo = team.css_first("img")
+    score = extract_text_content(team.css_first(".bk-team-score"))
+    return {
+        "id": team.attributes.get("data-team-id") or "",
+        "name": name,
+        "logo": normalize_image_url((logo.attributes.get("src") or "") if logo else ""),
+        "score": "" if score in {"-", "–"} else score,
+        "is_winner": "mod-winner" in (team.attributes.get("class") or "").split(),
+    }
+
+
 def _parse_bracket_match(item) -> dict:
-    href = item.attributes.get("href", "")
+    href = item.attributes.get("href") or ""
     match_id, _ = parse_href_id_slug(href)
-    teams: list[dict] = []
-    for team in item.css(".bracket-item-team")[:2]:
-        logo = team.css_first("img")
-        teams.append(
-            {
-                "id": team.attributes.get("data-team-id", ""),
-                "name": extract_text_content(team.css_first(".bracket-item-team-name span")) or "TBD",
-                "logo": normalize_image_url(
-                    logo.attributes.get("src", "") if logo else ""
-                ),
-                "score": extract_text_content(team.css_first(".bracket-item-team-score")),
-                "is_winner": "mod-winner" in team.attributes.get("class", ""),
-            }
-        )
-    while len(teams) < 2:
-        teams.append(
-            {"id": "", "name": "TBD", "logo": "", "score": "", "is_winner": False}
-        )
-    status = item.css_first(".bracket-item-status")
+    teams = [_parse_bracket_team(team) for team in item.css(".bk-team")[:2]]
+    teams += [dict(_TBD_BRACKET_TEAM) for _ in range(2 - len(teams))]
+
+    status = item.css_first(".bk-status")
+    if "mod-live" in (item.attributes.get("class") or "").split():
+        status_text = "LIVE"
+    elif status and "moment-tz-convert" in (status.attributes.get("class") or "").split():
+        # Only the start time, written in whatever timezone vlr.gg picked for our
+        # server. utc_timestamp has the same moment without that ambiguity.
+        status_text = ""
+    else:
+        status_text = extract_text_content(status)
     return {
         "match_id": match_id,
         "url": build_full_url(href),
-        "title": item.attributes.get("title", ""),
-        "utc_timestamp": status.attributes.get("data-utc-ts", "") if status else "",
-        "status": extract_text_content(status),
+        "title": item.attributes.get("title") or "",
+        "utc_timestamp": (status.attributes.get("data-utc-ts") or "") if status else "",
+        "status": status_text,
         "has_stream": bool(status and status.css_first(".fa-video-camera")),
         "team1": teams[0],
         "team2": teams[1],
     }
 
 
+def _bracket_position(node) -> tuple[int, int] | None:
+    """(left, top) in pixels of an absolutely positioned bracket node."""
+    style = node.attributes.get("style") or ""
+    left = _STYLE_LEFT.search(style)
+    top = _STYLE_TOP.search(style)
+    return (int(left.group(1)), int(top.group(1))) if left and top else None
+
+
+def _bracket_round_name(cell, labels: list[tuple[int, int, str]]) -> str:
+    """Text of the nearest label above ``cell`` in the same column, if any."""
+    position = _bracket_position(cell)
+    if position is None:
+        return ""
+    left, top = position
+    above = [(label_top, text) for label_left, label_top, text in labels if label_left == left and label_top <= top]
+    return max(above)[1] if above else ""
+
+
+def _bracket_type(round_names: list[str], index: int, count: int) -> str:
+    """Name a bracket section from its rounds, or else from its place on the page."""
+    for name in round_names:
+        prefix = name.split(" ", 1)[0].lower()
+        if prefix in {"upper", "middle", "lower"}:
+            return prefix
+    if count == 1:
+        return "main"
+    if index == 0:
+        return "upper"
+    return "lower" if index == count - 1 else "middle"
+
+
 def _parse_event_brackets(html: HTMLParser) -> list[dict]:
-    """Parse upper/lower/single-elimination bracket rounds and match IDs."""
+    """Parse bracket sections, their rounds and matches.
+
+    vlr.gg draws each ``.bk-bracket`` on one canvas of absolutely positioned
+    labels and cells, so nothing in the markup nests matches under a round. The
+    last digit of a cell's ``data-key`` is its section (1 upper, 2 lower, or
+    middle and lower for triple elimination). Its round is the label above it:
+    ``data-col`` alone would put a consolation final in the grand final's round.
+    """
     brackets: list[dict] = []
-    for container in html.css(".bracket-container"):
-        classes = container.attributes.get("class", "").split()
-        bracket_type = next(
-            (part.removeprefix("mod-") for part in classes if part in {"mod-upper", "mod-lower"}),
-            "main",
-        )
-        rounds: list[dict] = []
-        columns = []
-        child = container.child
-        while child is not None:
-            if (
-                getattr(child, "tag", None) == "div"
-                and "bracket-col" in child.attributes.get("class", "").split()
-            ):
-                columns.append(child)
-            child = child.next
-        for column in columns:
-            name = extract_text_content(column.css_first(".bracket-col-label"))
-            matches = [_parse_bracket_match(item) for item in column.css("a.bracket-item")]
-            if name or matches:
-                rounds.append({"name": name, "matches": matches})
-        if rounds:
-            brackets.append({"type": bracket_type, "rounds": rounds})
+    for bracket in html.css(".bk-bracket"):
+        labels = [
+            (*position, extract_text_content(label))
+            for label in bracket.css(".bk-label")
+            if (position := _bracket_position(label))
+        ]
+        sections: dict[str, dict[tuple[int, str], list[dict]]] = {}
+        for cell in bracket.css(".bk-cell"):
+            item = cell.css_first(".bk-item")
+            item_classes = (item.attributes.get("class") or "").split() if item else []
+            # "Qualified" boxes repeat a team that advanced; they are not matches.
+            if item is None or "mod-qualified" in item_classes or "mod-empty" in item_classes:
+                continue
+            column_text = cell.attributes.get("data-col") or ""
+            column = int(column_text) if column_text.isdecimal() else 0
+            name = _bracket_round_name(cell, labels) or f"Round {column + 1}"
+            section = (cell.attributes.get("data-key") or "")[-1:]
+            rounds = sections.setdefault(section, {})
+            rounds.setdefault((column, name), []).append(_parse_bracket_match(item))
+
+        for index, section in enumerate(sorted(sections)):
+            # Stable sort: rounds sharing a column keep their order on the page.
+            rounds = sorted(sections[section].items(), key=lambda entry: entry[0][0])
+            brackets.append(
+                {
+                    "type": _bracket_type([name for (_, name), _ in rounds], index, len(sections)),
+                    "rounds": [{"name": name, "matches": matches} for (_, name), matches in rounds],
+                }
+            )
     return brackets
+
+
 def _parse_event_stages(html: HTMLParser) -> list[dict]:
     """Parse the stage tabs (.wf-subnav) of an event page.
 
