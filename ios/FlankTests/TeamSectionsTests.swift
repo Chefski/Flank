@@ -12,6 +12,16 @@ final class TeamSectionsTests: XCTestCase {
         try JSONDecoder().decode(type, from: Data(json.utf8))
     }
 
+    func testFormatsTeamRecord() throws {
+        func record(_ streak: String) throws -> String? {
+            try decode(V2TeamRating.self, #"{"rank": "3", "streak": "\#(streak)"}"#).record
+        }
+        XCTAssertEqual(try record("103W 61L"), "103–61")
+        XCTAssertEqual(try record("103W61L"), "103–61")
+        XCTAssertEqual(try record("4W"), "4W")
+        XCTAssertNil(try record(""))
+    }
+
     func testDecodesScheduleStatsRosterAndTransactions() throws {
         let fixtures = try decode(V2ProfileCollection<V2TeamFixture>.self, """
         {"status": 200, "segments": [{"match_id": "793778", "url": "https://www.vlr.gg/793778/a-vs-b",

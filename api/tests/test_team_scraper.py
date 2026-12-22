@@ -7,7 +7,12 @@ from api.scrapers.teams import (
     vlr_team_stats,
     vlr_team_transactions,
 )
-from api.scrapers.teams.parsers import _extract_prize_from_text, _parse_single_roster_item
+from api.scrapers.teams.parsers import (
+    _extract_prize_from_text,
+    _parse_rating_info,
+    _parse_single_roster_item,
+    _parse_team_header,
+)
 from utils.cache_manager import cache_manager
 from utils.html_parsers import parse_html
 
@@ -34,6 +39,37 @@ def test_roster_role_survives_an_alias_embedded_in_the_real_name():
     assert player["alias"] == "Thuy"
     assert player["real_name"] == "Ngoc-Thuy Duong"
     assert player["role"] == "Coach"
+
+
+def test_team_header_does_not_report_its_own_markup_as_a_description():
+    html = parse_html("""
+    <div class="team-header"><div class="team-header-desc"><div>
+      <div class="team-header-name"><h1>100 Thieves</h1><h2>100T</h2></div>
+      <div class="team-header-links"><a href="https://100thieves.com/">100thieves.com</a></div>
+      <div class="team-header-country"><i class="flag mod-us"></i> United States</div>
+    </div></div></div>
+    """)
+
+    header = _parse_team_header(html, "120")
+
+    assert header["description"] == ""
+    assert (header["name"], header["tag"], header["country_name"]) == ("100 Thieves", "100T", "United States")
+
+
+def test_team_record_keeps_wins_and_losses_apart():
+    html = parse_html("""
+    <div class="team-rating-info"><div class="team-rating-info-section mod-streak">
+      <div class="wf-module-label">
+        Record
+      </div>
+      <div class="rating-num">
+        <span class="win">103W</span>
+        <span class="loss">61L</span>
+      </div>
+    </div></div>
+    """)
+
+    assert _parse_rating_info(html)["streak"] == "103W 61L"
 
 
 class FakeResponse:

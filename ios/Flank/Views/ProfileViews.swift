@@ -20,6 +20,14 @@ struct V2TeamRating: Decodable, Sendable {
         case rank, rating, streak
         case peakRating = "peak_rating"
     }
+
+    /// The API's `streak` is the team's win–loss record, as "103W 61L" (or "103W61L" from
+    /// older deployments). Shown like the rankings list does: "103–61".
+    var record: String? {
+        guard let streak = streak.nilIfBlank else { return nil }
+        guard let match = streak.wholeMatch(of: /(\d+)\s*W\s*(\d+)\s*L/) else { return streak }
+        return "\(match.1)–\(match.2)"
+    }
 }
 
 struct V2TeamRosterMember: Decodable, Sendable {
@@ -71,14 +79,13 @@ struct V2TeamProfile: Decodable, Sendable {
     let logoDark: String?
     let country: String?
     let countryName: String?
-    let description: String?
     let rating: V2TeamRating?
     let roster: [V2TeamRosterMember]?
     let eventPlacements: [V2EventPlacement]?
     let totalWinnings: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, name, tag, logo, country, description, rating, roster
+        case id, name, tag, logo, country, rating, roster
         case logoLight = "logo_light"
         case logoDark = "logo_dark"
         case countryName = "country_name"
@@ -501,8 +508,7 @@ struct TeamProfileView: View {
                             light: profile?.logoLight,
                             dark: profile?.logoDark,
                             for: colorScheme
-                        ),
-                        description: profile?.description
+                        )
                     )
                     .padding([.horizontal, .top])
 
@@ -654,7 +660,6 @@ private struct TeamProfileHeader: View {
     let tag: String?
     let country: String?
     let logo: String?
-    let description: String?
 
     var body: some View {
         VStack(spacing: 12) {
@@ -665,9 +670,6 @@ private struct TeamProfileHeader: View {
             }
             .multilineTextAlignment(.center)
             if let country = country.nilIfBlank { Text(country).foregroundStyle(.secondary) }
-            if let description = description.nilIfBlank {
-                Text(description).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
-            }
         }
         .frame(maxWidth: .infinity)
         .padding(20)
@@ -729,7 +731,7 @@ private struct TeamSnapshotCard: View {
         if let rank = profile.rating?.rank.nilIfBlank { ProfileMetric(label: "Rank", value: rank) }
         if let rating = profile.rating?.rating.nilIfBlank { ProfileMetric(label: "Rating", value: rating) }
         if let peak = profile.rating?.peakRating.nilIfBlank { ProfileMetric(label: "Peak", value: peak) }
-        if let streak = profile.rating?.streak.nilIfBlank { ProfileMetric(label: "Form", value: streak) }
+        if let record = profile.rating?.record { ProfileMetric(label: "Record", value: record) }
         if let winnings = profile.totalWinnings.nilIfBlank { ProfileMetric(label: "Winnings", value: winnings) }
     }
 }

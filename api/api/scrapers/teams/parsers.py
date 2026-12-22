@@ -65,9 +65,6 @@ def _parse_team_header(html: HTMLParser, team_id: str) -> dict:
 
     social_links = _parse_social_links(html)
 
-    desc_elem = html.css_first(".team-header-desc")
-    description = _text(desc_elem)
-
     return {
         "id": team_id,
         "name": name,
@@ -76,7 +73,8 @@ def _parse_team_header(html: HTMLParser, team_id: str) -> dict:
         "logo": logo,
         "country": country_code,
         "country_name": country_name,
-        "description": description,
+        # VLR has no team description: .team-header-desc wraps the name, links and country.
+        "description": "",
         "social_links": social_links,
     }
 
@@ -127,7 +125,9 @@ def _parse_rating_info(html: HTMLParser) -> dict:
     rank = _text(rank_section.css_first(".rank-num") if rank_section else None)
     rating = _text(rating_section.css_first(".rating-num") if rating_section else None)
     peak_rating = _text(rating_section.css_first(".rating-num-peak") if rating_section else None)
-    streak_raw = _text(streak_section)
+    # Wins and losses are separate spans, so collapse whitespace instead of stripping
+    # each node, which would run them together ("103W61L").
+    streak_raw = " ".join(_text(streak_section, strip=False).split())
     streak = re.sub(r"^(?:Record|Streak)\s*", "", streak_raw, flags=re.IGNORECASE).strip()
 
     return {"rank": rank, "rating": rating, "peak_rating": peak_rating, "streak": streak}

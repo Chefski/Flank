@@ -190,6 +190,8 @@ private struct MatchRemindersSection: View {
             Toggle(isOn: enabledBinding) {
                 Label("Match reminders", systemImage: "bell.badge")
             }
+            // The app's primary tint is white in dark mode, which hides the switch's white knob.
+            .tint(.green)
 
             if isEnabled {
                 Picker("Remind me", selection: $leadMinutes) {
