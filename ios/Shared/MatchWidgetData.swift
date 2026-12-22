@@ -25,6 +25,12 @@ enum FlankAPIHost {
     /// Debug builds only: the user default naming another server, in the app's own
     /// defaults and copied to the App Group for the widgets.
     static let overrideKey = "FLANKAPIHost"
+
+    /// While VLR.GG is down the API repeats its last good answer for up to six hours,
+    /// marked with this header. Its age is unknown, so it mustn't count as an update.
+    static func isStale(_ response: HTTPURLResponse) -> Bool {
+        response.value(forHTTPHeaderField: "X-Data-Stale") == "1"
+    }
 }
 
 /// The link a widget opens the app with.

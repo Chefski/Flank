@@ -462,8 +462,8 @@ final class MatchReminderScheduler {
     /// loads it while showing Upcoming, so someone whose default list is Results would
     /// otherwise get no reminders (or ones planned from a days-old saved list).
     private func fetchUpcomingMatches() async {
-        guard let matches = try? await VLRAPIClient().fetchMatches(query: .upcoming) else { return }
-        ListCache.shared.save(matches, forKey: Self.upcomingCacheKey)
+        guard let (matches, isStale) = try? await VLRAPIClient().fetchMatchList(query: .upcoming) else { return }
+        ListCache.shared.save(matches, forKey: Self.upcomingCacheKey, isStale: isStale)
         latestCandidates = matches.map(MatchReminderCandidate.init)
     }
 

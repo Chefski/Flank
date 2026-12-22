@@ -182,7 +182,9 @@ private actor MatchListLoader {
             request.cachePolicy = .reloadIgnoringLocalCacheData
 
             let (data, response) = try await URLSession.shared.data(for: request)
-            guard let status = (response as? HTTPURLResponse)?.statusCode, (200...299).contains(status) else {
+            guard let response = response as? HTTPURLResponse,
+                  (200...299).contains(response.statusCode),
+                  !FlankAPIHost.isStale(response) else {
                 throw URLError(.badServerResponse)
             }
             let snapshot = WidgetSnapshot(fetchedAt: Date(), matches: try WidgetMatchDecoder.response(data))

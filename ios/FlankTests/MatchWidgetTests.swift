@@ -1,3 +1,4 @@
+import Synchronization
 import XCTest
 @testable import Flank
 
@@ -221,6 +222,29 @@ final class MatchWidgetTests: XCTestCase {
             XCTAssertNil(store.snapshot(.live))
         }
         XCTAssertEqual(cache.load([WidgetMatch].self, forKey: "v3.matches.live_score")?.map(\.id), [1])
+    }
+
+    /// During an outage the API repeats old scores; they mustn't get a new "Updated" time.
+    func testListsTheAPIRepeatsAreNotPassedToWidgets() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let passedOn = Mutex<[String]>([])
+        let cache = ListCache(directory: directory, onSave: { _, key in passedOn.withLock { $0.append(key) } })
+
+        cache.save([match(1, teams: [2, 9])], forKey: "fresh")
+        cache.save([match(1, teams: [2, 9])], forKey: "stale", isStale: true)
+        XCTAssertEqual(passedOn.withLock { $0 }, ["fresh"])
+        XCTAssertNotNil(cache.savedData(forKey: "fresh"))
+        XCTAssertNil(cache.savedData(forKey: "stale"), "Its age is unknown")
+        XCTAssertEqual(cache.load([WidgetMatch].self, forKey: "stale")?.map(\.id), [1], "The app still shows it")
+
+        let url = try XCTUnwrap(URL(string: "https://example.test"))
+        for (headers, expected) in [(["X-Data-Stale": "1"], true), ([:], false)] {
+            let response = try XCTUnwrap(
+                HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: headers)
+            )
+            XCTAssertEqual(FlankAPIHost.isStale(response), expected)
+        }
     }
 
     func testStoreKeepsTheNewestList() {

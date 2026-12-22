@@ -48,10 +48,15 @@ struct ListCache: Sendable {
         return (data, savedAt)
     }
 
-    func save<Value: Encodable>(_ value: Value, forKey key: String) {
+    /// - Parameter isStale: The API repeated an older answer, so this isn't news.
+    func save<Value: Encodable>(_ value: Value, forKey key: String, isStale: Bool = false) {
         guard let data = try? VLRAPI.encoder.encode(value) else { return }
         write(data, forKey: key)
-        onSave?(data, key)
+        if isStale {
+            markAgeUnknown(forKey: key)
+        } else {
+            onSave?(data, key)
+        }
     }
 
     /// Moves caches written by older versions out of `UserDefaults`, keeping any file
@@ -64,14 +69,18 @@ struct ListCache: Sendable {
             if let data = value as? Data,
                !FileManager.default.fileExists(atPath: fileURL(forKey: key).path) {
                 write(data, forKey: key)
-                // Nobody knows how old these are, so don't let the file look new.
-                try? FileManager.default.setAttributes(
-                    [.modificationDate: Self.unknownDate],
-                    ofItemAtPath: fileURL(forKey: key).path
-                )
+                markAgeUnknown(forKey: key)
             }
             defaults.removeObject(forKey: key)
         }
+    }
+
+    /// Keeps a file whose content is older than the file from looking new.
+    private func markAgeUnknown(forKey key: String) {
+        try? FileManager.default.setAttributes(
+            [.modificationDate: Self.unknownDate],
+            ofItemAtPath: fileURL(forKey: key).path
+        )
     }
 
     private func write(_ data: Data, forKey key: String) {
