@@ -55,7 +55,7 @@ MATCH_DETAIL_HTML = """
 </a>
 <div class="match-header-date">
   <div class="moment-tz-convert" data-utc-ts="2026-07-30 04:00:00">Thursday, July 30</div>
-  <div class="moment-tz-convert" data-utc-ts="2026-07-30 04:00:00">9:30 AM IST</div>
+  <div class="moment-tz-convert" data-utc-ts="2026-07-30 04:00:00">1:30 PM IST</div>
 </div>
 <a class="match-header-link mod-1" href="/team/10/team-one"></a>
 <a class="match-header-link mod-2" href="/team/20/team-two"></a>
@@ -137,6 +137,33 @@ async def test_vlr_upcoming_matches_handles_missing_homepage_fields(monkeypatch)
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("timing", "scheduled_at"),
+    [
+        (
+            '<div class="h-match-preview-time moment-tz-convert" data-utc-ts="1797951600">3:00 PM GMT</div>',
+            "2026-12-22T15:00:00Z",
+        ),
+        # The countdown only gives an estimate, which must not pass as exact.
+        ('<div class="ml-eta">1h 45m</div>', ""),
+    ],
+)
+async def test_vlr_upcoming_matches_schedules_only_exact_times(monkeypatch, timing, scheduled_at):
+    cache_manager.clear_all()
+    page = UPCOMING_HTML.replace(
+        '<a class="wf-module-item">', f'<a class="wf-module-item" href="/802312/a-vs-b">{timing}'
+    )
+    client = FakeAsyncClient({"https://www.vlr.gg": [FakeResponse(200, page)]})
+    monkeypatch.setattr("api.scrapers.matches.get_http_client", lambda: client)
+
+    segment = (await vlr_upcoming_matches())["data"]["segments"][0]
+
+    assert segment["unix_timestamp"]
+    assert segment["match"]["scheduled_at"] == scheduled_at
+    cache_manager.clear_all()
+
+
+@pytest.mark.anyio
 async def test_vlr_live_score_handles_missing_homepage_fields(monkeypatch):
     cache_manager.clear_all()
     client = FakeAsyncClient(
@@ -168,7 +195,7 @@ async def test_vlr_live_score_handles_missing_homepage_fields(monkeypatch):
     assert segment["match_id"] == "123"
     assert segment["match"]["source"] == "live"
     assert segment["match"]["status"] == "live"
-    assert segment["match"]["scheduled_at"] == "2026-07-30T04:00:00Z"
+    assert segment["match"]["scheduled_at"] == "2026-07-30T08:00:00Z"
     assert segment["match"]["event"]["id"] == "77"
     assert segment["match"]["event"]["stage"] == "Group Stage"
     assert segment["match"]["event"]["stage_slug"] == "group-stage"

@@ -301,8 +301,8 @@ from the global schedule/results, an event, a team, or a player:
 `data.meta.record_schema` is `match-list` on all of these responses. Stable
 IDs are filled whenever VLR exposes them in that source; unavailable values are
 empty for V2 compatibility. `scheduled_at` is RFC3339 only when VLR supplies a
-trustworthy UTC value (currently live records, whose detail page is already
-fetched). Otherwise use the raw `match.display` values or request
+trustworthy time (currently `upcoming` and live records, plus event matches when
+the page allows it). Otherwise use the raw `match.display` values or request
 `/v2/match/details`. The legacy `unix_timestamp` alias is preserved but may be
 an estimated formatted date rather than a Unix timestamp.
 
@@ -437,8 +437,8 @@ GET /v2/match/details?match_id=595657
         "url": "https://www.vlr.gg/event/2683/vct-2026-pacific-kickoff/main-event"
       },
       "date": "Thursday, February 12 8:00 AM GMT",
-      "utc_timestamp": "2026-02-12 03:00:00",
-      "scheduled_at": "2026-02-12T03:00:00Z",
+      "utc_timestamp": "2026-02-12 08:00:00",
+      "scheduled_at": "2026-02-12T08:00:00Z",
       "patch": "12.0", "status": "completed", "format": "Bo3",
       "map_vetos": "PRX ban Abyss; KRX ban Pearl; PRX pick Haven; KRX pick Corrode; PRX ban Bind; KRX ban Split; Breeze remains",
       "notes": [],

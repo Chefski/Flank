@@ -25,6 +25,7 @@ from utils.html_parsers import (
     extract_text_content,
     normalize_image_url,
     pad_to_length,
+    parse_exact_timestamp,
     parse_href_id_slug,
     parse_html,
     parse_match_timestamp,
@@ -108,6 +109,8 @@ async def vlr_upcoming_matches():
                 url=url_path,
                 status="scheduled",
                 status_text=extract_text_content(item.css_first(".h-match-eta")),
+                # Not `timestamp`: that may be estimated from the countdown.
+                scheduled_at=parse_exact_timestamp(item),
                 relative_time=extract_text_content(item.css_first(".h-match-eta")),
                 event_name=match_event,
                 event_stage=event_stage,

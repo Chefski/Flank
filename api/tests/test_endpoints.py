@@ -329,6 +329,25 @@ async def test_original_match_detail_strips_team_ids(async_client, monkeypatch):
 
 
 @pytest.mark.anyio
+async def test_original_match_detail_leaves_the_shared_payload_intact(async_client, monkeypatch):
+    """Every version serves the same cached object, so stripping must copy it."""
+    teams = [{"id": "100", "name": "Team One"}, {"id": "200", "name": "Team Two"}]
+    cached = {"data": {"status": 200, "segments": [{"match_id": "123", "teams": teams}]}}
+
+    async def fake_match_detail(match_id, light=False):
+        return cached
+
+    monkeypatch.setattr("routers.vlr_router.get_match_detail_data", fake_match_detail)
+    monkeypatch.setattr("routers.v2_router.get_match_detail_data", fake_match_detail)
+
+    legacy = await async_client.get("/match/details?match_id=123")
+    assert "id" not in legacy.json()["data"]["segments"][0]["teams"][0]
+
+    v2 = await async_client.get("/v2/match/details?match_id=123")
+    assert [team["id"] for team in v2.json()["data"]["segments"][0]["teams"]] == ["100", "200"]
+
+
+@pytest.mark.anyio
 async def test_v2_wrap_propagates_scraper_error_status(async_client, monkeypatch):
     async def fake_news(page=1):
         return {"data": {"status": 502, "error": "upstream failure", "segments": []}}
