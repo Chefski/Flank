@@ -24,6 +24,14 @@ from utils.match_records import (
     normalize_match_status,
     rfc3339_utc,
 )
+from utils.page_checks import (
+    EVENT_LINK,
+    MATCH_OR_NEWS_LINK,
+    reject_page,
+    require_anchor,
+    require_readable,
+    require_rows,
+)
 
 
 def _parse_event_cards(container) -> list:
@@ -53,18 +61,44 @@ def _parse_event_cards(container) -> list:
     return events
 
 
+def _parse_event_section(html, label_class: str) -> list:
+    """Parse one column of the events page, which is there even with no events."""
+    selector = f"div.wf-label.mod-large.{label_class}"
+    require_anchor(html, "events", selector)
+    events = []
+    for label in html.css(selector):
+        section = label.parent
+        if section is None:
+            continue
+        require_rows(section, "events", "a.event-item", EVENT_LINK)
+        events.extend(_parse_event_cards(section))
+    require_readable("events", len(events), sum(1 for event in events if event["event_id"]))
+    return events
+
+
+def _following_card(heading):
+    """The card between a sidebar heading and the next one.
+
+    A section with no events has no heading, so a heading without a card is an
+    error. All the sidebar's headings and cards are siblings, so taking the first card
+    of the parent could attribute one section's events to another.
+    """
+    node = heading.next
+    while node is not None and node.tag != "h1":
+        if node.tag == "div" and "wf-card" in (node.attributes.get("class") or "").split():
+            require_rows(node, "live_events", "a.event-item", EVENT_LINK)
+            return node
+        node = node.next
+    reject_page("live_events", "h1.wf-label.mod-sidebar + div.wf-card")
+
+
 def _parse_home_sidebar_events_by_label(container, label: str) -> list:
     """Parse events from a js-home-events sidebar section by header label (live, ongoing, etc.)."""
     events = []
     for section_header in container.css("h1.wf-label.mod-sidebar"):
         if label.lower() not in section_header.text(strip=True).lower():
             continue
-        items_wrapper = section_header.parent
-        if not items_wrapper:
-            continue
-        card = items_wrapper.css_first("div.wf-module.wf-card.mod-sidebar")
-        if not card:
-            continue
+        card = _following_card(section_header)
         for event_item in card.css("a.event-item"):
             title_el = event_item.css_first(".event-item-name")
             title = title_el.text(strip=True) if title_el else ""
@@ -125,16 +159,10 @@ async def vlr_events(upcoming=True, completed=True, page=1, live=False):
             html = parse_html(resp.text)
 
             if show_upcoming:
-                for section in html.css("div.wf-label.mod-large.mod-upcoming"):
-                    parent = section.parent
-                    if parent and parent.css("a.event-item"):
-                        events.extend(_parse_event_cards(parent))
+                events.extend(_parse_event_section(html, "mod-upcoming"))
 
             if show_completed:
-                for section in html.css("div.wf-label.mod-large.mod-completed"):
-                    parent = section.parent
-                    if parent and parent.css("a.event-item"):
-                        events.extend(_parse_event_cards(parent))
+                events.extend(_parse_event_section(html, "mod-completed"))
 
         if show_live:
             client = get_http_client()
@@ -144,9 +172,18 @@ async def vlr_events(upcoming=True, completed=True, page=1, live=False):
                 # is not cached and lets the stale fallback serve the last list.
                 return upstream_error_payload(home_resp.status_code, "live events")
             home_html = parse_html(home_resp.text)
+            # The sidebar lists upcoming and completed events too, so its labels
+            # are there when nothing is live.
+            require_anchor(
+                home_html, "live_events", "div.js-home-events h1.wf-label.mod-sidebar"
+            )
             live_container = home_html.css_first("div.js-home-events")
-            if live_container:
-                events.extend(_parse_home_sidebar_events_by_label(live_container, "live"))
+            require_rows(live_container, "live_events", "a.event-item", EVENT_LINK)
+            live_events = _parse_home_sidebar_events_by_label(live_container, "live")
+            require_readable(
+                "live_events", len(live_events), sum(1 for e in live_events if e["event_id"])
+            )
+            events.extend(live_events)
 
         return {"data": {"status": status, "segments": events}}
 
@@ -201,6 +238,9 @@ async def vlr_event_matches(event_id: str):
             return upstream_error_payload(status, f"event matches {event_id}")
 
         html = parse_html(resp.text)
+        # The date labels are missing when nothing is scheduled; the header is not.
+        require_anchor(html, "event_matches", ".event-header")
+        require_rows(html, "event_matches", "a.wf-module-item.match-item", MATCH_OR_NEWS_LINK)
         event_name = extract_text_content(html.css_first(".event-header-main-title"))
         event_logo_elem = html.css_first(".event-header-thumb img")
         event_logo = normalize_image_url(
@@ -320,6 +360,10 @@ async def vlr_event_matches(event_id: str):
                 "team2": teams[1],
                 "match": canonical,
             })
+
+        require_readable(
+            "event_matches", len(matches), sum(1 for match in matches if match["match_id"])
+        )
 
         offset = _event_match_utc_offset(timing_rows, datetime.now(UTC))
         if offset is not None:

@@ -82,6 +82,7 @@ Interactive Swagger docs are available at `/`.
 - **Deployment targets** - Vercel for the hosted API, Docker for containerized self-hosting
 - **Edge caching** - successful GETs send `s-maxage`/`stale-while-revalidate` derived from the cache TTLs below
 - **Daily parse check** - `.github/workflows/selector-check.yml` validates selectors and the Flank endpoint contract (`tests/test_live_contract.py`) against live vlr.gg every day
+- **Daily production check** - `.github/workflows/api-production-check.yml` asks the deployed API for search, upcoming matches, a match and events, and keeps one issue open while any of them is wrong (`scripts/check_production.py`)
 
 ## V3 Endpoint Overview
 
@@ -1058,6 +1059,19 @@ twice the TTL (capped at a day) elsewhere. Match detail uses the live TTL while 
 match is live. Errors, 429s and embedded upstream errors get `no-store`, a `304`
 gets `private, max-age=0, must-revalidate`, and `/health` is never shared-cached.
 See `utils/cache_headers.py`.
+
+### Pages vlr.gg has changed
+
+Before parsing, every scraper checks that the page is the one it asked for
+(`utils/page_checks.py`). A page it does not recognise is a `502`, never an empty
+`200`, and so is a `200` from vlr.gg with next to no body. Neither is cached, so
+the last good payload is served instead for up to 6 hours, marked
+`X-Data-Stale: 1`. Pages that really are empty, such as a search with no hits or an
+event with nothing scheduled, still return `200`.
+
+These cases log one JSON line each, with an `event` of `missing_anchor`,
+`dropped_row`, `stale_response`, `cooldown` or `circuit_opened`. Log lines never
+contain request URLs, ids or search text.
 
 ### Team logos in V3 match lists
 

@@ -27,6 +27,15 @@ from utils.constants import (
 from utils.error_handling import handle_scraper_errors
 from utils.html_parsers import add_image_variants, find_elements_by_selectors, parse_html
 from utils.http_client import fetch_theme_variants, fetch_with_retries, get_http_client
+from utils.page_checks import (
+    MATCH_OR_NEWS_LINK,
+    PLAYER_LINK,
+    has_links,
+    reject_page,
+    require_anchor,
+    require_readable,
+)
+from utils.structured_log import log_dropped_row
 from utils.team_logos import team_logo_store
 
 from .parsers import (
@@ -64,19 +73,23 @@ async def vlr_team_stats(team_id: str, date_start: str = "") -> dict:
         status = resp.status_code
 
         if status >= 400:
-            logger.warning("Non-200 response %d for team stats %s", status, team_id)
+            logger.warning("Non-200 response %d for team stats", status)
             raise HTTPException(
                 status_code=status,
                 detail=f"VLR.GG returned status {status} for team stats {team_id}",
             )
 
         html = parse_html(resp.text)
+        require_anchor(html, "team_stats", ".team-header")
+        # The table lists every map even when the team played none of them.
+        require_anchor(html, "team_stats", "table.wf-table.mod-team-maps")
         rows = html.css("table.wf-table.mod-team-maps tbody tr")
         maps: list[dict] = []
 
         for row in rows:
             tds = row.css("td")
             if len(tds) < 13:
+                log_dropped_row("team_stats", "too few cells")
                 continue
 
             map_raw = _text(tds[0])
@@ -100,6 +113,9 @@ async def vlr_team_stats(team_id: str, date_start: str = "") -> dict:
                 "def_rl": int(_text(tds[12])) if _text(tds[12]).isdigit() else 0,
             })
 
+        if not maps:
+            reject_page("team_stats", "table.wf-table.mod-team-maps tbody tr")
+
         return {"data": {"status": status, "segments": maps}}
 
     return await cache_manager.get_or_create_async(CACHE_TTL_TEAM_STATS, build, *cache_key)
@@ -117,13 +133,14 @@ async def vlr_team(team_id: str) -> dict:
         status = light_resp.status_code
 
         if status >= 400:
-            logger.warning("Non-200 response %d for team %s", status, team_id)
+            logger.warning("Non-200 response %d for team", status)
             raise HTTPException(
                 status_code=status,
                 detail=f"VLR.GG returned status {status} for team {team_id}",
             )
 
         html = parse_html(light_resp.text)
+        require_anchor(html, "team", ".team-header .team-header-name")
         dark_html = parse_html(dark_resp.text)
 
         header_info = _parse_team_header(html, team_id)
@@ -162,9 +179,7 @@ async def vlr_team_matches(team_id: str, page: int = 1) -> dict:
         status = resp.status_code
 
         if status >= 400:
-            logger.warning(
-                "Non-200 response %d for team matches %s page %d", status, team_id, page
-            )
+            logger.warning("Non-200 response %d for team matches", status)
             raise HTTPException(
                 status_code=status,
                 detail=(
@@ -174,16 +189,15 @@ async def vlr_team_matches(team_id: str, page: int = 1) -> dict:
             )
 
         html = parse_html(resp.text)
+        require_anchor(html, "team_matches", ".team-header")
         matches: list[dict] = []
 
         items = find_elements_by_selectors(
             html, ["a.wf-card.m-item", ".wf-card a.m-item", "a.m-item"]
         )
 
-        if not items:
-            content = html.css_first(".col.mod-1") or html.css_first(".col")
-            if content:
-                items = content.css("a[href*='/match/']") or content.css("a[href*='/matches/']")
+        if not items and has_links(html, MATCH_OR_NEWS_LINK):
+            reject_page("team_matches", "a.m-item")
 
         for item in items:
             try:
@@ -195,7 +209,11 @@ async def vlr_team_matches(team_id: str, page: int = 1) -> dict:
                 if parsed is not None:
                     matches.append(parsed)
             except Exception as exc:
-                logger.warning("Failed to parse match item for team %s: %s", team_id, exc)
+                log_dropped_row("team_matches", type(exc).__name__)
+
+        require_readable(
+            "team_matches", len(items), sum(1 for match in matches if match["match_id"])
+        )
 
         return {
             "data": {
@@ -224,13 +242,14 @@ async def vlr_team_transactions(team_id: str) -> dict:
         status = resp.status_code
 
         if status >= 400:
-            logger.warning("Non-200 response %d for team transactions %s", status, team_id)
+            logger.warning("Non-200 response %d for team transactions", status)
             raise HTTPException(
                 status_code=status,
                 detail=f"VLR.GG returned status {status} for team transactions {team_id}",
             )
 
         html = parse_html(resp.text)
+        require_anchor(html, "team_transactions", ".team-header")
         transactions: list[dict] = []
 
         items = find_elements_by_selectors(
@@ -252,6 +271,8 @@ async def vlr_team_transactions(team_id: str) -> dict:
                     for card in content.css(".wf-card")
                     if card.css_first("a[href*='/player/']")
                 ]
+        if not items and has_links(html, PLAYER_LINK):
+            reject_page("team_transactions", ".txn-item")
 
         for item in items:
             try:
@@ -259,7 +280,9 @@ async def vlr_team_transactions(team_id: str) -> dict:
                 if parsed is not None:
                     transactions.append(parsed)
             except Exception as exc:
-                logger.warning("Failed to parse transaction item for team %s: %s", team_id, exc)
+                log_dropped_row("team_transactions", type(exc).__name__)
+
+        require_readable("team_transactions", len(items), len(transactions))
 
         return {"data": {"status": status, "segments": transactions}}
 
@@ -299,13 +322,14 @@ async def vlr_team_roster(team_id: str) -> dict:
         status = resp.status_code
 
         if status >= 400:
-            logger.warning("Non-200 response %d for team roster %s", status, team_id)
+            logger.warning("Non-200 response %d for team roster", status)
             raise HTTPException(
                 status_code=status,
                 detail=f"VLR.GG returned status {status} for team roster {team_id}",
             )
 
         html = parse_html(resp.text)
+        require_anchor(html, "team_roster", ".team-header")
         grouped = _parse_grouped_roster(html)
 
         # Fetch transactions to enrich former/benched players
@@ -388,15 +412,14 @@ async def vlr_team_schedule(team_id: str) -> dict:
         status = resp.status_code
 
         if status >= 400:
-            logger.warning(
-                "Non-200 response %d for team schedule %s", status, team_id
-            )
+            logger.warning("Non-200 response %d for team schedule", status)
             raise HTTPException(
                 status_code=status,
                 detail=f"VLR.GG returned status {status} for team schedule {team_id}",
             )
 
         html = parse_html(resp.text)
+        require_anchor(html, "team_schedule", ".team-header")
         fixtures: list[dict] = []
 
         # Try a sequence of selectors ordered by specificity

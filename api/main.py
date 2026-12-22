@@ -16,6 +16,8 @@ from utils.constants import API_DESCRIPTION, API_PORT, API_TITLE, API_VERSION
 from utils.http_client import close_http_client
 
 logging.basicConfig(level=logging.INFO)
+# httpx logs every request URL at INFO, and ours carry search terms and ids.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
 

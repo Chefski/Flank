@@ -26,6 +26,7 @@ from utils.constants import (
 from utils.error_handling import handle_scraper_errors, upstream_error_payload
 from utils.html_parsers import HTMLParser, extract_text_content, parse_html
 from utils.http_client import fetch_with_retries, get_http_client
+from utils.page_checks import FORUM_THREAD, MATCH_HEADER, NEWS_ARTICLE, has_any, require_anchor
 
 logger = logging.getLogger(__name__)
 
@@ -347,7 +348,11 @@ async def vlr_match_logs(match_id: str, game_id: str | None = None) -> dict:
             base_resp = await fetch_with_retries(f"{VLR_BASE_URL}/{match_id}/", client=client)
             if base_resp.status_code >= 400:
                 return upstream_error_payload(base_resp.status_code, f"match {match_id}")
-            resolved_game_id = _first_played_game_id(parse_html(base_resp.text))
+            base_html = parse_html(base_resp.text)
+            if has_any(base_html, FORUM_THREAD, NEWS_ARTICLE):
+                return upstream_error_payload(404, f"match {match_id}")
+            require_anchor(base_html, "match_logs", MATCH_HEADER)
+            resolved_game_id = _first_played_game_id(base_html)
             if resolved_game_id is None:
                 data = {"data": {"status": base_resp.status_code, "segments": []}}
                 cache_manager.set_if_cacheable(CACHE_TTL_MATCH_DETAIL_LIVE, data, *cache_key)
@@ -361,6 +366,9 @@ async def vlr_match_logs(match_id: str, game_id: str | None = None) -> dict:
             return upstream_error_payload(tab_resp.status_code, f"match logs {match_id}")
 
         html = parse_html(tab_resp.text)
+        if has_any(html, FORUM_THREAD, NEWS_ARTICLE):
+            return upstream_error_payload(404, f"match logs {match_id}")
+        require_anchor(html, "match_logs", MATCH_HEADER)
         parsed = parse_logs(html)
         segment = {
             "match_id": match_id,

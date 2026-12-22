@@ -1,7 +1,6 @@
 """
 Scraper for VLR.GG player profile and match history pages.
 """
-import logging
 import re
 
 from utils.cache_manager import cache_manager
@@ -19,9 +18,13 @@ from utils.html_parsers import (
 )
 from utils.http_client import fetch_with_retries, get_http_client
 from utils.match_records import parse_history_match_record
-
-logger = logging.getLogger(__name__)
-
+from utils.page_checks import (
+    MATCH_OR_NEWS_LINK,
+    require_anchor,
+    require_readable,
+    require_rows,
+)
+from utils.structured_log import log_dropped_row
 
 # ---------------------------------------------------------------------------
 # Internal helpers
@@ -483,6 +486,7 @@ async def vlr_player(player_id: str, timespan: str = "90d") -> dict:
             return upstream_error_payload(status, f"player {player_id}")
 
         html = parse_html(resp.text)
+        require_anchor(html, "player", ".player-header h1.wf-title")
 
         player_info = _parse_player_info(html)
         current_team, past_teams = _parse_teams(html)
@@ -536,31 +540,24 @@ async def vlr_player_matches(player_id: str, page: int = 1) -> dict:
             )
 
         html = parse_html(resp.text)
+        require_anchor(html, "player_matches", ".player-header")
+        require_rows(html, "player_matches", "a.wf-card.m-item", MATCH_OR_NEWS_LINK)
 
         matches: list[dict] = []
-
-        for item in html.css("a.wf-card.m-item"):
+        items = html.css("a.wf-card.m-item")
+        for item in items:
             try:
                 parsed = _parse_player_match_item(item, page=page)
-                if parsed is not None:
-                    matches.append(parsed)
             except Exception as exc:
-                logger.warning(
-                    "Failed to parse player match item for player %s page %d: %s",
-                    player_id, page, exc,
-                )
-
-        if not matches:
-            for item in html.css("a.wf-card.fc-flex.m-item"):
-                try:
-                    parsed = _parse_player_match_item(item, page=page)
-                    if parsed is not None:
-                        matches.append(parsed)
-                except Exception as exc:
-                    logger.warning(
-                        "Failed to parse player match item (fc-flex) for player %s page %d: %s",
-                        player_id, page, exc,
-                    )
+                log_dropped_row("player_matches", type(exc).__name__)
+                continue
+            if parsed is None:
+                log_dropped_row("player_matches", "no match id or url")
+                continue
+            matches.append(parsed)
+        require_readable(
+            "player_matches", len(items), sum(1 for match in matches if match["match_id"])
+        )
 
         return {
             "data": {

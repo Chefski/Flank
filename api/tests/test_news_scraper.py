@@ -103,7 +103,7 @@ ARTICLE_HTML = """
 """
 
 NOT_ARTICLE_HTML = """
-<html><body><div class="wf-card post">Forum thread</div></body></html>
+<html><body><div class="thread-header">Forum thread</div><div class="wf-card post">First post</div></body></html>
 """
 
 

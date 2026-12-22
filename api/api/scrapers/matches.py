@@ -36,7 +36,18 @@ from utils.match_records import (
     match_team,
     normalize_match_status,
 )
+from utils.page_checks import (
+    MATCH_HEADER,
+    MATCH_OR_NEWS_LINK,
+    has_any,
+    reject_page,
+    require_anchor,
+    require_readable,
+    require_rows,
+    require_rows_or_past_end,
+)
 from utils.pagination import PaginationConfig, scrape_multiple_pages
+from utils.structured_log import log_dropped_row, log_event
 from utils.team_logos import team_logo_store
 
 logger = logging.getLogger(__name__)
@@ -73,6 +84,29 @@ def _split_event_context(value: str) -> tuple[str, str]:
     return "", value
 
 
+_HOME_MATCH_ROW = ".js-home-matches-upcoming a.wf-module-item"
+
+
+_HOME_LIVE = ".h-match-eta.mod-live"
+_HOME_UPCOMING = ".h-match-eta.mod-upcoming"
+
+
+def _home_match_rows(html: HTMLParser, page: str, wanted: str) -> list:
+    """Homepage matches with the ``wanted`` status, live or upcoming.
+
+    One list holds both and is always there. Finding none of the wanted kind is
+    normal, unless a row is neither: it could be one of them, renamed.
+    """
+    require_anchor(html, page, ".js-home-matches-upcoming")
+    container = html.css_first(".js-home-matches-upcoming")
+    require_rows(container, page, "a.wf-module-item", MATCH_OR_NEWS_LINK)
+    rows = html.css(_HOME_MATCH_ROW)
+    found = [row for row in rows if has_any(row, wanted)]
+    if not found and not all(has_any(row, _HOME_LIVE, _HOME_UPCOMING) for row in rows):
+        reject_page(page, wanted)
+    return found
+
+
 @handle_scraper_errors
 async def vlr_upcoming_matches():
     """Get upcoming matches from VLR.GG homepage."""
@@ -85,11 +119,7 @@ async def vlr_upcoming_matches():
         html = parse_html(resp.text)
 
         result = []
-        for item in html.css(".js-home-matches-upcoming a.wf-module-item"):
-            is_upcoming = item.css_first(".h-match-eta.mod-upcoming")
-            if not is_upcoming:
-                continue
-
+        for item in _home_match_rows(html, "upcoming", _HOME_UPCOMING):
             team1, team2 = extract_match_teams(item, ".h-match-team")
 
             eta = extract_text_content(item.css_first(".h-match-eta"))
@@ -144,6 +174,8 @@ async def vlr_upcoming_matches():
                 }
             )
 
+        require_readable("upcoming", len(result), sum(1 for row in result if row["match_id"]))
+
         data = {
             "data": {
                 "status": status,
@@ -168,13 +200,9 @@ async def vlr_live_score():
 
         html = parse_html(resp.text)
 
-        matches = html.css(".js-home-matches-upcoming a.wf-module-item")
+        matches = _home_match_rows(html, "live_score", _HOME_LIVE)
         live_matches = []
         for match in matches:
-            is_live = match.css_first(".h-match-eta.mod-live")
-            if not is_live:
-                continue
-
             teams = []
             flags = []
             scores = []
@@ -213,6 +241,11 @@ async def vlr_live_score():
                 "match_id": match_id,
             })
 
+        # Before the match pages are fetched: without ids there are none to fetch.
+        require_readable(
+            "live_score", len(live_matches), sum(1 for row in live_matches if row["match_id"])
+        )
+
         detail_fetch_semaphore = asyncio.Semaphore(LIVE_DETAIL_FETCH_CONCURRENCY)
 
         async def fetch_match_detail(url):
@@ -226,14 +259,16 @@ async def vlr_live_score():
                     )
                     if light_resp.status_code >= 400:
                         logger.warning(
-                            "Failed to fetch live match detail %s: upstream status %d",
-                            url,
+                            "Failed to fetch a live match detail: upstream status %d",
                             light_resp.status_code,
                         )
                         return None
+                    if not has_any(parse_html(light_resp.text), MATCH_HEADER):
+                        log_event("missing_anchor", page="live_match_detail", anchor=MATCH_HEADER)
+                        return None
                     return light_resp, dark_resp
             except Exception as e:
-                logger.warning("Failed to fetch match detail %s: %s", url, e)
+                logger.warning("Failed to fetch a live match detail: %s", type(e).__name__)
                 return None
 
         detail_responses = await asyncio.gather(
@@ -492,7 +527,9 @@ def _parse_single_match(item, date_str, page):
 
 def _parse_upcoming_page(html: HTMLParser, page: int) -> list[dict]:
     """Parse callback for scrape_multiple_pages — upcoming extended matches."""
+    require_rows_or_past_end(html, "matches", "a.wf-module-item", page)
     page_results = []
+    seen = failed = 0
     date_labels = html.css(".wf-label.mod-large")
 
     if date_labels:
@@ -510,21 +547,31 @@ def _parse_upcoming_page(html: HTMLParser, page: int) -> list[dict]:
             if card is None:
                 continue
             for item in card.css("a.wf-module-item"):
+                seen += 1
                 try:
                     match_data = _parse_single_match(item, date_str, page)
                     if match_data is not None:
                         page_results.append(match_data)
                 except Exception as e:
-                    logger.warning("Failed to parse match on page %d: %s", page, e)
+                    failed += 1
+                    log_dropped_row("matches", type(e).__name__)
     else:
         for item in html.css("a.wf-module-item"):
+            seen += 1
             try:
                 match_data = _parse_single_match(item, "", page)
                 if match_data is not None:
                     page_results.append(match_data)
             except Exception as e:
-                logger.warning("Failed to parse match on page %d: %s", page, e)
+                failed += 1
+                log_dropped_row("matches", type(e).__name__)
 
+    # A row already marked "ago" is skipped on purpose, so it counts as read.
+    # Rows that no date label led to were never read at all.
+    unidentified = sum(1 for match in page_results if not match["match_id"])
+    require_readable(
+        "matches", len(html.css("a.wf-module-item")), seen - failed - unidentified
+    )
     return page_results
 
 
@@ -621,6 +668,8 @@ def _parse_single_result(item, date_str: str, page: int) -> dict | None:
 
 def _parse_results_page(html: HTMLParser, page: int) -> list[dict]:
     """Parse callback for scrape_multiple_pages — match results."""
+    row_selector = "a.wf-module-item.match-item"
+    require_rows_or_past_end(html, "results", row_selector, page)
     page_results = []
     labels = html.css(".wf-label.mod-large")
     if labels:
@@ -641,7 +690,7 @@ def _parse_results_page(html: HTMLParser, page: int) -> list[dict]:
                     if parsed:
                         page_results.append(parsed)
                 except Exception as exc:
-                    logger.warning("Failed to parse result on page %d: %s", page, exc)
+                    log_dropped_row("results", type(exc).__name__)
     else:
         for item in html.css("a.wf-module-item.match-item"):
             try:
@@ -649,7 +698,12 @@ def _parse_results_page(html: HTMLParser, page: int) -> list[dict]:
                 if parsed:
                     page_results.append(parsed)
             except Exception as exc:
-                logger.warning("Failed to parse result on page %d: %s", page, exc)
+                log_dropped_row("results", type(exc).__name__)
+    require_readable(
+        "results",
+        len(html.css(row_selector)),
+        sum(1 for match in page_results if match["match_id"]),
+    )
     return page_results
 
 

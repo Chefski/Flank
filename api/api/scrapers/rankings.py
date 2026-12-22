@@ -5,6 +5,7 @@ from utils.constants import CACHE_TTL_RANKINGS, VLR_RANKINGS_URL
 from utils.error_handling import handle_scraper_errors, raise_for_upstream_status, validate_region
 from utils.html_parsers import add_image_variants, parse_html
 from utils.http_client import fetch_theme_variants, get_http_client
+from utils.page_checks import TEAM_LINK, require_anchor, require_readable, require_rows
 from utils.team_logos import team_logo_store
 
 
@@ -164,7 +165,12 @@ async def vlr_rankings(region_key):
         status = light_resp.status_code
         raise_for_upstream_status(status, "rankings")
 
-        result = _parse_rankings(parse_html(light_resp.text))
+        html = parse_html(light_resp.text)
+        require_anchor(html, "rankings", "div.rank-item", "h1.wf-tmp-h")
+        require_rows(html, "rankings", "div.rank-item", TEAM_LINK)
+
+        result = _parse_rankings(html)
+        require_readable("rankings", len(result), sum(1 for row in result if row["team"]))
         dark_result = _parse_rankings(parse_html(dark_resp.text))
         dark_by_team = {item["team"]: item for item in dark_result if item["team"]}
 

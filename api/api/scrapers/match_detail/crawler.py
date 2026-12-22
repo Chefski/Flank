@@ -21,6 +21,8 @@ from utils.constants import (
 from utils.error_handling import handle_scraper_errors, upstream_error_payload
 from utils.html_parsers import HTMLParser, add_image_variants, parse_html
 from utils.http_client import fetch_theme_variants, fetch_with_retries, get_http_client
+from utils.page_checks import FORUM_THREAD, MATCH_HEADER, NEWS_ARTICLE, has_any, require_anchor
+from utils.structured_log import log_event
 from utils.team_logos import team_logo_store
 
 from .parsers import (
@@ -149,13 +151,16 @@ async def _fetch_game_tab_html(
         resp = await fetch_with_retries(url, client=client, timeout=timeout)
         if resp.status_code >= 400:
             logger.warning(
-                "Failed to fetch %s tab for game %s: upstream status %d",
-                tab, game_id, resp.status_code,
+                "Failed to fetch a %s tab: upstream status %d", tab, resp.status_code
             )
             return game_id, tab, None
-        return game_id, tab, parse_html(resp.text)
+        tab_html = parse_html(resp.text)
+        if not has_any(tab_html, MATCH_HEADER):
+            log_event("missing_anchor", page=f"match_detail_{tab}", anchor=MATCH_HEADER)
+            return game_id, tab, None
+        return game_id, tab, tab_html
     except Exception as exc:
-        logger.warning("Failed to fetch %s tab for game %s: %s", tab, game_id, exc)
+        logger.warning("Failed to fetch a %s tab: %s", tab, type(exc).__name__)
         return game_id, tab, None
 
 
@@ -208,6 +213,9 @@ async def vlr_match_detail(match_id: str, light: bool = False) -> dict:
             return upstream_error_payload(http_status, f"match detail {match_id}")
 
         base_html = parse_html(light_resp.text)
+        if has_any(base_html, FORUM_THREAD, NEWS_ARTICLE):
+            return upstream_error_payload(404, f"match detail {match_id}")
+        require_anchor(base_html, "match_detail", MATCH_HEADER)
         dark_html = parse_html(dark_resp.text)
 
         event_info = _parse_event_info(base_html)
@@ -359,8 +367,7 @@ async def vlr_match_detail(match_id: str, light: bool = False) -> dict:
             ttl = CACHE_TTL_MATCH_DETAIL
         if failed_tabs:
             logger.warning(
-                "Match detail %s is missing %d tab(s); caching it briefly",
-                match_id, len(failed_tabs),
+                "A match detail is missing %d tab(s); caching it briefly", len(failed_tabs)
             )
             cache_manager.set_partial_if_cacheable(
                 min(ttl, CACHE_TTL_MATCH_DETAIL_LIVE), data, *cache_key

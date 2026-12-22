@@ -462,6 +462,15 @@ async def test_pushback_stops_further_pages(monkeypatch, pushback):
     ]
 
 
+EVENTS_PAGE = """
+<div><div class="wf-label mod-large mod-upcoming">upcoming events</div></div>
+<div><div class="wf-label mod-large mod-completed">completed events</div></div>
+"""
+EVENT_PAGE = '<div class="event-header"><h1 class="event-header-main-title">Event</h1></div>'
+PLAYER_PAGE = '<div class="player-header"><h1 class="wf-title">Player</h1></div>'
+MATCH_PAGE = '<div class="match-header-vs"></div>'
+
+
 @pytest.mark.anyio
 async def test_vlr_events_does_not_cache_non_200_responses(monkeypatch):
     cache_manager.clear_all()
@@ -471,7 +480,7 @@ async def test_vlr_events_does_not_cache_non_200_responses(monkeypatch):
                 FakeResponse(503),
                 FakeResponse(503),
                 FakeResponse(503),
-                FakeResponse(200),
+                FakeResponse(200, EVENTS_PAGE),
             ],
         }
     )
@@ -504,7 +513,7 @@ async def test_vlr_event_matches_returns_error_payload_for_non_200(monkeypatch):
                 FakeResponse(503),
                 FakeResponse(503),
                 FakeResponse(503),
-                FakeResponse(200),
+                FakeResponse(200, EVENT_PAGE),
             ],
         }
     )
@@ -572,7 +581,7 @@ async def test_player_scrapers_return_error_payload_for_non_200(
                 FakeResponse(503),
                 FakeResponse(503),
                 FakeResponse(503),
-                FakeResponse(200),
+                FakeResponse(200, PLAYER_PAGE),
             ],
         }
     )
@@ -601,8 +610,8 @@ async def test_vlr_match_detail_does_not_cache_non_200_responses(monkeypatch):
                 FakeResponse(503),
                 FakeResponse(503),
                 FakeResponse(503),
-                FakeResponse(200),
-                FakeResponse(200),
+                FakeResponse(200, MATCH_PAGE),
+                FakeResponse(200, MATCH_PAGE),
             ],
         }
     )
@@ -616,7 +625,7 @@ async def test_vlr_match_detail_does_not_cache_non_200_responses(monkeypatch):
     assert first["data"]["error"] == "VLR.GG returned status 503 for match detail 123"
     assert first["data"]["segments"] == []
     assert second["data"]["status"] == 200
-    # FakeResponse(200) carries no CDN images, so the second call needs one request.
+    # FakeResponse(200, MATCH_PAGE) carries no CDN images, so the second call needs one request.
     assert client.calls == [("https://www.vlr.gg/123", httpx.USE_CLIENT_DEFAULT)] * 4
     assert cache_manager.get(CACHE_TTL_MATCH_DETAIL, "match_detail", "123", False) == second
     cache_manager.clear_all()

@@ -36,6 +36,7 @@ from utils.constants import (
     UPSTREAM_SLOT_WAIT_TIMEOUT,
     VLR_BASE_URL,
 )
+from utils.structured_log import log_event
 from utils.utils import headers
 
 logger = logging.getLogger(__name__)
@@ -58,12 +59,20 @@ VLR_THEME_COOKIES = {
 # caller-supplied ids and search terms, so a crafted value could forge a log
 # entry. Every request goes to the same configured origin, so the constant host
 # (taken from the config, not from the URL being fetched) identifies the
-# upstream on its own.
+# upstream on its own. The retry limit and delay can be caller-supplied too.
 _UPSTREAM_HOST = urlparse(VLR_BASE_URL).netloc or "upstream"
 
 
 class CircuitOpenError(Exception):
     """Raised when the circuit breaker is open for a host."""
+
+
+class EmptyBodyError(httpx.HTTPError):
+    """vlr.gg kept answering 200 with a body too small to be a page.
+
+    An ``httpx.HTTPError``, so it is handled like any other failed fetch: a 502,
+    or the last good payload, and never an empty result.
+    """
 
 
 class CircuitBreaker:
@@ -110,9 +119,11 @@ class CircuitBreaker:
         count = self._failures.get(host, 0) + 1
         self._failures[host] = count
         if count >= self.fail_max:
+            newly_opened = self._state.get(host) != self._OPEN
             self._state[host] = self._OPEN
             self._opened_at[host] = time.monotonic()
-            logger.warning("Circuit opened after %d consecutive failures", count)
+            if newly_opened:
+                log_event("circuit_opened", failures=count, retry_in_seconds=self.reset_timeout)
 
     def reset(self) -> None:
         """Clear all state. Intended for use in tests."""
@@ -388,6 +399,18 @@ def is_pushback(response: httpx.Response) -> bool:
     )
 
 
+def _is_empty_body(response: httpx.Response) -> bool:
+    """True for a 200 whose body is too small to be a real page."""
+    return response.status_code == 200 and len(response.content) < MIN_RESPONSE_SIZE
+
+
+def _give_up(response: httpx.Response) -> httpx.Response:
+    """The response to settle for when no more attempts will be made."""
+    if _is_empty_body(response):
+        raise EmptyBodyError(f"{_UPSTREAM_HOST} returned an empty page")
+    return response
+
+
 def _backoff(request_delay: float, attempt: int) -> float:
     """Exponential backoff with up to 25% jitter so retries never move in lockstep."""
     return request_delay * (2 ** (attempt - 1)) * random.uniform(1.0, 1.25)
@@ -437,7 +460,8 @@ async def fetch_with_retries(
     after pushing back. Both are checked again right before dispatch, after
     waiting for a request slot, so requests queued behind a 429 never go out.
     UpstreamBusyError (also a CircuitOpenError) means no slot freed up in
-    time. Records a failure against the circuit only after all retries are
+    time. Raises EmptyBodyError when every attempt got a 200 with next to no
+    body. Records a failure against the circuit only after all retries are
     exhausted.
 
     ``timeout=None`` keeps the client's own timeout; it never disables it.
@@ -466,7 +490,7 @@ async def fetch_with_retries(
         if attempt > 1 and upstream_guard.cooldown_remaining(url) > 0:
             # Another request tripped the cooldown while this one was backing off.
             if last_response is not None:
-                return last_response
+                return _give_up(last_response)
             raise UpstreamCooldownError(f"{_UPSTREAM_HOST} is cooling down")
 
         try:
@@ -477,7 +501,7 @@ async def fetch_with_retries(
                     _raise_if_blocked(url)
                 except CircuitOpenError:
                     if last_response is not None:
-                        return last_response
+                        return _give_up(last_response)
                     raise
                 response = await client.get(
                     url,
@@ -490,8 +514,8 @@ async def fetch_with_retries(
                     circuit_breaker.record_failure(url)
                 raise
             logger.warning(
-                "Retrying %s after request error on attempt %d/%d: %s",
-                _UPSTREAM_HOST, attempt, retries, type(exc).__name__,
+                "Retrying %s after request error on attempt %d: %s",
+                _UPSTREAM_HOST, attempt, type(exc).__name__,
             )
             await asyncio.sleep(_backoff(request_delay, attempt))
             continue
@@ -501,14 +525,14 @@ async def fetch_with_retries(
         retry_after = _parse_retry_after(response)
 
         if is_pushback(response):
+            already_paused = upstream_guard.cooldown_remaining(url)
             pause = upstream_guard.record_pushback(url, retry_after)
-            logger.warning(
-                "%s answered %d; pausing all requests to it for %.0fs",
-                _UPSTREAM_HOST, status, pause,
-            )
+            # Requests answered together report one cooldown, not one each.
+            if pause > already_paused:
+                log_event("cooldown", upstream_status=status, pause_seconds=round(pause))
             return response
 
-        empty_body = status == 200 and len(response.content) < MIN_RESPONSE_SIZE
+        empty_body = _is_empty_body(response)
 
         if not empty_body and (status not in RETRYABLE_STATUS_CODES or attempt >= retries):
             if status not in RETRYABLE_STATUS_CODES:
@@ -521,23 +545,25 @@ async def fetch_with_retries(
 
         if empty_body:
             logger.warning(
-                "Retrying %s after empty response body (%d bytes) on attempt %d/%d",
-                _UPSTREAM_HOST, len(response.content), attempt, retries,
+                "Empty response body from %s (%d bytes) on attempt %d",
+                _UPSTREAM_HOST, len(response.content), attempt,
             )
             if attempt >= retries:
-                return response
+                if record_circuit_outcome:
+                    circuit_breaker.record_failure(url)
+                return _give_up(response)
 
         backoff = _backoff(request_delay, attempt)
 
         logger.warning(
-            "Retrying %s after upstream status %d on attempt %d/%d (backoff %.1fs)",
-            _UPSTREAM_HOST, response.status_code, attempt, retries, backoff,
+            "Retrying %s after upstream status %d on attempt %d",
+            _UPSTREAM_HOST, response.status_code, attempt,
         )
         await asyncio.sleep(backoff)
 
     if last_response is not None:
-        return last_response
-    raise RuntimeError(f"Failed to fetch {url} without producing a response")
+        return _give_up(last_response)
+    raise RuntimeError(f"Failed to fetch from {_UPSTREAM_HOST} without producing a response")
 
 
 async def fetch_theme_variants(

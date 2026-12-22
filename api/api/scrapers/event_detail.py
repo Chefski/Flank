@@ -23,6 +23,7 @@ from utils.html_parsers import (
 )
 from utils.http_client import fetch_with_retries, get_http_client
 from utils.id_mapper import id_mapper
+from utils.page_checks import require_anchor
 
 logger = logging.getLogger(__name__)
 
@@ -797,6 +798,10 @@ async def vlr_event_detail(event_id: str, stage: str | None = None) -> dict:
         raise_for_upstream_status(status, f"event detail {event_id}")
 
         html = parse_html(resp.text)
+        # The current title, or the one the legacy header parser reads.
+        require_anchor(
+            html, "event_detail", "h1.event-header-main-title", ".event-header h1.wf-title"
+        )
 
         resources, stages = _parse_event_navigation(html)
         # An unknown stage slug silently serves the default stage

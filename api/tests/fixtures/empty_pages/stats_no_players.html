@@ -1,0 +1,186 @@
+<!doctype html>
+<html><head><title>Valorant Player/Agent Stats | VLR.gg</title></head><body><div id="wrapper">
+<div class="col-container">
+<div class="col mod-1">
+<form class="st-filter" action="/stats" method="get" data-defaults="{&quot;tier&quot;:&quot;vct&quot;,&quot;span&quot;:&quot;60d&quot;,&quot;side&quot;:&quot;all&quot;,&quot;min_rounds&quot;:&quot;100&quot;,&quot;min_rating&quot;:&quot;0&quot;,&quot;sort&quot;:&quot;rating&quot;,&quot;dir&quot;:&quot;desc&quot;}">
+<input type="hidden" name="sort" value="rating">			<input type="hidden" name="dir" value="desc">
+<div class="st-row">
+<div class="st-pill mp mod-on" data-c="tier" data-none="all">
+<button type="button" class="st-ssbtn mp-btn" aria-expanded="false"><span class="st-pill-lbl">Tier:</span><span class="mp-val">Offseason</span></button>
+<div class="mp-pop" hidden="">
+<button type="button" class="mp-opt mp-all"><span class="mp-box"></span><span>All</span></button>
+<label class="mp-opt"><input type="checkbox" name="tier[]" value="vct" data-n="VCT"><span>VCT</span></label><label class="mp-opt"><input type="checkbox" name="tier[]" value="vcl" data-n="VCL"><span>VCL</span></label><label class="mp-opt"><input type="checkbox" name="tier[]" value="t3" data-n="T3"><span>T3</span></label><label class="mp-opt"><input type="checkbox" name="tier[]" value="gc" data-n="Game Changers"><span>Game Changers</span></label><label class="mp-opt"><input type="checkbox" name="tier[]" value="cg" data-n="Collegiate"><span>Collegiate</span></label><label class="mp-opt"><input type="checkbox" name="tier[]" value="off" data-n="Offseason" checked=""><span>Offseason</span></label>											</div>
+</div>
+<div class="st-pill mp mod-on" data-c="region">
+<button type="button" class="st-ssbtn mp-btn" aria-expanded="false"><span class="st-pill-lbl">Region:</span><span class="mp-val">China</span></button>
+<div class="mp-pop" hidden="">
+<button type="button" class="mp-opt mp-all"><span class="mp-box"></span><span>All</span></button>
+<label class="mp-opt"><input type="checkbox" name="region[]" value="americas" data-n="Americas"><span>Americas</span></label><label class="mp-opt"><input type="checkbox" name="region[]" value="emea" data-n="EMEA"><span>EMEA</span></label><label class="mp-opt"><input type="checkbox" name="region[]" value="pacific" data-n="Pacific"><span>Pacific</span></label><label class="mp-opt"><input type="checkbox" name="region[]" value="china" data-n="China" checked=""><span>China</span></label><label class="mp-opt"><input type="checkbox" name="region[]" value="intl" data-n="International"><span>International</span></label>											</div>
+</div>
+<div class="st-pill mp mod-on" data-c="span" data-default="60d">
+<button type="button" class="st-ssbtn mp-btn" aria-expanded="false"><span class="st-pill-lbl">Span:</span><span class="mp-val">30d</span></button>
+<div class="mp-pop mod-span" hidden="">
+<div class="mp-view mod-range">
+<button type="button" class="mp-opt rc-back"><span class="rc-back-arrow">‹</span>Custom range</button>
+<span class="mp-rule"></span>
+<div class="mp-range">
+<div class="rc-ends">
+<label class="rc-end" data-end="from"><span class="rc-end-lbl">From:</span><input type="text" class="rc-end-val" placeholder="mm/dd/yyyy" autocomplete="off" spellcheck="false"><button type="button" class="rc-clear" tabindex="-1" aria-label="Clear From">×</button></label>
+<label class="rc-end" data-end="to"><span class="rc-end-lbl">To:</span><input type="text" class="rc-end-val" placeholder="mm/dd/yyyy" autocomplete="off" spellcheck="false"><button type="button" class="rc-clear" tabindex="-1" aria-label="Clear To">×</button></label>
+</div>
+<div class="rc" data-min="2020-01-01" data-max="2026-12-22">
+<div class="rc-head">
+<button type="button" class="rc-nav" data-step="-12" aria-label="Previous year">«</button>
+<button type="button" class="rc-nav" data-step="-1" aria-label="Previous month">‹</button>
+<span class="rc-title"></span>
+<button type="button" class="rc-nav" data-step="1" aria-label="Next month">›</button>
+<button type="button" class="rc-nav" data-step="12" aria-label="Next year">»</button>
+</div>
+<div class="rc-grid"></div>
+</div>
+<input type="radio" name="span" value="custom" data-n="Custom range" hidden="">
+<input type="hidden" name="from" value="">
+<input type="hidden" name="to" value="">
+</div>
+</div>
+<div class="mp-view mod-presets">
+<button type="button" class="mp-opt mp-custom">Custom range…</button>
+<span class="mp-rule"></span>
+<label class="mp-opt"><input type="radio" name="span" value="all" data-n="All time"><span>All time</span></label><label class="mp-opt"><input type="radio" name="span" value="30d" data-n="30d" checked=""><span>Past 30 days</span></label><label class="mp-opt"><input type="radio" name="span" value="60d" data-n="60d"><span>Past 60 days</span></label><label class="mp-opt"><input type="radio" name="span" value="90d" data-n="90d"><span>Past 90 days</span></label><label class="mp-opt"><input type="radio" name="span" value="2026" data-n="2026"><span>2026</span></label><label class="mp-opt"><input type="radio" name="span" value="2025" data-n="2025"><span>2025</span></label><label class="mp-opt"><input type="radio" name="span" value="2024" data-n="2024"><span>2024</span></label><label class="mp-opt"><input type="radio" name="span" value="2023" data-n="2023"><span>2023</span></label><label class="mp-opt"><input type="radio" name="span" value="2022" data-n="2022"><span>2022</span></label><label class="mp-opt"><input type="radio" name="span" value="2021" data-n="2021"><span>2021</span></label><label class="mp-opt"><input type="radio" name="span" value="2020" data-n="2020"><span>2020</span></label>						</div>
+</div>
+</div>
+<div class="st-pill mp mod-single" data-c="side">
+<button type="button" class="st-ssbtn mp-btn" aria-expanded="false"><span class="st-pill-lbl">Side:</span><span class="mp-val">Both</span></button>
+<div class="mp-pop" hidden="">
+<label class="mp-opt"><input type="radio" name="side" value="all" data-n="Both" checked=""><span>Both</span></label><label class="mp-opt"><input type="radio" name="side" value="t" data-n="Attack"><span>Attack</span></label><label class="mp-opt"><input type="radio" name="side" value="ct" data-n="Defend"><span>Defend</span></label>					</div>
+</div>
+<div class="st-pill mp" data-c="agent">
+<button type="button" class="st-ssbtn mp-btn" aria-expanded="false"><span class="st-pill-lbl">Agent:</span><span class="mp-val">All</span></button>
+<div class="mp-pop mod-grid mod-none" hidden="">
+<button type="button" class="mp-opt mp-all"><span class="mp-box"></span><span>All</span></button>
+<label class="mp-opt mp-role"><input type="checkbox" name="role[]" value="controller" data-n="Controller" data-grp="controller"><span>Controller</span></label><label class="mp-opt mp-role"><input type="checkbox" name="role[]" value="initiator" data-n="Initiator" data-grp="initiator"><span>Initiator</span></label><label class="mp-opt mp-role"><input type="checkbox" name="role[]" value="sentinel" data-n="Sentinel" data-grp="sentinel"><span>Sentinel</span></label><label class="mp-opt mp-role"><input type="checkbox" name="role[]" value="duelist" data-n="Duelist" data-grp="duelist"><span>Duelist</span></label>							<span class="mp-rule"></span>
+<div class="mp-grp" data-grp="controller">
+<label class="mp-opt"><input type="checkbox" name="agent[]" value="astra" data-n="Astra"><span>Astra</span></label><label class="mp-opt"><input type="checkbox" name="agent[]" value="brimstone" data-n="Brimstone"><span>Brimstone</span></label><label class="mp-opt"><input type="checkbox" name="agent[]" value="clove" data-n="Clove"><span>Clove</span></label><label class="mp-opt"><input type="checkbox" name="agent[]" value="harbor" data-n="Harbor"><span>Harbor</span></label><label class="mp-opt"><input type="checkbox" name="agent[]" value="miks" data-n="Miks"><span>Miks</span></label><label class="mp-opt"><input type="checkbox" name="agent[]" value="omen" data-n="Omen"><span>Omen</span></label><label class="mp-opt"><input type="checkbox" name="agent[]" value="viper" data-n="Viper"><span>Viper</span></label>								</div>
+<div class="mp-grp" data-grp="initiator">
+<label class="mp-opt"><input type="checkbox" name="agent[]" value="breach" data-n="Breach"><span>Breach</span></label><label class="mp-opt"><input type="checkbox" name="agent[]" value="fade" data-n="Fade"><span>Fade</span></label><label class="mp-opt"><input type="checkbox" name="agent[]" value="gekko" data-n="Gekko"><span>Gekko</span></label><label class="mp-opt"><input type="checkbox" name="agent[]" value="kayo" data-n="Kayo"><span>Kayo</span></label><label class="mp-opt"><input type="checkbox" name="agent[]" value="skye" data-n="Skye"><span>Skye</span></label><label class="mp-opt"><input type="checkbox" name="agent[]" value="sova" data-n="Sova"><span>Sova</span></label><label class="mp-opt"><input type="checkbox" name="agent[]" value="tejo" data-n="Tejo"><span>Tejo</span></label>								</div>
+<div class="mp-grp" data-grp="sentinel">
+<label class="mp-opt"><input type="checkbox" name="agent[]" value="chamber" data-n="Chamber"><span>Chamber</span></label><label class="mp-opt"><input type="checkbox" name="agent[]" value="cypher" data-n="Cypher"><span>Cypher</span></label><label class="mp-opt"><input type="checkbox" name="agent[]" value="deadlock" data-n="Deadlock"><span>Deadlock</span></label><label class="mp-opt"><input type="checkbox" name="agent[]" value="killjoy" data-n="Killjoy"><span>Killjoy</span></label><label class="mp-opt"><input type="checkbox" name="agent[]" value="sage" data-n="Sage"><span>Sage</span></label><label class="mp-opt"><input type="checkbox" name="agent[]" value="veto" data-n="Veto"><span>Veto</span></label><label class="mp-opt"><input type="checkbox" name="agent[]" value="vyse" data-n="Vyse"><span>Vyse</span></label>								</div>
+<div class="mp-grp" data-grp="duelist">
+<label class="mp-opt"><input type="checkbox" name="agent[]" value="hush" data-n="Hush"><span>Hush</span></label><label class="mp-opt"><input type="checkbox" name="agent[]" value="iso" data-n="Iso"><span>Iso</span></label><label class="mp-opt"><input type="checkbox" name="agent[]" value="jett" data-n="Jett"><span>Jett</span></label><label class="mp-opt"><input type="checkbox" name="agent[]" value="neon" data-n="Neon"><span>Neon</span></label><label class="mp-opt"><input type="checkbox" name="agent[]" value="phoenix" data-n="Phoenix"><span>Phoenix</span></label><label class="mp-opt"><input type="checkbox" name="agent[]" value="raze" data-n="Raze"><span>Raze</span></label><label class="mp-opt"><input type="checkbox" name="agent[]" value="reyna" data-n="Reyna"><span>Reyna</span></label><label class="mp-opt"><input type="checkbox" name="agent[]" value="waylay" data-n="Waylay"><span>Waylay</span></label><label class="mp-opt"><input type="checkbox" name="agent[]" value="yoru" data-n="Yoru"><span>Yoru</span></label>								</div>
+</div>
+</div>
+<div class="st-pill mp" data-c="map_id">
+<button type="button" class="st-ssbtn mp-btn" aria-expanded="false"><span class="st-pill-lbl">Map:</span><span class="mp-val">All</span></button>
+<div class="mp-pop mod-none" hidden="">
+<button type="button" class="mp-opt mp-all"><span class="mp-box"></span><span>All</span></button>
+<label class="mp-opt mod-pool"><input type="checkbox" name="map_id[]" value="13" data-n="Abyss"><span>Abyss</span></label><label class="mp-opt mod-pool"><input type="checkbox" name="map_id[]" value="1" data-n="Bind"><span>Bind</span></label><label class="mp-opt mod-pool"><input type="checkbox" name="map_id[]" value="14" data-n="Corrode"><span>Corrode</span></label><label class="mp-opt mod-pool"><input type="checkbox" name="map_id[]" value="2" data-n="Haven"><span>Haven</span></label><label class="mp-opt mod-pool"><input type="checkbox" name="map_id[]" value="11" data-n="Lotus"><span>Lotus</span></label><label class="mp-opt mod-pool"><input type="checkbox" name="map_id[]" value="16" data-n="Summit"><span>Summit</span></label><label class="mp-opt mod-pool"><input type="checkbox" name="map_id[]" value="12" data-n="Sunset"><span>Sunset</span></label><label class="mp-opt"><input type="checkbox" name="map_id[]" value="5" data-n="Ascent"><span>Ascent</span></label><label class="mp-opt"><input type="checkbox" name="map_id[]" value="8" data-n="Breeze"><span>Breeze</span></label><label class="mp-opt"><input type="checkbox" name="map_id[]" value="9" data-n="Fracture"><span>Fracture</span></label><label class="mp-opt"><input type="checkbox" name="map_id[]" value="6" data-n="Icebox"><span>Icebox</span></label><label class="mp-opt"><input type="checkbox" name="map_id[]" value="10" data-n="Pearl"><span>Pearl</span></label><label class="mp-opt"><input type="checkbox" name="map_id[]" value="3" data-n="Split"><span>Split</span></label>											</div>
+</div>
+<label class="st-pill mod-txt">
+<span class="st-pill-lbl">Min rnds:</span>
+<input class="st-txt" type="text" name="min_rounds" value="999" inputmode="numeric" maxlength="3">
+</label>
+<div class="st-pill mp mod-single mod-on" data-c="min_rating">
+<button type="button" class="st-ssbtn mp-btn" aria-expanded="false"><span class="st-pill-lbl">Min opp:</span><span class="mp-val">1850</span></button>
+<div class="mp-pop" hidden="">
+<label class="mp-opt"><input type="radio" name="min_rating" value="0" data-n="All"><span>All</span></label><label class="mp-opt"><input type="radio" name="min_rating" value="1300" data-n="1300"><span>1300</span></label><label class="mp-opt"><input type="radio" name="min_rating" value="1400" data-n="1400"><span>1400</span></label><label class="mp-opt"><input type="radio" name="min_rating" value="1500" data-n="1500"><span>1500</span></label><label class="mp-opt"><input type="radio" name="min_rating" value="1550" data-n="1550"><span>1550</span></label><label class="mp-opt"><input type="radio" name="min_rating" value="1650" data-n="1650"><span>1650</span></label><label class="mp-opt"><input type="radio" name="min_rating" value="1750" data-n="1750"><span>1750</span></label><label class="mp-opt"><input type="radio" name="min_rating" value="1850" data-n="1850" checked=""><span>1850</span></label>					</div>
+</div>
+<div class="st-pill st-colpill">
+<button type="button" class="st-ssbtn st-colbtn" aria-expanded="false"><span class="st-colval">17/22</span> <span class="st-colword">stats</span></button>
+</div>
+<button class="st-apply btn mod-action" type="submit">Apply Filter</button>
+</div>
+<div class="st-cols">
+<label class="st-chk" title="Agents played">
+<input type="checkbox" class="st-col" value="agents" data-default="1" checked="">
+<span>Agents</span>
+</label>
+<label class="st-chk" title="Maps played">
+<input type="checkbox" class="st-col" value="maps" data-default="1" checked="">
+<span>Maps</span>
+</label>
+<label class="st-chk" title="Rounds played">
+<input type="checkbox" class="st-col" value="rnd" data-default="0">
+<span>Rounds</span>
+</label>
+<label class="st-chk" title="Rating">
+<input type="checkbox" class="st-col" value="rating" data-default="1" checked="">
+<span>Rating</span>
+</label>
+<label class="st-chk" title="Average combat score">
+<input type="checkbox" class="st-col" value="acs" data-default="1" checked="">
+<span>ACS</span>
+</label>
+<label class="st-chk" title="Kills : deaths">
+<input type="checkbox" class="st-col" value="kd" data-default="1" checked="">
+<span>K:D</span>
+</label>
+<label class="st-chk" title="Kill / assist / trade / survive %">
+<input type="checkbox" class="st-col" value="kast" data-default="1" checked="">
+<span>KAST</span>
+</label>
+<label class="st-chk" title="Average damage per round">
+<input type="checkbox" class="st-col" value="adr" data-default="1" checked="">
+<span>ADR</span>
+</label>
+<label class="st-chk" title="Kills per round">
+<input type="checkbox" class="st-col" value="kpr" data-default="1" checked="">
+<span>KPR</span>
+</label>
+<label class="st-chk" title="Assists per round">
+<input type="checkbox" class="st-col" value="apr" data-default="1" checked="">
+<span>APR</span>
+</label>
+<label class="st-chk" title="First kills : First deaths">
+<input type="checkbox" class="st-col" value="fkfd" data-default="1" checked="">
+<span>FK:FD</span>
+</label>
+<label class="st-chk" title="% of rounds with the first kill">
+<input type="checkbox" class="st-col" value="fkpr" data-default="0">
+<span>FK%</span>
+</label>
+<label class="st-chk" title="% of rounds with the first death">
+<input type="checkbox" class="st-col" value="fdpr" data-default="0">
+<span>FD%</span>
+</label>
+<label class="st-chk" title="Headshot %">
+<input type="checkbox" class="st-col" value="hsp" data-default="1" checked="">
+<span>HS%</span>
+</label>
+<label class="st-chk" title="Clutch success %">
+<input type="checkbox" class="st-col" value="clp" data-default="1" checked="">
+<span>CL%</span>
+</label>
+<label class="st-chk" title="Clutches won / played">
+<input type="checkbox" class="st-col" value="cl" data-default="1" checked="">
+<span>CL</span>
+</label>
+<label class="st-chk" title="Most kills in a map">
+<input type="checkbox" class="st-col" value="kmax" data-default="1" checked="">
+<span>K<sup>MAX</sup></span>
+</label>
+<label class="st-chk" title="Total kills">
+<input type="checkbox" class="st-col" value="k" data-default="1" checked="">
+<span>K</span>
+</label>
+<label class="st-chk" title="Total deaths">
+<input type="checkbox" class="st-col" value="d" data-default="1" checked="">
+<span>D</span>
+</label>
+<label class="st-chk" title="Total assists">
+<input type="checkbox" class="st-col" value="a" data-default="1" checked="">
+<span>A</span>
+</label>
+<label class="st-chk" title="Total first kills">
+<input type="checkbox" class="st-col" value="fk" data-default="0">
+<span>FK</span>
+</label>
+<label class="st-chk" title="Total first deaths">
+<input type="checkbox" class="st-col" value="fd" data-default="0">
+<span>FD</span>
+</label>
+</div>
+</form>
+<div class="wf-card mod-dark st-empty">No players match these filters</div>
+</div>
+</div>
+</div></body></html>
