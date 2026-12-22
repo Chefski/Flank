@@ -62,6 +62,8 @@ enum ListLoadState: Equatable {
 class V3MatchListStore: ObservableObject {
     @Published private(set) var matches: [V3Match] = []
     @Published private(set) var state: ListLoadState = .idle
+    /// Older pages; only results have them. The API rejects pages above 100.
+    @Published private(set) var paging: ListPaging
 
     let query: V3MatchQuery
     private let client: VLRAPIClient
@@ -77,6 +79,7 @@ class V3MatchListStore: ObservableObject {
         self.query = query
         self.client = client
         self.cache = cache
+        paging = ListPaging(maximumPage: query == .results ? 100 : 1)
         loadCache()
     }
 
@@ -84,9 +87,12 @@ class V3MatchListStore: ObservableObject {
     /// interval from here, so a slow or timed-out request doesn't shorten the gap.
     private(set) var lastFetchFinishedAt: Date?
 
-    /// - Parameter isPeriodic: True for a background poll. Only then is a repeat of
-    ///   the same failure kept out of analytics; a user's retry always reports it.
-    func fetch(isPeriodic: Bool = false) async {
+    /// - Parameters:
+    ///   - isPeriodic: True for a background poll. Only then is a repeat of the same
+    ///     failure kept out of analytics; a user's retry always reports it.
+    ///   - keepingOlderPages: Add new matches on top of the pages already loaded instead
+    ///     of going back to page 1.
+    func fetch(isPeriodic: Bool = false, keepingOlderPages: Bool = false) async {
         let previous: ListLoadState? = isPeriodic ? state : nil
         // A fetch cancelled mid-flight (e.g. by a scene-phase change) brought no new
         // data, so it must not push the next poll a full interval away.
@@ -94,20 +100,29 @@ class V3MatchListStore: ObservableObject {
         if matches.isEmpty {
             state = .loading
         }
+        let refresh = paging.beginRefresh()
+        defer { paging.endRefresh() }
 
         do {
             let response = try await client.fetchMatches(query: query)
             try Task.checkCancellation()
-            matches = response
-            state = response.isEmpty ? .empty : .loaded
-            saveCache()
+            guard let updated = paging.applyFirstPage(
+                response,
+                refresh: refresh,
+                to: matches,
+                keepingOlderPages: keepingOlderPages
+            ) else { return }
+            matches = updated
+            state = updated.isEmpty ? .empty : .loaded
+            // Only the first page is kept offline.
+            cache.save(response, forKey: cacheKey)
             if query == .upcoming {
                 MatchReminderScheduler.shared.update(upcoming: response)
             }
         } catch is CancellationError {
             return
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, paging.isLatestRefresh(refresh) else { return }
             state = .afterFailure(
                 error,
                 hasContent: !matches.isEmpty,
@@ -117,14 +132,31 @@ class V3MatchListStore: ObservableObject {
         }
     }
 
+    /// Loads the next page of older matches onto the end of the list.
+    ///
+    /// - Parameter automatic: The user scrolled near the end rather than tapping.
+    func loadMore(automatic: Bool = false) async {
+        var next = paging.beginPage(automatic: automatic)
+        while let request = next {
+            do {
+                let response = try await client.fetchMatches(query: query, page: request.page)
+                guard paging.isCurrent(request) else { return }
+                let older = paging.finishPage(response, for: request, after: matches)
+                matches += older
+                // A page of matches already listed adds nothing to scroll to: go on.
+                guard older.isEmpty else { return }
+                next = paging.beginPage(automatic: true)
+            } catch {
+                paging.failPage(error, for: request)
+                return
+            }
+        }
+    }
+
     private func loadCache() {
         guard let cached = cache.load([V3Match].self, forKey: cacheKey) else { return }
         matches = cached
         state = cached.isEmpty ? .empty : .loaded
-    }
-
-    private func saveCache() {
-        cache.save(matches, forKey: cacheKey)
     }
 }
 

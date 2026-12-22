@@ -74,8 +74,16 @@ struct HomeView: View {
                                     : searchText.isEmpty
                                     ? "No completed matches"
                                     : "No match results found",
-                                card: { MatchResultsTab(match: $0) }
+                                card: { match in
+                                    MatchResultsTab(match: match)
+                                        .onAppear {
+                                            if !isFilteringMatches, pastResults.matches.isNearEnd(match) {
+                                                Task { await pastResults.loadMore(automatic: true) }
+                                            }
+                                        }
+                                }
                             )
+                            olderResultsFooter
                         }
                     }
                     .padding(.bottom, 24)
@@ -96,7 +104,8 @@ struct HomeView: View {
                     if selectedTab == "Upcoming" {
                         await upcomingMatches.fetch()
                     } else if selectedTab == "Results" {
-                        await pastResults.fetch()
+                        // Runs again on the way back from a match, so keep the pages loaded.
+                        await pastResults.fetch(keepingOlderPages: true)
                     }
                 }
                 .task(id: scenePhase) {
@@ -298,6 +307,32 @@ struct HomeView: View {
                 card(match)
                     .padding(.horizontal)
             }
+        }
+    }
+
+    /// Whether search or the favourites filter hides some of the loaded matches.
+    private var isFilteringMatches: Bool {
+        isFilteringFavorites || !searchText.isEmpty
+    }
+
+    @ViewBuilder
+    private var olderResultsFooter: some View {
+        if !pastResults.matches.isEmpty {
+            if isFilteringMatches, pastResults.paging.canLoadMore {
+                // A page can hold no match for the filter; say the tap did something.
+                Text("Looked through the latest \(pastResults.matches.count) results")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            LoadMoreFooter(
+                paging: pastResults.paging,
+                title: "Load Older Results",
+                loadingTitle: "Loading older results…",
+                loadsAutomatically: !isFilteringMatches
+            ) { automatic in
+                Task { await pastResults.loadMore(automatic: automatic) }
+            }
+            .padding(.horizontal)
         }
     }
 

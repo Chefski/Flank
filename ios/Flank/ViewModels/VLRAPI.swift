@@ -767,11 +767,18 @@ struct VLRAPIClient: Sendable {
         return body.data
     }
 
-    func fetchMatches(query: V3MatchQuery) async throws -> [V3Match] {
+    /// - Parameter page: Only `.results` and `.upcomingExtended` have pages after the
+    ///   first. One page per request: the API waits between the pages of a longer range.
+    func fetchMatches(query: V3MatchQuery, page: Int = 1) async throws -> [V3Match] {
+        var queryItems = [URLQueryItem(name: "q", value: query.rawValue)]
+        if page > 1 {
+            queryItems.append(URLQueryItem(name: "from_page", value: String(page)))
+            queryItems.append(URLQueryItem(name: "to_page", value: String(page)))
+        }
         let url = try configuration.url(
             versionPath: configuration.v3Path,
             path: ["matches"],
-            queryItems: [URLQueryItem(name: "q", value: query.rawValue)]
+            queryItems: queryItems
         )
         let body: V3Response<[V3Match], V3MatchListMeta> = try await request(url)
         return body.data

@@ -30,7 +30,8 @@ struct NewsView: View {
             .navigationTitle("News")
         }
         .task {
-            await news.fetch()
+            // Runs again on the way back from an article, so keep the pages loaded.
+            await news.fetch(keepingOlderPages: true)
         }
     }
 
@@ -78,7 +79,20 @@ struct NewsView: View {
 
                         ForEach(section.articles) { article in
                             NewsTab(news: article)
+                                .onAppear {
+                                    if news.articles.isNearEnd(article) {
+                                        Task { await news.loadMore(automatic: true) }
+                                    }
+                                }
                         }
+                    }
+
+                    LoadMoreFooter(
+                        paging: news.paging,
+                        title: "Load Older News",
+                        loadingTitle: "Loading older news…"
+                    ) { automatic in
+                        Task { await news.loadMore(automatic: automatic) }
                     }
                 }
                 .padding(.horizontal)

@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		9A6E0000000000000000A001 /* ListPaging.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A6E0000000000000000A002 /* ListPaging.swift */; };
+		9A6E0000000000000000B001 /* LoadMoreFooter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A6E0000000000000000B002 /* LoadMoreFooter.swift */; };
+		9A6E0000000000000000C001 /* ListPagingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A6E0000000000000000C002 /* ListPagingTests.swift */; };
 		E1E1000000000000000000E1 /* EventsAPITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1E1000000000000000000E2 /* EventsAPITests.swift */; };
 		E1E1000000000000000000D1 /* EventDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1E1000000000000000000D2 /* EventDetailView.swift */; };
 		E1E1000000000000000000C1 /* EventsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1E1000000000000000000C2 /* EventsView.swift */; };
@@ -74,6 +77,9 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		9A6E0000000000000000A002 /* ListPaging.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListPaging.swift; sourceTree = "<group>"; };
+		9A6E0000000000000000B002 /* LoadMoreFooter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoadMoreFooter.swift; sourceTree = "<group>"; };
+		9A6E0000000000000000C002 /* ListPagingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListPagingTests.swift; sourceTree = "<group>"; };
 		E1E1000000000000000000E2 /* EventsAPITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventsAPITests.swift; sourceTree = "<group>"; };
 		E1E1000000000000000000D2 /* EventDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventDetailView.swift; sourceTree = "<group>"; };
 		E1E1000000000000000000C2 /* EventsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventsView.swift; sourceTree = "<group>"; };
@@ -209,6 +215,7 @@
 				9EA9A0000000000000000002 /* MatchReplayAPI.swift */,
 				4774E5232BD6A29C009D9E4C /* LiveMatchesViewModel.swift */,
 				4774E5252BD6A2B3009D9E4C /* NewsViewModel.swift */,
+				9A6E0000000000000000A002 /* ListPaging.swift */,
 				E1E1000000000000000000B2 /* EventsViewModel.swift */,
 				E1E1000000000000000000A2 /* EventsAPI.swift */,
 				4774E5272BD6A2C0009D9E4C /* MatchResultsViewModel.swift */,
@@ -227,6 +234,7 @@
 				4774E5322BD6A434009D9E4C /* UpcomingMatchTab.swift */,
 				4774E5342BD6A445009D9E4C /* MatchResultsTab.swift */,
 				4774E53A2BD6A49C009D9E4C /* NewsTab.swift */,
+				9A6E0000000000000000B002 /* LoadMoreFooter.swift */,
 				473464372BD7E5F5003827BB /* RankingsTab.swift */,
 				47528E622D5BDF0D006EC29E /* PlayerStatTab.swift */,
 			);
@@ -263,6 +271,7 @@
 				A15086802F26082600000206 /* FavoriteTeamsTests.swift */,
 				7EA7A1042F23456789ABC004 /* TeamSectionsTests.swift */,
 				E1E1000000000000000000E2 /* EventsAPITests.swift */,
+				9A6E0000000000000000C002 /* ListPagingTests.swift */,
 				5EA50000000000000000A006 /* SearchTests.swift */,
 			);
 			path = FlankTests;
@@ -400,6 +409,8 @@
 				47AF05E12BD6B55100DC4128 /* HomeView.swift in Sources */,
 				4774E5042BD6A1BC009D9E4C /* ContentView.swift in Sources */,
 				4774E5262BD6A2B3009D9E4C /* NewsViewModel.swift in Sources */,
+				9A6E0000000000000000A001 /* ListPaging.swift in Sources */,
+				9A6E0000000000000000B001 /* LoadMoreFooter.swift in Sources */,
 				47D203632C596082008C33BA /* FlagEmojis.swift in Sources */,
 				4774E5372BD6A452009D9E4C /* NewsView.swift in Sources */,
 				E1E1000000000000000000D1 /* EventDetailView.swift in Sources */,
@@ -434,6 +445,7 @@
 				A15086802F26082600000205 /* FavoriteTeamsTests.swift in Sources */,
 				7EA7A1032F23456789ABC003 /* TeamSectionsTests.swift in Sources */,
 				E1E1000000000000000000E1 /* EventsAPITests.swift in Sources */,
+				9A6E0000000000000000C001 /* ListPagingTests.swift in Sources */,
 				5EA50000000000000000A005 /* SearchTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

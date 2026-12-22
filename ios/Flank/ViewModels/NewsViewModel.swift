@@ -178,6 +178,8 @@ struct V3NewsArticle: Codable, Hashable, Identifiable, Sendable {
 final class ShowNews: ObservableObject {
     @Published private(set) var articles: [V3NewsSummary] = []
     @Published private(set) var state: ListLoadState = .idle
+    /// Older pages. The API rejects pages above 500.
+    @Published private(set) var paging = ListPaging(maximumPage: 500)
 
     private let client: VLRAPIClient
     private let cache: ListCache
@@ -189,22 +191,60 @@ final class ShowNews: ObservableObject {
         loadCache()
     }
 
-    func fetch() async {
+    /// - Parameter keepingOlderPages: Add new articles on top of the pages already loaded
+    ///   instead of going back to page 1.
+    func fetch(keepingOlderPages: Bool = false) async {
         if articles.isEmpty {
             state = .loading
         }
+        let refresh = paging.beginRefresh()
+        defer { paging.endRefresh() }
 
         do {
             let response = try await client.fetchNews(page: 1)
             try Task.checkCancellation()
-            articles = response.articles
-            state = response.articles.isEmpty ? .empty : .loaded
-            saveCache()
+            guard let updated = paging.applyFirstPage(
+                response.articles,
+                refresh: refresh,
+                to: articles,
+                keepingOlderPages: keepingOlderPages,
+                hasNext: response.meta.hasNext
+            ) else { return }
+            articles = updated
+            state = updated.isEmpty ? .empty : .loaded
+            // Only the first page is kept offline.
+            cache.save(response.articles, forKey: cacheKey)
         } catch is CancellationError {
             return
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, paging.isLatestRefresh(refresh) else { return }
             state = .afterFailure(error, hasContent: !articles.isEmpty, surface: "news")
+        }
+    }
+
+    /// Loads the next page of older articles onto the end of the list.
+    ///
+    /// - Parameter automatic: The user scrolled near the end rather than tapping.
+    func loadMore(automatic: Bool = false) async {
+        var next = paging.beginPage(automatic: automatic)
+        while let request = next {
+            do {
+                let response = try await client.fetchNews(page: request.page)
+                guard paging.isCurrent(request) else { return }
+                let older = paging.finishPage(
+                    response.articles,
+                    for: request,
+                    after: articles,
+                    hasNext: response.meta.hasNext
+                )
+                articles += older
+                // A page of articles already listed adds nothing to scroll to: go on.
+                guard older.isEmpty else { return }
+                next = paging.beginPage(automatic: true)
+            } catch {
+                paging.failPage(error, for: request)
+                return
+            }
         }
     }
 
@@ -212,10 +252,6 @@ final class ShowNews: ObservableObject {
         guard let cached = cache.load([V3NewsSummary].self, forKey: cacheKey) else { return }
         articles = cached
         state = cached.isEmpty ? .empty : .loaded
-    }
-
-    private func saveCache() {
-        cache.save(articles, forKey: cacheKey)
     }
 }
 
