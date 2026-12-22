@@ -305,6 +305,8 @@ enum MatchWidgetPicker {
     static let startGrace: TimeInterval = 15 * 60
     /// Older scores than this aren't shown as live: the match has probably ended.
     static let liveLifetime: TimeInterval = 2 * 60 * 60
+    /// How long to believe a list about a match without any start time.
+    static let unknownStartLifetime: TimeInterval = 24 * 60 * 60
 
     /// The next match to start: the first with a favourite team, otherwise the first of all.
     static func next(in snapshot: WidgetSnapshot?, favorites: [FavoriteTeam], at date: Date) -> WidgetMatch? {
@@ -347,6 +349,9 @@ enum MatchWidgetPicker {
         }
         let today = calendar.startOfDay(for: now)
         var always = (1...2).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
+        if let upcoming {
+            always.append(upcoming.fetchedAt.addingTimeInterval(unknownStartLifetime))
+        }
         if let live {
             let expiry = live.fetchedAt.addingTimeInterval(liveLifetime)
             always.append(expiry)
@@ -386,8 +391,7 @@ enum MatchWidgetPicker {
     private static func isAhead(_ match: WidgetMatch, in snapshot: WidgetSnapshot, at date: Date) -> Bool {
         guard match.status == "scheduled" else { return false }
         guard let start = WidgetMatchStart(match, fetchedAt: snapshot.fetchedAt).date else {
-            // No time at all: believe the list for a day.
-            return date.timeIntervalSince(snapshot.fetchedAt) < 24 * 60 * 60
+            return date.timeIntervalSince(snapshot.fetchedAt) < unknownStartLifetime
         }
         return start.addingTimeInterval(startGrace) > date
     }

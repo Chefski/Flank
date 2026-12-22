@@ -60,6 +60,10 @@ final class MatchWidgetTests: XCTestCase {
 
         XCTAssertEqual(MatchWidgetPicker.next(in: snapshot, favorites: [], at: now.addingTimeInterval(3600))?.id, 1)
         XCTAssertNil(MatchWidgetPicker.next(in: snapshot, favorites: [], at: now.addingTimeInterval(25 * 3600)))
+        XCTAssertTrue(
+            MatchWidgetPicker.changeDates(live: nil, upcoming: snapshot, after: now)
+                .contains(now.addingTimeInterval(24 * 3600))
+        )
     }
 
     func testCountdownMatchGivesWayOnceItsEstimatedStartPassed() {
@@ -198,6 +202,25 @@ final class MatchWidgetTests: XCTestCase {
         cache.save([match(5, teams: [2, 9])], forKey: "v3.matches.live_score")
         MatchWidgetBridge.seedLists(from: cache, into: store)
         XCTAssertEqual(store.snapshot(.live)?.matches.map(\.id), [1], "Only fills a missing list")
+    }
+
+    func testScoresMigratedFromOldVersionsNeverLookFresh() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let suite = "MatchWidgetTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(try VLRAPI.encoder.encode([match(1, teams: [2, 9])]), forKey: "v3.matches.live_score")
+        let cache = ListCache(directory: root.appending(path: "ListCache"))
+        let store = WidgetStore(directory: root.appending(path: "Widgets"))
+
+        // Two launches: the second finds the migrated file already there.
+        for _ in 1...2 {
+            cache.migrateLegacyEntries(from: defaults)
+            MatchWidgetBridge.seedLists(from: cache, into: store)
+            XCTAssertNil(store.snapshot(.live))
+        }
+        XCTAssertEqual(cache.load([WidgetMatch].self, forKey: "v3.matches.live_score")?.map(\.id), [1])
     }
 
     func testStoreKeepsTheNewestListAndReportsChanges() {

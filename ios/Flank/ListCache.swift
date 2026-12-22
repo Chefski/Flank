@@ -22,9 +22,8 @@ struct ListCache: Sendable {
             directory: caches.appending(path: "ListCache", directoryHint: .isDirectory),
             onSave: MatchWidgetBridge.saveList
         )
-        // First: migrated entries get a new file date, which would pass them off as fresh.
-        MatchWidgetBridge.seedLists(from: cache)
         cache.migrateLegacyEntries(from: .standard)
+        MatchWidgetBridge.seedLists(from: cache)
         return cache
     }()
 
@@ -37,11 +36,14 @@ struct ListCache: Sendable {
         return try? VLRAPI.decoder.decode(type, from: data)
     }
 
-    /// A saved list as stored, and when it was saved.
+    private static let unknownDate = Date(timeIntervalSince1970: 0)
+
+    /// A saved list as stored, and when it was saved. Nil when either is unknown.
     func savedData(forKey key: String) -> (data: Data, savedAt: Date)? {
         let url = fileURL(forKey: key)
         guard let data = try? Data(contentsOf: url),
-              let savedAt = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+              let savedAt = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+              savedAt > Self.unknownDate
         else { return nil }
         return (data, savedAt)
     }
@@ -62,6 +64,11 @@ struct ListCache: Sendable {
             if let data = value as? Data,
                !FileManager.default.fileExists(atPath: fileURL(forKey: key).path) {
                 write(data, forKey: key)
+                // Nobody knows how old these are, so don't let the file look new.
+                try? FileManager.default.setAttributes(
+                    [.modificationDate: Self.unknownDate],
+                    ofItemAtPath: fileURL(forKey: key).path
+                )
             }
             defaults.removeObject(forKey: key)
         }
