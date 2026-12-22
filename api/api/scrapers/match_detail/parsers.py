@@ -234,9 +234,13 @@ def _parse_teams(html: HTMLParser) -> list[dict]:
 
     vs_elem = html.css_first(".match-header-vs")
     if vs_elem:
-        logos = vs_elem.css("img")
+        # Each logo sits in its own team's link, so a team without one must not
+        # be given its opponent's. Position only decides when no link has any.
+        logos = [vs_elem.css_first(f".match-header-link.{mod} img") for mod in ("mod-1", "mod-2")]
+        if not any(logos):
+            logos = vs_elem.css("img")
         for idx, img in enumerate(logos[:2]):
-            src = img.attributes.get("src", "")
+            src = img.attributes.get("src", "") if img else ""
             if src:
                 teams[idx]["logo"] = normalize_image_url(src)
 

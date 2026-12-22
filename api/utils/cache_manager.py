@@ -21,6 +21,8 @@ from utils.cache_headers import cap_edge_ttl, mark_stale
 from utils.constants import CACHE_MAX_SIZE, CACHE_TTL_STALE_FALLBACK_EDGE, STALE_FALLBACK_TTL
 from utils.http_client import CircuitOpenError
 from utils.id_mapper import id_mapper
+from utils.settled_store import settled_store
+from utils.shared_pages import shared_pages
 from utils.structured_log import log_event
 
 
@@ -172,17 +174,25 @@ class CacheManager:
         return value
 
     async def coalesce_async(self, key: str, producer):
-        """Share one in-flight async producer across concurrent callers."""
+        """Share one in-flight async producer across concurrent callers.
+
+        The producer is shielded: a caller that is cancelled leaves it running
+        for the others.
+        """
         task = self._inflight.get(key)
-        if task is None:
+        if task is None or task.done():
             task = asyncio.create_task(producer())
             self._inflight[key] = task
 
-        try:
-            return await task
-        finally:
-            if self._inflight.get(key) is task and task.done():
-                self._inflight.pop(key, None)
+            def finished(done: asyncio.Task) -> None:
+                if self._inflight.get(key) is done:
+                    del self._inflight[key]
+                if not done.cancelled():
+                    done.exception()  # mark retrieved even if every caller has left
+
+            task.add_done_callback(finished)
+
+        return await asyncio.shield(task)
 
     async def get_or_create_async(self, ttl: int, producer, *args, **kwargs):
         """Return cached data or coalesce one producer call per cache key."""
@@ -212,12 +222,14 @@ class CacheManager:
         cache.pop(key, None)
 
     def clear_all(self):
-        """Clear all caches and the id mapper."""
+        """Clear all caches, shared pages, settled data and the id mapper."""
         for cache in self._caches.values():
             cache.clear()
         self._last_good.clear()
         self._last_good_partial.clear()
         self._inflight.clear()
+        shared_pages.clear()
+        settled_store.clear()
         id_mapper.clear()
 
 

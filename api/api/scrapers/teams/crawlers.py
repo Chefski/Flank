@@ -22,6 +22,7 @@ from utils.constants import (
     CACHE_TTL_TEAM_SCHEDULE,
     CACHE_TTL_TEAM_STATS,
     CACHE_TTL_TEAM_TRANSACTIONS,
+    TEAM_PAGE_TTL,
     VLR_TEAM_URL,
 )
 from utils.error_handling import handle_scraper_errors
@@ -36,6 +37,7 @@ from utils.page_checks import (
     require_anchor,
     require_readable,
 )
+from utils.shared_pages import SharedPage, shared_pages
 from utils.structured_log import log_dropped_row
 from utils.team_logos import team_logo_store
 
@@ -53,6 +55,23 @@ from .parsers import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _team_page_lifetime(light_html: str) -> int:
+    """A page without a team header is not recognised, so it is not kept."""
+    return TEAM_PAGE_TTL if "team-header" in light_html else 0
+
+
+async def _team_page(team_id: str) -> SharedPage:
+    """The team page for the parts that need no dark logos (roster, schedule).
+
+    vlr.gg's default theme is the light one, so the copy the profile fetched
+    serves here too.
+    """
+    async def fetch():
+        return await fetch_with_retries(f"{VLR_TEAM_URL}/{team_id}", client=get_http_client()), None
+
+    return await shared_pages.get(f"team:{team_id}", fetch, lifetime=_team_page_lifetime)
 
 
 @handle_scraper_errors
@@ -128,10 +147,15 @@ async def vlr_team(team_id: str) -> dict:
     cache_key = ("team", team_id)
 
     async def build():
-        url = f"{VLR_TEAM_URL}/{team_id}"
-        client = get_http_client()
-        light_resp, dark_resp = await fetch_theme_variants(url, client=client)
-        status = light_resp.status_code
+        async def fetch():
+            return await fetch_theme_variants(
+                f"{VLR_TEAM_URL}/{team_id}", client=get_http_client()
+            )
+
+        page = await shared_pages.get(
+            f"team:{team_id}", fetch, lifetime=_team_page_lifetime, themed=True
+        )
+        status = page.status_code
 
         if status >= 400:
             logger.warning("Non-200 response %d for team", status)
@@ -140,9 +164,9 @@ async def vlr_team(team_id: str) -> dict:
                 detail=f"VLR.GG returned status {status} for team {team_id}",
             )
 
-        html = parse_html(light_resp.text)
+        html = parse_html(page.light)
         require_anchor(html, "team", ".team-header .team-header-name")
-        dark_html = parse_html(dark_resp.text)
+        dark_html = parse_html(page.dark)
 
         header_info = _parse_team_header(html, team_id)
         add_image_variants(
@@ -317,10 +341,8 @@ async def vlr_team_roster(team_id: str) -> dict:
     cache_key = ("team_roster", team_id)
 
     async def build():
-        url = f"{VLR_TEAM_URL}/{team_id}"
-        client = get_http_client()
-        resp = await fetch_with_retries(url, client=client)
-        status = resp.status_code
+        page = await _team_page(team_id)
+        status = page.status_code
 
         if status >= 400:
             logger.warning("Non-200 response %d for team roster", status)
@@ -329,7 +351,7 @@ async def vlr_team_roster(team_id: str) -> dict:
                 detail=f"VLR.GG returned status {status} for team roster {team_id}",
             )
 
-        html = parse_html(resp.text)
+        html = parse_html(page.light)
         require_anchor(html, "team_roster", ".team-header")
         grouped = _parse_grouped_roster(html)
 
@@ -407,10 +429,8 @@ async def vlr_team_schedule(team_id: str) -> dict:
     cache_key = ("team_schedule", team_id)
 
     async def build():
-        url = f"{VLR_TEAM_URL}/{team_id}"
-        client = get_http_client()
-        resp = await fetch_with_retries(url, client=client)
-        status = resp.status_code
+        page = await _team_page(team_id)
+        status = page.status_code
 
         if status >= 400:
             logger.warning("Non-200 response %d for team schedule", status)
@@ -419,7 +439,7 @@ async def vlr_team_schedule(team_id: str) -> dict:
                 detail=f"VLR.GG returned status {status} for team schedule {team_id}",
             )
 
-        html = parse_html(resp.text)
+        html = parse_html(page.light)
         require_anchor(html, "team_schedule", ".team-header")
         fixtures: list[dict] = []
 

@@ -2,7 +2,12 @@ import re
 from datetime import UTC, datetime, timedelta
 
 from utils.cache_manager import cache_manager
-from utils.constants import CACHE_TTL_EVENT_MATCHES, CACHE_TTL_EVENTS, VLR_BASE_URL, VLR_EVENTS_URL
+from utils.constants import (
+    CACHE_TTL_EVENT_MATCHES,
+    CACHE_TTL_EVENTS,
+    VLR_BASE_URL,
+    VLR_EVENTS_URL,
+)
 from utils.error_handling import handle_scraper_errors, upstream_error_payload
 from utils.html_parsers import (
     build_full_url,
@@ -32,6 +37,7 @@ from utils.page_checks import (
     require_readable,
     require_rows,
 )
+from utils.shared_pages import HOME_PAGE, home_page_lifetime, shared_pages
 
 
 def _parse_event_cards(container) -> list:
@@ -166,13 +172,15 @@ async def vlr_events(upcoming=True, completed=True, page=1, live=False):
                 events.extend(_parse_event_section(html, "mod-completed"))
 
         if show_live:
-            client = get_http_client()
-            home_resp = await fetch_with_retries(VLR_BASE_URL, client=client)
-            if home_resp.status_code >= 400:
+            async def fetch_home():
+                return await fetch_with_retries(VLR_BASE_URL, client=get_http_client()), None
+
+            home = await shared_pages.get(HOME_PAGE, fetch_home, lifetime=home_page_lifetime)
+            if home.status_code >= 400:
                 # Never report a pushback as "no live events": an error payload
                 # is not cached and lets the stale fallback serve the last list.
-                return upstream_error_payload(home_resp.status_code, "live events")
-            home_html = parse_html(home_resp.text)
+                return upstream_error_payload(home.status_code, "live events")
+            home_html = parse_html(home.light)
             # The sidebar lists upcoming and completed events too, so its labels
             # are there when nothing is live.
             require_anchor(

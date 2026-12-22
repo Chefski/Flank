@@ -15,6 +15,7 @@ import json
 import logging
 import re
 
+from api.scrapers.match_detail.page import get_match_page, is_final
 from utils.cache_headers import cap_edge_ttl
 from utils.cache_manager import cache_manager
 from utils.constants import (
@@ -34,6 +35,7 @@ from utils.page_checks import (
     reject_page,
     require_anchor,
 )
+from utils.settled_store import settled_store
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +47,8 @@ _ARMOR = {
 }
 
 # Shortest first: a replay that may still grow (empty, or the map not over yet)
-# is cached briefly; a finished map's replay for the usual match-detail TTL.
+# is cached briefly; a finished map's replay for the usual match-detail TTL. Once
+# verified complete it goes to ``settled_store`` for a day instead.
 _LOGS_TTLS = (CACHE_TTL_MATCH_DETAIL_LIVE, CACHE_TTL_MATCH_DETAIL)
 
 _SPIKE_SITE = re.compile(r"Spike (?:planted|defused)\s+([A-C])", re.IGNORECASE)
@@ -289,6 +292,95 @@ def _replay_may_grow(html: HTMLParser, rounds: list[dict]) -> bool:
     return not any(word in status for word in ("final", "completed"))
 
 
+def _round_is_complete(entry: dict, number: int, players: set[tuple]) -> bool:
+    """True when a round has its result, all ten buys and events that explain it."""
+    buys = entry["economy"]
+    if (
+        entry["round"] != number
+        or sum(entry["score"].values()) != number
+        or entry["winner"] not in ("team1", "team2")
+        or len(buys) != 10
+        or {(row["team"], row["player"]) for row in buys} != players
+        or not all(row["agent"] and row["weapon"] and row["armor"] for row in buys)
+        or not all(
+            any(row["credits"] or row["spent"] for row in buys if row["team"] == team)
+            for team in (1, 2)
+        )
+    ):
+        return False
+
+    killed = set()
+    types = set()
+    for event in entry["events"]:
+        if not event["t"] or (event.get("team"), event.get("player")) not in players:
+            return False
+        if event["type"] == "kill":
+            victim = (event["victim_team"], event["victim"])
+            if victim not in players:
+                return False
+            killed.add(victim)
+        types.add(event["type"])
+        # Everyone still alive is placed; a revived player may be as well.
+        shown = {(row["team"], row["player"]) for row in event.get("positions", [])}
+        if not shown or not players - killed <= shown <= players:
+            return False
+
+    reason = entry["end_reason"].casefold()
+    if reason == "elimination":
+        losers = {row for row in players if row[0] == (2 if entry["winner"] == "team1" else 1)}
+        return losers <= killed
+    if reason == "spike defused":
+        return {"plant", "defuse"} <= types
+    if reason == "spike detonated":
+        return "plant" in types
+    return reason == "time expired" and bool(types)
+
+
+def _events_are_all_there(round_el, entry: dict) -> bool:
+    """True when nothing suggests the round's event list was cut short.
+
+    The page renders every event a second time as a feed row numbered from 0, and
+    ``boom`` says after how many events the spike went off.
+    """
+    count = len(entry["events"])
+    numbers = [row.attributes.get("data-ev") for row in round_el.css(".lg-row")]
+    if sorted(filter(None, numbers)) != sorted(str(number) for number in range(count)):
+        return False
+    if entry["end_reason"].casefold() != "spike detonated":
+        return True
+    boom = _parse_replay(round_el)[0].get("boom")
+    return isinstance(boom, int) and boom <= count
+
+
+def _replay_is_settled(html: HTMLParser, parsed: dict, game_id: str) -> bool:
+    """True when the match is over and every round of the game is fully there.
+
+    The page must show the requested game, its map and both teams, and the rounds
+    must run from 1 without a gap to a decisive score, played by the same ten
+    players throughout.
+    """
+    active = html.css_first(".vm-stats-game.mod-active")
+    if active is None or active.attributes.get("data-game-id") != game_id:
+        return False
+    rounds = parsed["rounds"]
+    if not rounds or not parsed["map"] or not is_final(html):
+        return False
+    if [bool(team["name"]) for team in parsed["teams"].values()] != [True, True]:
+        return False
+    scores = list(rounds[-1]["score"].values())
+    if len(scores) != 2 or max(scores) < 13 or abs(scores[0] - scores[1]) < 2:
+        return False
+    players = {(row["team"], row["player"]) for row in rounds[0]["economy"] if row["player"]}
+    if sorted(team for team, _ in players) != [1] * 5 + [2] * 5:
+        return False
+    return len(rounds) == sum(scores) and all(
+        _round_is_complete(entry, number, players) and _events_are_all_there(round_el, entry)
+        for number, (round_el, entry) in enumerate(
+            zip(active.css(".lg-round"), rounds, strict=True), start=1
+        )
+    )
+
+
 def parse_logs(html: HTMLParser) -> dict:
     """Parse one game's replay from the logs tab. Returns {"map", "teams", "rounds"}."""
     scope = html.css_first(".vm-stats-game.mod-active") or html
@@ -306,68 +398,72 @@ def parse_logs(html: HTMLParser) -> dict:
     return {"map": map_slug, "teams": _parse_band(scope)["teams"], "rounds": rounds}
 
 
-@handle_scraper_errors
-async def vlr_match_logs(match_id: str, game_id: str | None = None) -> dict:
-    """
-    Scrape the 2D replay ("logs" tab) of one game of a match.
+def _logs_key(match_id: str, game_id: str) -> tuple[str, str, str]:
+    return ("match_logs", match_id, game_id)
 
-    Args:
-        match_id: Numeric VLR.GG match ID.
-        game_id: Optional numeric game ID. When omitted, the first played map of
-            the match is used.
 
-    Returns:
-        ``{"data": {"status": int, "segments": [segment]}}`` where the segment is
-        ``{match_id, game_id, map, teams, rounds}`` and each round carries its
-        result, per-player buy and replay events. A game without replay data (for
-        example a map that was never played) returns an empty ``rounds`` list.
-    """
-    cache_key = ("match_logs", match_id, game_id or "")
+def _first_game_key(match_id: str) -> tuple[str, str]:
+    return ("match_logs_first_game", match_id)
+
+
+async def _resolve_first_game(match_id: str) -> tuple[str | None, dict | None]:
+    """Return ``(first played game ID, None)``, or ``(None, payload)`` without one."""
+    key = _first_game_key(match_id)
+    result = settled_store.get(*key)
+    for ttl in reversed(_LOGS_TTLS):
+        result = result or cache_manager.get(ttl, *key)
+
+    async def fetch():
+        url = f"{VLR_BASE_URL}/{match_id}/"
+        return await fetch_with_retries(url, client=get_http_client()), None
+
+    async def build():
+        page = await get_match_page(match_id, fetch, themed=False)
+        if page.status_code >= 400:
+            return upstream_error_payload(page.status_code, f"match {match_id}")
+        html = parse_html(page.light)
+        if has_any(html, FORUM_THREAD, NEWS_ARTICLE):
+            return upstream_error_payload(404, f"match {match_id}")
+        require_anchor(html, "match_logs", MATCH_HEADER)
+        found = _first_played_game_id(html)
+        if found is None:
+            found = {"data": {"status": page.status_code, "segments": []}}
+        # Briefly for now; ``vlr_match_logs`` keeps an ID longer once there is a replay.
+        cache_manager.set_if_cacheable(CACHE_TTL_MATCH_DETAIL_LIVE, found, *key)
+        return found
+
+    if result is None:
+        result = await cache_manager.with_stale_fallback(build, *key)
+    return (result, None) if isinstance(result, str) else (None, result)
+
+
+async def _game_logs(match_id: str, game_id: str) -> dict:
+    """The replay payload of one game, from the longest-lived cache that has it."""
+    cache_key = _logs_key(match_id, game_id)
 
     def cached_logs():
+        settled = settled_store.get(*cache_key)
+        if settled is not None:
+            return settled
         for ttl in _LOGS_TTLS:
             cached = cache_manager.get(ttl, *cache_key)
             if cached is not None:
                 return cached
         return None
 
-    def respond(result):
-        # Edge lifetime follows the in-process one (30 s while the replay can
-        # still grow); a stale fallback has already capped it further.
-        ttl = cache_manager.cached_ttl(result, _LOGS_TTLS, *cache_key)
-        if ttl is not None and ttl < CACHE_TTL_MATCH_DETAIL:
-            cap_edge_ttl(ttl)
-        return result
-
     cached = cached_logs()
     if cached is not None:
-        return respond(cached)
+        return cached
 
     async def build():
         cached = cached_logs()
         if cached is not None:
             return cached
 
-        client = get_http_client()
-        resolved_game_id = game_id
-
-        if resolved_game_id is None:
-            base_resp = await fetch_with_retries(f"{VLR_BASE_URL}/{match_id}/", client=client)
-            if base_resp.status_code >= 400:
-                return upstream_error_payload(base_resp.status_code, f"match {match_id}")
-            base_html = parse_html(base_resp.text)
-            if has_any(base_html, FORUM_THREAD, NEWS_ARTICLE):
-                return upstream_error_payload(404, f"match {match_id}")
-            require_anchor(base_html, "match_logs", MATCH_HEADER)
-            resolved_game_id = _first_played_game_id(base_html)
-            if resolved_game_id is None:
-                data = {"data": {"status": base_resp.status_code, "segments": []}}
-                cache_manager.set_if_cacheable(CACHE_TTL_MATCH_DETAIL_LIVE, data, *cache_key)
-                return data
-
-        tab_url = f"{VLR_BASE_URL}/{match_id}/?game={resolved_game_id}&tab=logs"
         tab_resp = await fetch_with_retries(
-            tab_url, client=client, timeout=MATCH_DETAIL_TAB_FETCH_TIMEOUT
+            f"{VLR_BASE_URL}/{match_id}/?game={game_id}&tab=logs",
+            client=get_http_client(),
+            timeout=MATCH_DETAIL_TAB_FETCH_TIMEOUT,
         )
         if tab_resp.status_code >= 400:
             return upstream_error_payload(tab_resp.status_code, f"match logs {match_id}")
@@ -385,7 +481,7 @@ async def vlr_match_logs(match_id: str, game_id: str | None = None) -> dict:
                 item.attributes.get("data-game-id")
                 for item in html.css(".vm-stats-gamesnav-item[data-game-id]")
             }
-            if listed and resolved_game_id not in listed:
+            if listed and game_id not in listed:
                 return upstream_error_payload(404, f"match logs {match_id}")
             reject_page("match_logs", ".vm-stats-game.mod-active")
         if "js-lg-lazy" not in (game.attributes.get("class") or ""):
@@ -393,12 +489,16 @@ async def vlr_match_logs(match_id: str, game_id: str | None = None) -> dict:
         parsed = parse_logs(html)
         segment = {
             "match_id": match_id,
-            "game_id": resolved_game_id,
+            "game_id": game_id,
             "map": parsed["map"],
             "teams": parsed["teams"],
             "rounds": parsed["rounds"],
         }
         data = {"data": {"status": tab_resp.status_code, "segments": [segment]}}
+        if _replay_is_settled(html, parsed, game_id) and settled_store.set(
+            data, *cache_key
+        ):
+            return data
         ttl = (
             CACHE_TTL_MATCH_DETAIL_LIVE
             if _replay_may_grow(html, parsed["rounds"])
@@ -407,8 +507,51 @@ async def vlr_match_logs(match_id: str, game_id: str | None = None) -> dict:
         cache_manager.set_if_cacheable(ttl, data, *cache_key)
         return data
 
-    result = await cache_manager.with_stale_fallback(
-        lambda: cache_manager.coalesce_async(f"match_logs:{match_id}:{game_id or ''}", build),
+    return await cache_manager.with_stale_fallback(
+        lambda: cache_manager.coalesce_async(f"match_logs:{match_id}:{game_id}", build),
         *cache_key,
     )
-    return respond(result)
+
+
+@handle_scraper_errors
+async def vlr_match_logs(match_id: str, game_id: str | None = None) -> dict:
+    """
+    Scrape the 2D replay ("logs" tab) of one game of a match.
+
+    A replay verified complete is kept for a day, here and at the edge; one that
+    may still change for 30 s, or 5 minutes once its map is over.
+
+    Args:
+        match_id: Numeric VLR.GG match ID.
+        game_id: Optional numeric game ID. When omitted, the first played map of
+            the match is used, and its cached replay if there is one.
+
+    Returns:
+        ``{"data": {"status": int, "segments": [segment]}}`` where the segment is
+        ``{match_id, game_id, map, teams, rounds}`` and each round carries its
+        result, per-player buy and replay events. A game without replay data (for
+        example a map that was never played) returns an empty ``rounds`` list.
+    """
+    resolved = game_id
+    if resolved is None:
+        resolved, unavailable = await _resolve_first_game(match_id)
+        if resolved is None:
+            cap_edge_ttl(CACHE_TTL_MATCH_DETAIL_LIVE)
+            return unavailable
+
+    data = await _game_logs(match_id, resolved)
+    settled = _logs_key(match_id, resolved) in settled_store
+    if not settled:
+        ttl = cache_manager.cached_ttl(data, _LOGS_TTLS, *_logs_key(match_id, resolved))
+        cap_edge_ttl(ttl or CACHE_TTL_MATCH_DETAIL_LIVE)
+
+    if game_id is None:
+        # Once its first map has a replay, a match's first game stays the same.
+        key = _first_game_key(match_id)
+        if settled:
+            if key not in settled_store:
+                settled_store.set(resolved, *key)
+        elif any(segment["rounds"] for segment in data["data"]["segments"]):
+            if cache_manager.get(CACHE_TTL_MATCH_DETAIL, *key) is None:
+                cache_manager.set(CACHE_TTL_MATCH_DETAIL, resolved, *key)
+    return data

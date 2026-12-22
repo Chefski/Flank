@@ -2,6 +2,7 @@ import asyncio
 import logging
 import re
 
+from api.scrapers.match_detail.page import get_match_page
 from api.scrapers.match_detail.parsers import (
     _parse_event_info,
     _parse_match_header,
@@ -14,12 +15,14 @@ from utils.constants import (
     CACHE_TTL_UPCOMING,
     LIVE_DETAIL_FETCH_CONCURRENCY,
     LIVE_DETAIL_FETCH_TIMEOUT,
+    MATCH_PAGE_MAX_AGE_LIVE_SCORE,
     VLR_BASE_URL,
     VLR_MATCHES_URL,
 )
 from utils.error_handling import handle_scraper_errors, raise_for_upstream_status
 from utils.html_parsers import (
     HTMLParser,
+    add_image_variants,
     build_full_url,
     extract_match_teams,
     extract_text_content,
@@ -47,6 +50,7 @@ from utils.page_checks import (
     require_rows_or_past_end,
 )
 from utils.pagination import PaginationConfig, scrape_multiple_pages
+from utils.shared_pages import HOME_PAGE, SharedPage, home_page_lifetime, shared_pages
 from utils.structured_log import log_dropped_row, log_event
 from utils.team_logos import team_logo_store
 
@@ -109,16 +113,22 @@ def _home_match_rows(html: HTMLParser, page: str, wanted: str) -> list:
     return found
 
 
+async def _home_page(max_age: float | None = None) -> SharedPage:
+    async def fetch():
+        return await fetch_with_retries(VLR_BASE_URL, client=get_http_client()), None
+
+    return await shared_pages.get(HOME_PAGE, fetch, lifetime=home_page_lifetime, max_age=max_age)
+
+
 @handle_scraper_errors
 async def vlr_upcoming_matches():
     """Get upcoming matches from VLR.GG homepage."""
     async def build():
-        client = get_http_client()
-        resp = await fetch_with_retries(VLR_BASE_URL, client=client)
-        status = resp.status_code
+        page = await _home_page()
+        status = page.status_code
         raise_for_upstream_status(status, "upcoming matches")
 
-        html = parse_html(resp.text)
+        html = parse_html(page.light)
 
         result = []
         for item in _home_match_rows(html, "upcoming", _HOME_UPCOMING):
@@ -195,12 +205,12 @@ async def vlr_upcoming_matches():
 async def vlr_live_score():
     """Get live match scores from VLR.GG. Fetches match detail pages concurrently."""
     async def build():
-        client = get_http_client()
-        resp = await fetch_with_retries(VLR_BASE_URL, client=client)
-        status = resp.status_code
+        # Scores come from here, so never from a stored copy.
+        page = await _home_page(max_age=0)
+        status = page.status_code
         raise_for_upstream_status(status, "live scores")
 
-        html = parse_html(resp.text)
+        html = parse_html(page.light)
 
         matches = _home_match_rows(html, "live_score", _HOME_LIVE)
         live_matches = []
@@ -250,44 +260,54 @@ async def vlr_live_score():
 
         detail_fetch_semaphore = asyncio.Semaphore(LIVE_DETAIL_FETCH_CONCURRENCY)
 
-        async def fetch_match_detail(url):
+        async def fetch_match_detail(match_id, url):
+            async def fetch():
+                return await fetch_theme_variants(
+                    url,
+                    client=get_http_client(),
+                    timeout=LIVE_DETAIL_FETCH_TIMEOUT,
+                    max_retries=1,
+                )
+
             try:
                 async with detail_fetch_semaphore:
-                    light_resp, dark_resp = await fetch_theme_variants(
-                        url,
-                        client=client,
-                        timeout=LIVE_DETAIL_FETCH_TIMEOUT,
-                        max_retries=1,
+                    page = await get_match_page(
+                        match_id or url,
+                        fetch,
+                        max_age=MATCH_PAGE_MAX_AGE_LIVE_SCORE,
+                        retries=1,
+                        # Someone else's fetch may retry; wait no longer than
+                        # this one's light and dark requests could take.
+                        join_timeout=2 * LIVE_DETAIL_FETCH_TIMEOUT,
                     )
-                    if light_resp.status_code >= 400:
+                    if page.status_code >= 400:
                         logger.warning(
                             "Failed to fetch a live match detail: upstream status %d",
-                            light_resp.status_code,
+                            page.status_code,
                         )
                         return None
-                    if not has_any(parse_html(light_resp.text), MATCH_HEADER):
+                    if not has_any(parse_html(page.light), MATCH_HEADER):
                         log_event("missing_anchor", page="live_match_detail", anchor=MATCH_HEADER)
                         return None
-                    return light_resp, dark_resp
+                    return page
             except Exception as e:
                 logger.warning("Failed to fetch a live match detail: %s", type(e).__name__)
                 return None
 
-        detail_responses = await asyncio.gather(
-            *[fetch_match_detail(m["url_path"]) for m in live_matches]
+        detail_pages = await asyncio.gather(
+            *[fetch_match_detail(m["match_id"], m["url_path"]) for m in live_matches]
         )
 
         result = []
-        for match_data, detail_response_pair in zip(live_matches, detail_responses):
+        for match_data, detail_page in zip(live_matches, detail_pages):
             team_logos_light = ["", ""]
             team_logos_dark = ["", ""]
             current_map = "Unknown"
             map_number = "Unknown"
 
-            if detail_response_pair is not None:
-                light_detail_resp, dark_detail_resp = detail_response_pair
-                match_html = parse_html(light_detail_resp.text)
-                dark_match_html = parse_html(dark_detail_resp.text)
+            if detail_page is not None:
+                match_html = parse_html(detail_page.light)
+                dark_match_html = parse_html(detail_page.dark)
                 detail_event = _parse_event_info(match_html)
                 detail_header = _parse_match_header(match_html)
                 detail_teams = _parse_teams(match_html)
@@ -340,8 +360,13 @@ async def vlr_live_score():
                 team["logo_light"] = team_logos_light[index]
                 team["logo_dark"] = team_logos_dark[index] or team_logos_light[index]
                 canonical_teams.append(team)
-            if detail_response_pair is not None:
-                team_logo_store.record_match(match_data["match_id"], canonical_teams)
+            if detail_page is not None:
+                dark_teams = _parse_teams(dark_match_html)
+                for index, team in enumerate(detail_teams):
+                    add_image_variants(team, dark_teams[index])
+                    # The homepage may name the team differently from its page.
+                    team_logo_store.record_team(team, name=match_data["teams"][index])
+                team_logo_store.record_match(match_data["match_id"], detail_teams)
             event_stage, event_series = _split_event_context(
                 detail_event.get("series", "") or match_data["match_series"]
             )

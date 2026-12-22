@@ -21,6 +21,7 @@ from tests.test_stats_scraper import make_stats_page
 from utils import http_client
 from utils.cache_manager import cache_manager
 from utils.http_client import EmptyBodyError, circuit_breaker, fetch_with_retries, upstream_guard
+from utils.shared_pages import shared_pages
 
 pytestmark = pytest.mark.anyio
 
@@ -162,8 +163,9 @@ def upstream(monkeypatch):
 
 
 def expire_caches():
-    """Let every cached payload expire while the last good copies live on."""
+    """Let every cached payload and page expire while the last good copies live on."""
     cache_manager._caches.clear()
+    shared_pages.clear()
 
 
 def events(caplog) -> list[dict]:

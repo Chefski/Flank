@@ -11,7 +11,12 @@ the rest, a bounded number of match pages is fetched per request:
   requests, via one shared semaphore, and one fetch per match ever in flight;
 * the request waits at most ``TEAM_LOGO_ENRICH_BUDGET_SECONDS``. Fetches still
   running then keep going and land in the store for the next request;
-* a match page that fails is not retried for ``TEAM_LOGO_MISS_TTL``.
+* a match page that fails, or does not name both teams yet, is not retried for
+  ``TEAM_LOGO_MISS_TTL``. A team its match page shows without a logo is not a gap
+  and does not hold the list back.
+
+Match pages come from ``get_match_page``, so one that live scores or a match
+detail just fetched is reused, and the other way round.
 
 The payload is copied, never mutated, because list payloads are shared
 in-process cache entries.
@@ -21,6 +26,7 @@ import asyncio
 import copy
 import logging
 
+from api.scrapers.match_detail.page import get_match_page
 from api.scrapers.match_detail.parsers import _parse_teams
 from utils.constants import (
     TEAM_LOGO_ENRICH_BUDGET_SECONDS,
@@ -62,37 +68,46 @@ def _reset_for_tests() -> None:
 
 
 async def fetch_match_logos(match_id: str, store: TeamLogoStore = team_logo_store) -> bool:
-    """Fetch one match page (both themes) and record its two teams' logos."""
+    """Read one match page (both themes) and record its two teams' logos.
+
+    Returns True once each team has a logo or is known to have none.
+    """
+    async def fetch():
+        return await fetch_theme_variants(
+            f"{VLR_BASE_URL}/{match_id}",
+            client=get_http_client(),
+            timeout=TEAM_LOGO_ENRICH_FETCH_TIMEOUT,
+            max_retries=1,
+        )
+
     async with _get_semaphore():
-        if store.has_match(match_id):
+        if store.is_settled(match_id):
             return True
         try:
-            light, dark = await fetch_theme_variants(
-                f"{VLR_BASE_URL}/{match_id}",
-                client=get_http_client(),
-                timeout=TEAM_LOGO_ENRICH_FETCH_TIMEOUT,
-                max_retries=1,
+            page = await get_match_page(
+                match_id, fetch, retries=1, join_timeout=2 * TEAM_LOGO_ENRICH_FETCH_TIMEOUT
             )
         except Exception as exc:  # network error, open circuit
             logger.info("Logo fetch for a match failed: %s", type(exc).__name__)
             store.record_miss(match_id)
             return False
-        if light.status_code >= 400:
+        if page.status_code >= 400:
             store.record_miss(match_id)
             return False
-        light_html = parse_html(light.text)
+        light_html = parse_html(page.light)
         if not has_any(light_html, MATCH_HEADER):
             log_event("missing_anchor", page="team_logos", anchor=MATCH_HEADER)
             store.record_miss(match_id)
             return False
         teams = _parse_teams(light_html)
-        dark_teams = _parse_teams(parse_html(dark.text))
+        dark_teams = _parse_teams(parse_html(page.dark))
         for index, team in enumerate(teams):
             add_image_variants(team, dark_teams[index] if index < len(dark_teams) else None)
         store.record_match(match_id, teams)
-        if not store.has_match(match_id):
+        settled = store.is_settled(match_id)
+        if not settled:
             store.record_miss(match_id)
-        return store.has_match(match_id)
+        return settled
 
 
 def _schedule(match_id: str, store: TeamLogoStore) -> asyncio.Task:
@@ -110,7 +125,7 @@ def _needs_logo(team: dict) -> bool:
 
 
 def _apply(record: dict, store: TeamLogoStore) -> bool:
-    """Fill logos into one canonical match record; True if a gap remains."""
+    """Fill logos into one canonical match record; True if a fetch could fill more."""
     match_id = record.get("match_id")
     gap = False
     for slot, team in enumerate((record.get("teams") or [])[:2]):
@@ -118,13 +133,14 @@ def _apply(record: dict, store: TeamLogoStore) -> bool:
             continue
         entry = store.lookup(match_id, slot, team.get("name"))
         if entry is None:
-            gap = True
+            if not store.is_settled_team(match_id, slot):
+                gap = True
             continue
         team["logo"] = entry["logo"]
         team["logo_light"] = entry["logo_light"]
         team["logo_dark"] = entry["logo_dark"]
         # A match-page entry is exact, so it may also supply the missing identity.
-        if store.has_match(match_id):
+        if store.has_logo(match_id, slot):
             team["id"] = team.get("id") or entry["id"]
             team["url"] = team.get("url") or entry["url"]
     return gap
