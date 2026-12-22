@@ -53,7 +53,7 @@ struct LiveMatchTab: View {
                             .foregroundStyle(.tertiary)
                         Text(score(match.secondTeam))
                     }
-                    .font(.system(.title, design: .rounded, weight: .bold))
+                    .font(.title.bold())
                     .monospacedDigit()
                     .contentTransition(.numericText())
 

@@ -12,6 +12,7 @@ struct FlankApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        AppFont.configureUIKitAppearance()
         Analytics.configure()
         MatchReminderScheduler.shared.configure()
     }
@@ -19,6 +20,7 @@ struct FlankApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .font(.body)
                 // Favourites can change here or sync in from iCloud.
                 .onChange(of: FavoriteTeamsStore.shared.ids) {
                     Task { await MatchReminderScheduler.shared.reconcile() }

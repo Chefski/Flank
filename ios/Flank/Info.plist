@@ -8,5 +8,12 @@
 	<string>Flank needs access to add upcoming matches to your calendar.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>Flank uses device motion to create a 3D effect for the app logo.</string>
+	<key>UIAppFonts</key>
+	<array>
+		<string>AlloFriendly.ttf</string>
+		<string>AlloFriendly-Oblique.otf</string>
+		<string>AlloFriendly-SemiBoldOblique.otf</string>
+		<string>AlloFriendly-BoldOblique.otf</string>
+	</array>
 </dict>
 </plist>

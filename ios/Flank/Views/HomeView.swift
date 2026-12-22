@@ -255,7 +255,7 @@ struct HomeView: View {
             Analytics.track(.filterChanged(surface: "matches", filter: "list", value: title.lowercased()))
         } label: {
             Text(title)
-                .font(.system(size: tabTitleSize, weight: .semibold))
+                .font(.allo(fixedSize: tabTitleSize).weight(.semibold))
                 .lineLimit(1)
                 .foregroundStyle(selectedTab == title ? .primary : .secondary)
                 .frame(minHeight: 44)

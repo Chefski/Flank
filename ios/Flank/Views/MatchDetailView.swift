@@ -1322,7 +1322,7 @@ private struct MatchHeroView: View {
         VStack(spacing: 6) {
             if teams.first?.score == nil && teams.dropFirst().first?.score == nil {
                 Text("VS")
-                    .font(.system(.title2, design: .rounded, weight: .bold))
+                    .font(.title2.bold())
                     .foregroundStyle(.secondary)
             } else {
                 HStack(spacing: 10) {
@@ -1331,7 +1331,7 @@ private struct MatchHeroView: View {
                         .foregroundStyle(.tertiary)
                     scoreText(teams.dropFirst().first?.score, position: 1)
                 }
-                .font(.system(size: scoreSize, weight: .bold, design: .rounded))
+                .font(.allo(fixedSize: scoreSize).bold())
                 .monospacedDigit()
                 .contentTransition(.numericText())
             }
@@ -1502,7 +1502,7 @@ private struct MapScoreView: View {
                 Text(game.score.team2.map(String.init) ?? "–")
                     .foregroundStyle(winner == 1 ? .secondary : .primary)
             }
-            .font(.system(.title, design: .rounded, weight: .bold))
+            .font(.title.bold())
             .monospacedDigit()
             .fixedSize()
 
@@ -1670,7 +1670,7 @@ private struct PlayerStatsRow: View {
                 .font(.caption2.weight(.medium))
                 .foregroundStyle(.secondary)
             Text(value ?? "–")
-                .font(.system(.subheadline, design: .rounded, weight: .semibold).monospacedDigit())
+                .font(.subheadline.weight(.semibold).monospacedDigit())
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
         }
