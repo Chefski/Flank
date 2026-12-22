@@ -1,0 +1,91 @@
+name: iOS CI
+
+on:
+  push:
+    branches: [dev, main]
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios-ci.yml"
+  pull_request:
+    branches: [dev, main]
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios-ci.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  # Match the Xcode used for releases. Every version on the runner is listed at
+  # https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+
+defaults:
+  run:
+    working-directory: ios
+
+jobs:
+  test:
+    name: Build and test
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      # Debug builds never start analytics, so test runs report nothing.
+      - name: Build for testing
+        run: |
+          xcodebuild build-for-testing \
+            -project Flank.xcodeproj \
+            -scheme Flank \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -onlyUsePackageVersionsFromResolvedFile \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Run tests
+        run: |
+          xcodebuild test-without-building \
+            -project Flank.xcodeproj \
+            -scheme Flank \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -resultBundlePath "$RUNNER_TEMP/Flank.xcresult"
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Flank-xcresult
+          path: ${{ runner.temp }}/Flank.xcresult
+          if-no-files-found: ignore
+          retention-days: 7
+
+  release-build:
+    name: Release build
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      # Compiles the device build that ships, without signing it. Signing and
+      # provisioning problems only show up in a real archive.
+      - name: Build for device
+        run: |
+          xcodebuild build \
+            -project Flank.xcodeproj \
+            -scheme Flank \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -onlyUsePackageVersionsFromResolvedFile \
+            CODE_SIGNING_ALLOWED=NO
