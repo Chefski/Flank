@@ -136,7 +136,9 @@ async def test_team_scrapers_raise_http_errors_for_upstream_failures(
 async def test_team_stats_sends_the_date_window_and_caches_per_window(monkeypatch):
     cache_manager.clear_all()
     stats_page = (
-        "<html><body><table class='wf-table mod-team-maps'><tbody></tbody></table>"
+        "<html><body><div class='team-header'></div><table class='wf-table mod-team-maps'><tbody><tr>"
+        + "<td>0</td>" * 14
+        + "</tr></tbody></table>"
         "<div class='team-summary-container'></div></body></html>"
     )
     client = FakeAsyncClient(FakeResponse(200, stats_page))

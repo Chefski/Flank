@@ -351,6 +351,17 @@ final class V3MatchAPITests: XCTestCase {
         )
     }
 
+    func testLiveScorePollingRestartsWhenLiveMatchesArrive() {
+        let launch = LiveScorePolling(isActive: true, hasLiveMatches: false, state: .loading)
+        let empty = LiveScorePolling(isActive: true, hasLiveMatches: false, state: .empty)
+        let live = LiveScorePolling(isActive: true, hasLiveMatches: true, state: .loaded)
+
+        XCTAssertEqual(launch, empty, "Nothing live yet: the idle wait carries on")
+        XCTAssertNotEqual(launch, live)
+        XCTAssertEqual(live.interval, 30)
+        XCTAssertNotEqual(live, LiveScorePolling(isActive: false, hasLiveMatches: true, state: .loaded))
+    }
+
     func testTeamLogoDirectoryMatchesByIDThenName() throws {
         let teams = try VLRAPI.decoder.decode([V3TeamRef].self, from: Data("""
         [{"id": 2, "name": "Sentinels", "image": {"url": "https://owcdn.net/img/sen.png"}},
@@ -921,6 +932,113 @@ final class CardAndNewsFormattingTests: XCTestCase {
         XCTAssertNil(newsSummary(id: 1, date: nil, region: nil).regionFlag)
         XCTAssertEqual(newsSummary(id: 1, date: nil, region: "jp").regionFlag, "🇯🇵")
         XCTAssertEqual(newsSummary(id: 1, date: nil, region: "eu").regionName, "Europe")
+    }
+
+    func testArticleBlocksKeepListsInOrder() {
+        let blocks = NativeArticleBlock.blocks(in: """
+        <h2><div>Roster</div></h2><p>The roster is now:</p>
+
+        <ul>
+        <li><i class="flag mod-vn"></i> Ngô "<a href="https://www.vlr.gg/player/1430">crazyguy</a>"</li>
+        <li>Zhou <em>(Coach)</em></li>
+        </ul>
+        <ol start="3"><li>Third</li><li>Fourth</ol><p>End</p>
+        """)
+
+        XCTAssertEqual(blocks.map(\.kind), [
+            .heading,
+            .paragraph,
+            .listItem(marker: "•", depth: 1),
+            .listItem(marker: "•", depth: 1),
+            .listItem(marker: "3.", depth: 1),
+            .listItem(marker: "4.", depth: 1),
+            .paragraph,
+        ])
+        XCTAssertEqual(blocks[3].html, "<p>Zhou <em>(Coach)</em></p>")
+        XCTAssertEqual(blocks[5].html, "<p>Fourth</p>")
+    }
+
+    func testArticleBlocksDoNotRepeatNestedText() {
+        let blocks = NativeArticleBlock.blocks(in: """
+        <blockquote><p>One</p><p>Two</p></blockquote>
+        <ul><li><p>Outer</p><ol><li>Inner</li></ol>Tail</li><li>Next</li></ul>
+        """)
+
+        XCTAssertEqual(blocks, [
+            NativeArticleBlock(kind: .paragraph, html: "<p>One</p>"),
+            NativeArticleBlock(kind: .paragraph, html: "<p>Two</p>"),
+            NativeArticleBlock(kind: .listItem(marker: "•", depth: 1), html: "<p>Outer</p>"),
+            NativeArticleBlock(kind: .listItem(marker: "1.", depth: 2), html: "<p>Inner</p>"),
+            NativeArticleBlock(kind: .listItem(marker: nil, depth: 1), html: "<p>Tail</p>"),
+            NativeArticleBlock(kind: .listItem(marker: "•", depth: 1), html: "<p>Next</p>"),
+        ])
+    }
+
+    func testArticleBlocksKeepTextOutsideBlocksButNotHoverCards() {
+        let blocks = NativeArticleBlock.blocks(in: """
+        Intro <div>Roster update</div><ul><li>Alice</li></ul><div>Effective today</div>
+        <div class="article-ref-card"><p>Card</p>Card</div><div><img src="a.png"></div>Outro
+        """)
+
+        XCTAssertEqual(blocks.map(\.kind), [
+            .paragraph, .paragraph, .listItem(marker: "•", depth: 1), .paragraph, .paragraph,
+        ])
+        XCTAssertEqual(blocks.map(\.html), [
+            "<p>Intro </p>", "<p>Roster update</p>", "<p>Alice</p>", "<p>Effective today</p>", "<p>Outro</p>",
+        ])
+    }
+
+    func testArticleBlocksSkipOnlyHiddenBlocks() {
+        let blocks = NativeArticleBlock.blocks(in: """
+        <div style="color: red; display:none">Old roster</div><div hidden=""><p>Draft</p></div>
+        <div class="card article-ref-card">Card</div>
+        <div class="article-ref-card-wrapper"><p>Alice</p></div><p class="was hidden once">Bob</p>
+        """)
+
+        XCTAssertEqual(blocks.map(\.html), ["<p>Alice</p>", "<p>Bob</p>"])
+    }
+
+    func testArticleBlocksNumberItemsThatStartWithANestedList() {
+        let blocks = NativeArticleBlock.blocks(
+            in: "<ol><li><ul><li>Inner</li></ul>Outer</li><li></li><li>Last</li></ol>"
+        )
+
+        XCTAssertEqual(blocks.map(\.kind), [
+            .listItem(marker: "•", depth: 2),
+            .listItem(marker: "1.", depth: 1),
+            .listItem(marker: "3.", depth: 1),
+        ])
+    }
+
+    func testArticleBlocksIgnoreAnAbsurdListStart() {
+        let blocks = NativeArticleBlock.blocks(in: #"<ol start="9223372036854775807"><li>One</li></ol>"#)
+
+        XCTAssertEqual(blocks.map(\.kind), [.listItem(marker: "1.", depth: 1)])
+    }
+
+    @MainActor
+    func testArticleSectionsShowListItemsWithLinks() throws {
+        let sections = NativeArticleBody.makeSections(from: V3ArticleContent(
+            html: """
+            <p><span class="article-ref"><a href="/team/1">GAM</a><span class="article-ref-card">\
+            <span>Unranked</span></span></span>'s roster is now:</p><ul><li><i class="flag mod-vn"></i> <span>Ngô\t\t"<a \
+            href="https://www.vlr.gg/player/1430/crazyguy">crazyguy</a>"\n\t\tCông Anh</span> </li></ul>
+            """,
+            text: "GAM's roster is now: Ngô \"crazyguy\" Công Anh",
+            links: [],
+            media: []
+        ))
+
+        XCTAssertEqual(sections.map { String($0.text.characters) }, [
+            "GAM's roster is now:",
+            "Ngô \"crazyguy\" Công Anh",
+        ])
+        let item = try XCTUnwrap(sections.last)
+        XCTAssertEqual(item.kind, .listItem(marker: "•", depth: 1))
+        XCTAssertEqual(
+            item.text.runs.compactMap(\.link),
+            [URL(string: "https://www.vlr.gg/player/1430/crazyguy")]
+        )
     }
 
     func testLogoToneDetectsMarksThatVanishOnTheirOwnTone() throws {

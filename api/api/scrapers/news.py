@@ -23,6 +23,15 @@ from utils.html_parsers import (
     parse_html,
 )
 from utils.http_client import fetch_with_retries, get_http_client
+from utils.page_checks import (
+    FORUM_THREAD,
+    MATCH_HEADER,
+    has_any,
+    require_anchor,
+    require_readable,
+    require_rows_or_past_end,
+)
+from utils.structured_log import log_dropped_row
 
 
 def _iter_children(node):
@@ -328,12 +337,17 @@ async def vlr_news(page: int = 1):
         raise_for_upstream_status(status, "news")
 
         html = parse_html(resp.text)
+        require_rows_or_past_end(html, "news", "a.wf-module-item", page)
 
         result = []
-        for item in html.css("a.wf-module-item"):
+        items = html.css("a.wf-module-item")
+        for item in items:
             parsed = _parse_news_item(item)
             if parsed is not None:
                 result.append(parsed)
+            else:
+                log_dropped_row("news", "no article id")
+        require_readable("news", len(items), sum(1 for article in result if article["title"]))
 
         data = {
             "data": {
@@ -366,8 +380,13 @@ async def vlr_news_article(article_id: str):
         if status >= 400:
             return upstream_error_payload(status, f"news article {article_id}")
 
+        html = parse_html(resp.text)
+        # The same route serves matches and forum threads; those are a wrong id.
+        if not has_any(html, FORUM_THREAD, MATCH_HEADER):
+            for anchor in (".article-body", ".wf-title.mod-article-title"):
+                require_anchor(html, "news_article", anchor)
         article = _parse_news_article(
-            parse_html(resp.text),
+            html,
             article_id,
             schema=_find_news_schema(resp.text),
         )

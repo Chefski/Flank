@@ -40,6 +40,14 @@ from utils.html_parsers import (
     parse_html,
 )
 from utils.http_client import fetch_with_retries, get_http_client
+from utils.page_checks import (
+    MATCH_OR_NEWS_LINK,
+    reject_page,
+    require_anchor,
+    require_readable,
+    require_rows,
+)
+from utils.structured_log import log_dropped_row
 
 logger = logging.getLogger(__name__)
 
@@ -402,11 +410,28 @@ def _parse_pickem(html) -> dict:
     }
 
 
-async def _fetch_event_resource(path: str, context: str):
+async def _fetch_event_resource(path: str, context: str, page: str):
+    """Fetch an event subpage; all of them carry the event header."""
     client = get_http_client()
     response = await fetch_with_retries(path, client=client)
     raise_for_upstream_status(response.status_code, context)
-    return response.status_code, parse_html(response.text)
+    html = parse_html(response.text)
+    require_anchor(html, page, ".event-header")
+    return response.status_code, html
+
+
+def _has_no_stats(html) -> bool:
+    """True when vlr.gg says an event has no stats, as before its first match.
+
+    Its stats and agents pages then hold a "No stats available" card and neither
+    a table nor the filter form, so there are no applied filters to compare.
+    """
+    if html.css_first("table") is not None:
+        return False
+    return any(
+        extract_text_content(card).casefold() == "no stats available"
+        for card in html.css(".wf-card")
+    )
 
 
 @handle_scraper_errors
@@ -415,11 +440,13 @@ async def vlr_event_stats(event_id: str, **filter_values) -> dict:
 
     async def build():
         url = f"{VLR_BASE_URL}/event/stats/{event_id}/?{urlencode(filters.query())}"
-        status, html = await _fetch_event_resource(url, f"event stats {event_id}")
-        _raise_filter_mismatch(
-            "stats",
-            _event_filter_mismatches(html, filters.echoed_query()),
-        )
+        status, html = await _fetch_event_resource(url, f"event stats {event_id}", "event_stats")
+        if not _has_no_stats(html):
+            require_anchor(html, "event_stats", "td.mod-player", ".st-empty")
+            _raise_filter_mismatch(
+                "stats",
+                _event_filter_mismatches(html, filters.echoed_query()),
+            )
         col_map = _build_column_map(html)
         if col_map is not None:
             missing = REQUIRED_STATS_KEYS - col_map.keys()
@@ -429,10 +456,16 @@ async def vlr_event_stats(event_id: str, **filter_values) -> dict:
                     detail=f"VLR.GG event stats columns changed: missing {sorted(missing)}",
                 )
         players = []
-        for row in html.css("tbody tr"):
+        rows = html.css("tbody tr")
+        for row in rows:
             parsed = _parse_stats_row(row, col_map)
             if parsed["player"]:
                 players.append(parsed)
+            else:
+                log_dropped_row("event_stats", "no player")
+        require_readable(
+            "event_stats", len(rows), sum(1 for player in players if player["player_id"])
+        )
         return {
             "data": {
                 "status": status,
@@ -458,19 +491,33 @@ async def vlr_event_agents(event_id: str, exclude: str | None = None) -> dict:
 
     async def build():
         url = f"{VLR_BASE_URL}/event/agents/{event_id}/?{urlencode({'exclude': exclude})}"
-        status, html = await _fetch_event_resource(url, f"event agents {event_id}")
-        _raise_filter_mismatch(
-            "agents",
-            _event_filter_mismatches(html, {"exclude": exclude}),
-        )
+        status, html = await _fetch_event_resource(url, f"event agents {event_id}", "event_agents")
+        if not _has_no_stats(html):
+            require_anchor(html, "event_agents", "table.wf-table.mod-pr-global", ".pr-matrix-map")
+            # vlr.gg replaced this control with stage checkboxes. Without it an
+            # exclusion cannot be confirmed, so asking for one still fails; asking
+            # for none leaves nothing to confirm.
+            if exclude or _echoed_filter(html, "exclude") is not None:
+                _raise_filter_mismatch(
+                    "agents",
+                    _event_filter_mismatches(html, {"exclude": exclude}),
+                )
+        pick_rates = _parse_agent_pick_rates(html)
+        compositions = _parse_agent_compositions(html)
+        if html.css_first("table.wf-table.mod-pr-global") is not None and not pick_rates:
+            reject_page("event_agents", "tr.pr-global-row")
+        if html.css_first(".pr-matrix-map") is not None and not any(
+            item["teams"] for item in compositions
+        ):
+            reject_page("event_agents", "tr.pr-matrix-row")
         return {
             "data": {
                 "status": status,
                 "event_id": event_id,
                 "filters": {"exclude": exclude},
                 "stages": _parse_stage_filters(html),
-                "pick_rates": _parse_agent_pick_rates(html),
-                "compositions": _parse_agent_compositions(html),
+                "pick_rates": pick_rates,
+                "compositions": compositions,
             }
         }
 
@@ -487,12 +534,16 @@ async def vlr_event_agents(event_id: str, exclude: str | None = None) -> dict:
 async def vlr_event_news(event_id: str) -> dict:
     async def build():
         url = f"{VLR_BASE_URL}/event/news/{event_id}/"
-        status, html = await _fetch_event_resource(url, f"event news {event_id}")
+        status, html = await _fetch_event_resource(url, f"event news {event_id}", "event_news")
+        row_selector = 'a.wf-module-item[href^="/"]'
+        require_rows(html, "event_news", row_selector, MATCH_OR_NEWS_LINK)
+        articles = _parse_event_news(html)
+        require_readable("event_news", len(html.css(row_selector)), len(articles))
         return {
             "data": {
                 "status": status,
                 "event_id": event_id,
-                "segments": _parse_event_news(html),
+                "segments": articles,
             }
         }
 
@@ -508,7 +559,11 @@ async def vlr_event_news(event_id: str) -> dict:
 async def vlr_event_pickem(event_id: str) -> dict:
     async def build():
         url = f"{VLR_BASE_URL}/event/pickem/{event_id}/"
-        status, html = await _fetch_event_resource(url, f"event pickem {event_id}")
+        status, html = await _fetch_event_resource(url, f"event pickem {event_id}", "event_pickem")
+        # The leaderboard is there even for an event without any picks to make.
+        require_anchor(
+            html, "event_pickem", ".pickem-subseries-container", ".event-sidebar.mod-leaderboard"
+        )
         return {
             "data": {
                 "status": status,

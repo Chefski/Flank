@@ -1,0 +1,117 @@
+name: API production check
+
+# Daily check of the deployed API (https://flank-vlr-api.vercel.app).
+#
+# Production deploys from main, while api-selector-check.yml tests the default
+# branch (dev). That one can pass while production still runs a broken scraper,
+# so this one asks production itself. See api/scripts/check_production.py.
+#
+# One tracking issue: opened on failure, updated while it lasts, and closed when
+# every check passes again.
+
+on:
+  schedule:
+    - cron: "30 6 * * *" # daily at 06:30 UTC, after the selector check
+  workflow_dispatch: # manual trigger, for example right after a release
+
+# The repo default workflow token is read-write. This job reads code, makes a
+# few GET requests, and files an issue — nothing else.
+permissions:
+  contents: read
+  issues: write
+
+# Two runs at once could each open an issue.
+concurrency:
+  group: api-production-check
+  cancel-in-progress: false
+
+jobs:
+  check-production:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check production
+        id: check
+        continue-on-error: true
+        working-directory: api
+        run: python3 scripts/check_production.py --report production-report.json
+
+      - name: Upload report artifact
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: production-report
+          path: api/production-report.json
+          retention-days: 7
+
+      # Also when the upload above failed: the report is still on disk.
+      - name: Open, update or close the tracking issue
+        if: ${{ !cancelled() }}
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const fs = require("fs");
+            const label = "production-check";
+            const repo = { owner: context.repo.owner, repo: context.repo.repo };
+            const runUrl =
+              `https://github.com/${repo.owner}/${repo.repo}/actions/runs/${context.runId}`;
+
+            let report;
+            try {
+              report = JSON.parse(fs.readFileSync("api/production-report.json", "utf8"));
+            } catch {
+              // No report: the script itself failed, so production is unknown.
+              // Say that, and never close an issue on the strength of it.
+              report = {
+                ok: false,
+                failing: ["check did not run"],
+                title: "Production check could not run",
+                body: "The check stopped before writing a report, so the state of production is unknown.",
+              };
+            }
+
+            const { data: found } = await github.rest.issues.listForRepo({
+              ...repo, labels: label, state: "open",
+            });
+            const issue = found.find(item => !item.pull_request);
+
+            if (report.ok) {
+              if (issue) {
+                await github.rest.issues.createComment({
+                  ...repo, issue_number: issue.number,
+                  body: `Every production check passes again ([run](${runUrl})).`,
+                });
+                await github.rest.issues.update({
+                  ...repo, issue_number: issue.number, state: "closed", state_reason: "completed",
+                });
+              }
+              return;
+            }
+
+            // The body always shows the latest run. A comment, which notifies
+            // people, is added only when what is failing changes.
+            const marker = `<!-- failing: ${report.failing.join(", ")} -->`;
+            const body = `${report.body}\n\nLatest run: ${runUrl}\n\n${marker}`;
+            if (!issue) {
+              await github.rest.issues.create({
+                ...repo, title: report.title, body, labels: [label, "bug"],
+              });
+              return;
+            }
+            await github.rest.issues.update({
+              ...repo, issue_number: issue.number, title: report.title, body,
+            });
+            if (!(issue.body || "").includes(marker)) {
+              await github.rest.issues.createComment({
+                ...repo, issue_number: issue.number,
+                body: `What is failing has changed ([run](${runUrl})).\n\n${report.body}`,
+              });
+            }
+
+      # `continue-on-error` above keeps the issue step running, but the job must
+      # still go red so the failure is not silent.
+      - name: Fail the run when production is broken
+        if: steps.check.outcome == 'failure'
+        run: exit 1

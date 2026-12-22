@@ -12,7 +12,6 @@ last-good payload is served with a short edge lifetime and ``X-Data-Stale: 1``
 import asyncio
 import hashlib
 import json
-import logging
 
 import httpx
 from cachetools import TTLCache
@@ -22,8 +21,7 @@ from utils.cache_headers import cap_edge_ttl, mark_stale
 from utils.constants import CACHE_MAX_SIZE, CACHE_TTL_STALE_FALLBACK_EDGE, STALE_FALLBACK_TTL
 from utils.http_client import CircuitOpenError
 from utils.id_mapper import id_mapper
-
-logger = logging.getLogger(__name__)
+from utils.structured_log import log_event
 
 
 def _is_transient_status(status) -> bool:
@@ -140,7 +138,10 @@ class CacheManager:
         return self._last_good.get(self.make_cache_key(*args, **kwargs))
 
     @staticmethod
-    def _serve_stale(stale):
+    def _serve_stale(stale, resource, reason: str, status: int | None):
+        # ``resource`` is the constant that starts every cache key ("search",
+        # "event_detail"); the rest of the key is caller input and is not logged.
+        log_event("stale_response", resource=str(resource), reason=reason, upstream_status=status)
         # Runs in the caller's context (never inside a coalesced task), so the
         # cap lands on this caller's response.
         cap_edge_ttl(CACHE_TTL_STALE_FALLBACK_EDGE)
@@ -159,14 +160,15 @@ class CacheManager:
             if is_transient_failure(exc):
                 stale = self.last_good(*args, **kwargs)
                 if stale is not None:
-                    logger.warning("Serving last good payload after %s", type(exc).__name__)
-                    return self._serve_stale(stale)
+                    return self._serve_stale(
+                        stale, args[0], type(exc).__name__, getattr(exc, "status_code", None)
+                    )
             raise
         if is_transient_error_payload(value):
             stale = self.last_good(*args, **kwargs)
             if stale is not None:
-                logger.warning("Serving last good payload after an upstream error status")
-                return self._serve_stale(stale)
+                status = value.get("data", value).get("status")
+                return self._serve_stale(stale, args[0], "error_payload", status)
         return value
 
     async def coalesce_async(self, key: str, producer):

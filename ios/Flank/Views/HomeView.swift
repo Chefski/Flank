@@ -6,6 +6,8 @@
 import SwiftUI
 
 struct HomeView: View {
+    /// Matches opened from outside the list; see `MatchRouter`.
+    @Binding var path: [MatchRoute]
     @AppStorage("defaultTab") private var defaultTab = "Upcoming"
     @State private var selectedTab = ""
     @State private var searchText = ""
@@ -26,6 +28,14 @@ struct HomeView: View {
     @StateObject private var upcomingMatches = ShowUpcoming()
     @StateObject private var liveMatches = ShowLive()
 
+    private var livePolling: LiveScorePolling {
+        LiveScorePolling(
+            isActive: scenePhase == .active,
+            hasLiveMatches: !liveMatches.matches.isEmpty,
+            state: liveMatches.state
+        )
+    }
+
     private var filteredUpcomingMatches: [V3Match] {
         filtered(upcomingMatches.matches)
     }
@@ -35,7 +45,7 @@ struct HomeView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ZStack {
                 VStack {
                     LinearGradient(
@@ -107,16 +117,14 @@ struct HomeView: View {
                         await pastResults.fetch(keepingOlderPages: true)
                     }
                 }
-                .task(id: scenePhase) {
+                .task(id: livePolling) {
                     // Refresh live scores while Matches is on screen and the app is in
                     // the foreground. Coming back to the foreground after the interval
-                    // refreshes straight away.
-                    guard scenePhase == .active else { return }
+                    // refreshes straight away. Restarts when the interval changes, so
+                    // finding live matches ends a long idle wait.
+                    guard livePolling.isActive else { return }
                     while !Task.isCancelled {
-                        let interval = LiveScorePolling.interval(
-                            hasLiveMatches: !liveMatches.matches.isEmpty,
-                            state: liveMatches.state
-                        )
+                        let interval = livePolling.interval
                         let elapsed = liveMatches.lastFetchFinishedAt.map { Date().timeIntervalSince($0) } ?? 0
                         if elapsed < interval {
                             do {
@@ -128,6 +136,10 @@ struct HomeView: View {
                         }
                         await liveMatches.fetch()
                     }
+                }
+                .navigationDestination(for: MatchRoute.self) { route in
+                    MatchDetailView(matchID: route.matchID)
+                        .id(route)
                 }
                 .sheet(isPresented: $showingSettings) {
                     SettingsView()
@@ -340,9 +352,9 @@ struct HomeView: View {
     private func filtered(_ matches: [V3Match]) -> [V3Match] {
         var matches = matches
         if isFilteringFavorites {
-            let ids = favorites.ids
+            let matcher = FavoriteTeamMatcher(favorites.teams)
             matches = matches.filter { match in
-                match.teams.contains { $0.id.map(ids.contains) == true }
+                match.teams.contains { matcher.matches(id: $0.id, name: $0.name) }
             }
         }
         guard !searchText.isEmpty else { return matches }
@@ -356,13 +368,22 @@ struct HomeView: View {
 }
 
 /// How often the Matches tab refreshes live scores, counted from when the last fetch
-/// finished.
-enum LiveScorePolling {
+/// finished. Equal values mean the running poll loop can carry on.
+struct LiveScorePolling: Equatable {
     /// The API's edge cache holds live scores for 30 s, so polling at that rate adds no
     /// load on vlr.gg.
     static let liveInterval: TimeInterval = 30
     /// Nothing live, or the last refresh failed (offline, rate limited, server down).
     static let idleInterval: TimeInterval = 120
+
+    /// Whether the app is in the foreground.
+    let isActive: Bool
+    let interval: TimeInterval
+
+    init(isActive: Bool, hasLiveMatches: Bool, state: ListLoadState) {
+        self.isActive = isActive
+        interval = Self.interval(hasLiveMatches: hasLiveMatches, state: state)
+    }
 
     static func interval(hasLiveMatches: Bool, state: ListLoadState) -> TimeInterval {
         if state.isFailing || !hasLiveMatches {

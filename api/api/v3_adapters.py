@@ -61,7 +61,9 @@ from models.v3 import (
     V3TeamSideScore,
     V3Vod,
 )
+from utils.structured_log import log_dropped_row
 
+_NO_IDENTITY = "no stable id or url"
 _EMPTY_VALUES = {"", "-", "n/a", "na", "none", "unknown"}
 
 
@@ -279,11 +281,12 @@ def adapt_match_list(
     for segment in payload.get("segments") or []:
         canonical = segment.get("match") if isinstance(segment, dict) else None
         if not isinstance(canonical, dict):
+            log_dropped_row("v3_matches", "no canonical match record")
             continue
         try:
             records.append(adapt_match(canonical))
         except ValueError:
-            continue
+            log_dropped_row("v3_matches", _NO_IDENTITY)
     source_meta = payload.get("meta") or {}
     failed_pages = [
         page for value in source_meta.get("failed_pages", []) if (page := optional_int(value)) is not None
@@ -321,7 +324,7 @@ def adapt_news_archive(payload: dict) -> tuple[list[V3NewsSummary], V3PageMeta]:
         try:
             articles.append(adapt_news_summary(source))
         except ValueError:
-            continue
+            log_dropped_row("v3_news", _NO_IDENTITY)
     source_meta = payload.get("meta") or {}
     return articles, V3PageMeta(
         page=optional_int(source_meta.get("page")) or 1,
@@ -390,6 +393,7 @@ def adapt_stats(payload: dict) -> V3StatsData:
         player_id = entity_id(source.get("player_id"))
         player_url = optional_url(source.get("player_url"))
         if player_id is None:
+            log_dropped_row("v3_stats", _NO_IDENTITY)
             continue
         usage = source.get("agent_usage") or []
         if not usage:
@@ -484,7 +488,7 @@ def adapt_event_list(payload: dict, page: int) -> tuple[list[V3EventSummary], V3
         try:
             events.append(adapt_event_summary(source))
         except ValueError:
-            continue
+            log_dropped_row("v3_events", _NO_IDENTITY)
     return events, V3PageMeta(
         page=page,
         total_pages=None,
@@ -571,6 +575,9 @@ def adapt_event_detail(source: dict) -> V3EventDetail:
         try:
             team = _team(item, require_id=True)
         except ValueError:
+            # An undecided slot is a "TBD" card with no team behind it.
+            if (nullable_text(item.get("name")) or "TBD").casefold() != "tbd":
+                log_dropped_row("v3_event_teams", _NO_IDENTITY)
             continue
         teams.append(
             V3EventTeam(
@@ -615,7 +622,8 @@ def adapt_event_detail(source: dict) -> V3EventDetail:
             try:
                 group_teams.append(_group_team(value))
             except ValueError:
-                continue
+                if (nullable_text(value.get("name")) or "TBD").casefold() != "tbd":
+                    log_dropped_row("v3_event_groups", _NO_IDENTITY)
         groups.append(
             V3EventGroup(
                 id=entity_id(item.get("id")),
@@ -954,6 +962,7 @@ def adapt_match_detail(source: dict) -> V3MatchDetail:
         h2h_id = entity_id(item.get("match_id"))
         h2h_url = optional_url(item.get("url"))
         if h2h_id is None or h2h_url is None:
+            log_dropped_row("v3_head_to_head", _NO_IDENTITY)
             continue
         score1, score2 = _pair(item.get("score"))
         head_to_head.append(

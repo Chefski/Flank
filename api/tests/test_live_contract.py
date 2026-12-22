@@ -16,6 +16,7 @@ The daily selector-check workflow does.
 
 import asyncio
 import os
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -89,6 +90,13 @@ async def test_v3_upcoming_matches(live):
     assert all(len(match["teams"]) == 2 for match in matches)
     assert _share(matches, lambda m: m["event"]["name"] != "Unknown") >= 0.9, "event names missing"
     assert _share(matches, lambda m: m["status"] in {"scheduled", "live"}) >= 0.9, "statuses unparsed"
+    # The app sorts, groups and sets reminders by the exact start time.
+    assert _share(matches, lambda m: m["starts_at"]) >= 0.9, "start times (starts_at) missing"
+    starts = [datetime.fromisoformat(m["starts_at"]) for m in matches if m["starts_at"]]
+    assert all(start.tzinfo for start in starts), "start times without a timezone"
+    # A postponed match keeps its original time, so a few may lie in the past.
+    recent = datetime.now(UTC) - timedelta(hours=12)
+    assert _share(starts, lambda start: start > recent) >= 0.9, "start times are in the past"
 
 
 async def test_v3_live_score(live):
@@ -157,6 +165,36 @@ async def test_v3_match_detail(live):
 
 
 # ---------------------------------------------------------------------------
+# V3 events
+# ---------------------------------------------------------------------------
+
+
+async def test_v3_events_and_event_detail(live):
+    events = (await _get(live, "/v3/events"))["data"]
+
+    assert len(events) >= 20, f"only {len(events)} events parsed"
+    assert _share(events, lambda e: e["name"] != "Unknown") >= 0.9, "event names unparsed"
+    assert _share(events, lambda e: e["status"] != "unknown") >= 0.9, "event statuses unparsed"
+    assert _share(events, lambda e: e["date_text"]) >= 0.9, "event dates unparsed"
+    assert _share(events, lambda e: e["image"]["url"]) >= 0.9, "event logos unparsed"
+
+    # An event that has started is the one whose page has teams on it.
+    started = [e for e in events if e["status"] in {"ongoing", "completed"}]
+    assert started, "no ongoing or completed event listed"
+    details = []
+    for event in started[:3]:
+        detail = (await _get(live, f"/v3/events/{event['id']}"))["data"]
+        assert detail["id"] == event["id"]
+        assert detail["name"] != "Unknown", f"{event['url']}: name unparsed"
+        assert detail["date_text"], f"{event['url']}: dates unparsed"
+        assert detail["resources"], f"{event['url']}: navigation unparsed"
+        details.append(detail)
+        if detail["teams"]:
+            break
+    assert any(d["teams"] for d in details), "no teams parsed on any of the events checked"
+
+
+# ---------------------------------------------------------------------------
 # V3 news
 # ---------------------------------------------------------------------------
 
@@ -181,6 +219,19 @@ async def test_v3_news_archive_and_article(live):
 # ---------------------------------------------------------------------------
 # V2 query-style routes
 # ---------------------------------------------------------------------------
+
+
+async def test_v2_search(live):
+    body = await _get(live, "/v2/search?q=sentinels")
+    results = body["data"]["segments"]["results"]
+
+    teams = results["teams"]
+    assert any(t["name"].casefold() == "sentinels" and t["id"] for t in teams), "team hit unparsed"
+    assert results["events"], "event hits unparsed"
+    assert all(e["id"] and e["type"] in {"event", "series"} and e["url"] for e in results["events"])
+
+    nothing = await _get(live, "/v2/search?q=zzqxjvkw")
+    assert not any(nothing["data"]["segments"]["results"].values())
 
 
 async def test_v2_rankings(live):

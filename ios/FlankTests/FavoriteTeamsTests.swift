@@ -174,6 +174,15 @@ final class MatchReminderPlannerTests: XCTestCase {
         XCTAssertEqual(reminders.first?.title, "sentinels vs TBD starts in 15 min")
     }
 
+    func testFavoriteMatcherUsesTheNameOnlyWithoutAnID() {
+        let matcher = FavoriteTeamMatcher([sentinels, FavoriteTeam(id: 3, name: "", logo: nil)])
+
+        XCTAssertTrue(matcher.matches(id: 2, name: "SEN"))
+        XCTAssertTrue(matcher.matches(id: nil, name: " sentinels "))
+        XCTAssertFalse(matcher.matches(id: 99, name: "Sentinels"))
+        XCTAssertFalse(matcher.matches(id: nil, name: ""), "A blank name identifies no team")
+    }
+
     @MainActor
     func testTriggerComponentsPinTheInstantAcrossTimeZones() throws {
         let fireDate = Date(timeIntervalSince1970: 1_800_000_000)
@@ -197,5 +206,26 @@ final class MatchReminderPlannerTests: XCTestCase {
         let userInfo: [AnyHashable: Any] = MatchReminderPlanner.userInfo(for: teams)
         XCTAssertEqual(MatchReminderPlanner.teams(fromUserInfo: userInfo), teams)
         XCTAssertNil(MatchReminderPlanner.teams(fromUserInfo: ["matchID": 7]))
+    }
+
+    func testMatchIDIsReadFromUserInfo() {
+        XCTAssertEqual(MatchReminderPlanner.matchID(fromUserInfo: ["matchID": 802312]), 802312)
+        XCTAssertNil(MatchReminderPlanner.matchID(fromUserInfo: ["teamIDs": [1, 2]]))
+    }
+
+    @MainActor
+    func testRouterKeepsTheLatestMatchUntilTaken() {
+        let router = MatchRouter()
+        router.open(matchID: 1)
+        router.open(matchID: 2)
+
+        let first = router.take()
+        XCTAssertEqual(first?.matchID, 2)
+        XCTAssertNil(router.take())
+
+        router.open(matchID: 2)
+        let second = router.take()
+        XCTAssertEqual(second?.matchID, 2)
+        XCTAssertNotEqual(first, second, "Asking for the same match again must navigate again")
     }
 }

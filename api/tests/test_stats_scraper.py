@@ -440,6 +440,7 @@ async def test_vlr_stats_legacy_markup_logs_warning(monkeypatch, caplog):
     # legacy page: positional cells, no data-col, no region select (skip validation)
     legacy_thead = "<thead><tr><th>Player</th><th>Agents</th><th>Rnd</th></tr></thead>"
     legacy_tbody = HTMLParser(STATS_HTML).css_first("tbody").html
+    legacy_tbody = legacy_tbody.replace("<a>", '<a href="/player/9/tenz">')
     legacy_page = f"<html><body><table>{legacy_thead}{legacy_tbody}</table></body></html>"
     fetch.page_for_region = lambda region: legacy_page
 
@@ -555,8 +556,11 @@ async def test_alias_normalizes_before_cache_key(monkeypatch):
 @pytest.mark.anyio
 async def test_empty_region_returns_no_error_no_retry(monkeypatch):
     fetch = _install_fake_fetch(monkeypatch)
-    # correct selected region, zero rows
-    fetch.page_for_region = lambda region: make_stats_page(selected=region, rows="")
+    # correct selected region, zero rows: vlr.gg renders this block and no table
+    fetch.page_for_region = lambda region: (
+        f"<html><body>{_region_form(selected=region)}"
+        '<div class="wf-card mod-dark st-empty">No players match these filters</div></body></html>'
+    )
 
     data = await vlr_stats("pacific", "60")
 
@@ -572,7 +576,8 @@ async def test_tableless_empty_page_returns_empty_without_fallback_warning(monke
     windows). That is an empty result set, not legacy markup — no fallback warning."""
     fetch = _install_fake_fetch(monkeypatch)
     fetch.page_for_region = lambda region: (
-        f"<html><body>{_region_form(selected=region)}</body></html>"
+        f"<html><body>{_region_form(selected=region)}"
+        '<div class="wf-card mod-dark st-empty">No players match these filters</div></body></html>'
     )
 
     with caplog.at_level(logging.WARNING, logger="api.scrapers.stats"):
