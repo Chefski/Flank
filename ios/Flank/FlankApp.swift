@@ -12,7 +12,6 @@ struct FlankApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
-        Analytics.configure()
         MatchReminderScheduler.shared.configure()
     }
 

@@ -10,7 +10,6 @@ import SwiftUI
 struct ContentView: View {
     @State private var selectedTab: PrimaryTab = .matches
     @State private var rankingsScrollToTopTrigger = 0
-    @State private var hasTrackedInitialTab = false
     @State private var searchQuery = ""
     @State private var isSearchPresented = false
 
@@ -51,11 +50,6 @@ struct ContentView: View {
         .autocorrectionDisabled()
         .tabViewSearchActivation(.searchTabSelection)
         .tint(.primary)
-        .onAppear {
-            guard !hasTrackedInitialTab else { return }
-            hasTrackedInitialTab = true
-            Analytics.track(.primaryTabViewed(tab: selectedTab.analyticsName))
-        }
     }
 
     private var tabSelection: Binding<PrimaryTab> {
@@ -77,21 +71,8 @@ struct ContentView: View {
                     isSearchPresented = false
                 }
                 selectedTab = newTab
-                Analytics.track(.primaryTabViewed(tab: newTab.analyticsName))
             }
         )
-    }
-}
-
-private extension ContentView.PrimaryTab {
-    var analyticsName: String {
-        switch self {
-        case .matches: "matches"
-        case .events: "events"
-        case .rankings: "rankings"
-        case .news: "news"
-        case .search: "search"
-        }
     }
 }
 

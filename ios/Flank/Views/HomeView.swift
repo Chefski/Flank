@@ -11,7 +11,6 @@ struct HomeView: View {
     @State private var searchText = ""
     @State private var listRetryToken = 0
     @State private var showingSettings = false
-    @State private var lastTrackedSearchContext = ""
     @AppStorage("matchesFavoritesOnly") private var favoritesOnly = false
     @Environment(\.scenePhase) private var scenePhase
     @ScaledMetric(relativeTo: .title2) private var tabTitleSize: CGFloat = 24
@@ -127,7 +126,7 @@ struct HomeView: View {
                             }
                             continue
                         }
-                        await liveMatches.fetch(isPeriodic: true)
+                        await liveMatches.fetch()
                     }
                 }
                 .sheet(isPresented: $showingSettings) {
@@ -135,27 +134,6 @@ struct HomeView: View {
                 }
                 .navigationTitle("Matches")
                 .searchable(text: $searchText, prompt: "Search matches…")
-                .task(id: "\(selectedTab)|\(searchText)") {
-                    guard !searchText.isEmpty else {
-                        lastTrackedSearchContext = ""
-                        return
-                    }
-                    do {
-                        try await Task.sleep(for: .milliseconds(600))
-                    } catch {
-                        return
-                    }
-                    let context = "\(selectedTab)|\(searchText)"
-                    guard context != lastTrackedSearchContext else { return }
-                    lastTrackedSearchContext = context
-                    let resultCount = selectedTab == "Upcoming"
-                        ? filteredUpcomingMatches.count
-                        : filteredPastResults.count
-                    Analytics.track(.searchPerformed(surface: "matches", resultCount: resultCount))
-                    if resultCount == 0 {
-                        Analytics.track(.searchZeroResults(surface: "matches"))
-                    }
-                }
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button {
@@ -181,7 +159,6 @@ struct HomeView: View {
                 .padding(.horizontal)
         case .failed(let message, let retryable) where liveMatches.matches.isEmpty:
             compactStatus(message: message, retryable: retryable) {
-                Analytics.track(.retryTapped(surface: "matches_live"))
                 Task { await liveMatches.fetch() }
             }
         default:
@@ -240,7 +217,6 @@ struct HomeView: View {
         Button {
             guard selectedTab != title else { return }
             selectedTab = title
-            Analytics.track(.filterChanged(surface: "matches", filter: "list", value: title.lowercased()))
         } label: {
             Text(title)
                 .font(.system(size: tabTitleSize, weight: .semibold))
@@ -255,9 +231,6 @@ struct HomeView: View {
     private var favoritesFilterButton: some View {
         Button {
             favoritesOnly.toggle()
-            Analytics.track(
-                .filterChanged(surface: "matches", filter: "favorites", value: favoritesOnly ? "on" : "off")
-            )
         } label: {
             Label("Favourite Teams", systemImage: favoritesOnly ? "star.fill" : "star")
                 .labelStyle(.iconOnly)
@@ -291,7 +264,6 @@ struct HomeView: View {
                     .padding(.top, 50)
             case .failed(let message, let retryable):
                 ListFailureView(title: "Matches unavailable", message: message, retryable: retryable) {
-                    Analytics.track(.retryTapped(surface: "matches_\(selectedTab.lowercased())"))
                     listRetryToken += 1
                 }
             case .empty, .loaded, .showingSaved:

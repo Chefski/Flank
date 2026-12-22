@@ -80,7 +80,6 @@ struct RankingsHubView: View {
             if newBoard == .players {
                 hasShownPlayers = true
             }
-            Analytics.track(.filterChanged(surface: "rankings", filter: "board", value: newBoard.rawValue))
         }
         .onChange(of: scrollToTopTrigger) {
             switch board {

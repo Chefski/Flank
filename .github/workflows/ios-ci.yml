@@ -38,7 +38,6 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      # Debug builds never start analytics, so test runs report nothing.
       - name: Build for testing
         run: |
           xcodebuild build-for-testing \

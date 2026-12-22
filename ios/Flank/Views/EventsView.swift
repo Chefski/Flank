@@ -63,7 +63,6 @@ struct EventsView: View {
                         .padding(.bottom, 6)
 
                         EventListContent(store: store, liveStore: liveEvents, segment: segment) {
-                            Analytics.track(.retryTapped(surface: "events_\(segment.rawValue)"))
                             Task { await refresh() }
                         }
                     }
