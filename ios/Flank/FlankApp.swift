@@ -24,9 +24,16 @@ struct FlankApp: App {
                 .onChange(of: FavoriteTeamsStore.shared.ids) {
                     Task { await MatchReminderScheduler.shared.reconcile() }
                 }
+                .onOpenURL { url in
+                    guard let matchID = MatchLink.matchID(from: url) else { return }
+                    MatchRouter.shared.open(matchID: matchID, source: "widget")
+                }
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
-            guard phase == .active else { return }
+            guard phase == .active else {
+                MatchWidgetBridge.reloadIfMatchesChanged()
+                return
+            }
             Task { await MatchReminderScheduler.shared.reconcile() }
         }
     }

@@ -64,7 +64,7 @@ struct VLRAPIConfiguration: Sendable {
     var timeout: TimeInterval
 
     static let production = VLRAPIConfiguration(
-        host: "https://flank-vlr-api.vercel.app",
+        host: FlankAPIHost.production,
         v2Path: "v2",
         v3Path: "v3",
         timeout: 20
@@ -74,7 +74,7 @@ struct VLRAPIConfiguration: Sendable {
     /// `FLANKAPIHost` user default, e.g. launch argument `-FLANKAPIHost http://127.0.0.1:8000`.
     static var current: VLRAPIConfiguration {
         #if DEBUG
-        if let host = UserDefaults.standard.string(forKey: "FLANKAPIHost"), !host.isEmpty {
+        if let host = UserDefaults.standard.string(forKey: FlankAPIHost.overrideKey), !host.isEmpty {
             return VLRAPIConfiguration(host: host)
         }
         #endif

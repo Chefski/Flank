@@ -7,64 +7,6 @@ import Foundation
 import Observation
 import UserNotifications
 
-/// A team the user has favourited.
-struct FavoriteTeam: Hashable, Identifiable, Sendable {
-    let id: Int
-    let name: String
-    let logo: String?
-}
-
-/// The one rule for whether a team in a match is a favourite: its id decides, and a team
-/// the API sent without an id falls back to its name.
-struct FavoriteTeamMatcher {
-    private let ids: Set<Int>
-    private let names: Set<String>
-
-    init(_ favorites: [FavoriteTeam]) {
-        ids = Set(favorites.map(\.id))
-        names = Set(favorites.map { Self.normalizedName($0.name) }).subtracting([""])
-    }
-
-    func matches(id: Int?, name: String) -> Bool {
-        if let id { return ids.contains(id) }
-        return names.contains(Self.normalizedName(name))
-    }
-
-    private static func normalizedName(_ name: String) -> String {
-        name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-    }
-}
-
-/// One team's favourite state as stored on disk and in iCloud.
-///
-/// Removing a favourite keeps the record with `isFavorite == false` (a tombstone), so a
-/// device that syncs later can tell "removed on another device" apart from "never synced".
-struct FavoriteTeamRecord: Codable, Hashable, Sendable {
-    let id: Int
-    var name: String
-    var logo: String?
-    var isFavorite: Bool
-    var updatedAt: Date
-
-    /// Merges two copies of the favourites list, keeping the newest record for each team
-    /// and dropping tombstones older than `tombstoneLifetime`.
-    static func merge(
-        _ lhs: [FavoriteTeamRecord],
-        _ rhs: [FavoriteTeamRecord],
-        now: Date = .now,
-        tombstoneLifetime: TimeInterval = 60 * 60 * 24 * 180
-    ) -> [FavoriteTeamRecord] {
-        var newest: [Int: FavoriteTeamRecord] = [:]
-        for record in lhs + rhs {
-            if let existing = newest[record.id], existing.updatedAt >= record.updatedAt { continue }
-            newest[record.id] = record
-        }
-        return newest.values
-            .filter { $0.isFavorite || now.timeIntervalSince($0.updatedAt) < tombstoneLifetime }
-            .sorted { $0.id < $1.id }
-    }
-}
-
 /// Favourite teams, synced through iCloud with no sign-in.
 ///
 /// Anyone signed into iCloud on the device gets their favourites on all their devices;
@@ -76,7 +18,8 @@ final class FavoriteTeamsStore {
     static let shared = FavoriteTeamsStore(
         defaults: .standard,
         cloud: .default,
-        cloudIdentity: { FileManager.default.ubiquityIdentityToken != nil }
+        cloudIdentity: { FileManager.default.ubiquityIdentityToken != nil },
+        onSave: MatchWidgetBridge.saveFavorites
     )
 
     static let storageKey = "favoriteTeams.v1"
@@ -92,22 +35,26 @@ final class FavoriteTeamsStore {
     @ObservationIgnored private let cloud: NSUbiquitousKeyValueStore?
     @ObservationIgnored private let cloudIdentity: () -> Bool
     @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private let onSave: (Data) -> Void
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
 
+    /// - Parameter onSave: Gets the encoded list at launch and after every change.
     init(
         defaults: UserDefaults,
         cloud: NSUbiquitousKeyValueStore?,
         cloudIdentity: @escaping () -> Bool = { false },
-        now: @escaping () -> Date = { .now }
+        now: @escaping () -> Date = { .now },
+        onSave: @escaping (Data) -> Void = { _ in }
     ) {
         self.defaults = defaults
         self.cloud = cloud
         self.cloudIdentity = cloudIdentity
         self.now = now
+        self.onSave = onSave
         isSyncingWithiCloud = cloud != nil && cloudIdentity()
 
-        let local = Self.decode(defaults.data(forKey: Self.storageKey))
-        let remote = Self.decode(cloud?.data(forKey: Self.storageKey))
+        let local = FavoriteTeamRecord.decode(defaults.data(forKey: Self.storageKey))
+        let remote = FavoriteTeamRecord.decode(cloud?.data(forKey: Self.storageKey))
         apply(FavoriteTeamRecord.merge(local, remote, now: now()))
         persist()
 
@@ -169,7 +116,7 @@ final class FavoriteTeamsStore {
     }
 
     private func cloudDidChange(reason: Int?) {
-        let remote = Self.decode(cloud?.data(forKey: Self.storageKey))
+        let remote = FavoriteTeamRecord.decode(cloud?.data(forKey: Self.storageKey))
         if reason == NSUbiquitousKeyValueStoreAccountChange {
             // A different iCloud account: show its favourites rather than mixing in
             // the previous account's.
@@ -182,10 +129,7 @@ final class FavoriteTeamsStore {
 
     private func apply(_ merged: [FavoriteTeamRecord]) {
         records = merged
-        let favorites = merged
-            .filter(\.isFavorite)
-            .map { FavoriteTeam(id: $0.id, name: $0.name, logo: $0.logo) }
-            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        let favorites = FavoriteTeamRecord.favorites(in: merged)
         if favorites != teams { teams = favorites }
         let favoriteIDs = Set(favorites.map(\.id))
         if favoriteIDs != ids { ids = favoriteIDs }
@@ -199,28 +143,7 @@ final class FavoriteTeamsStore {
         if let cloud, cloud.data(forKey: Self.storageKey) != data {
             cloud.set(data, forKey: Self.storageKey)
         }
-    }
-
-    private static func decode(_ data: Data?) -> [FavoriteTeamRecord] {
-        guard let data else { return [] }
-        return (try? JSONDecoder.favorites.decode([FavoriteTeamRecord].self, from: data)) ?? []
-    }
-}
-
-private extension JSONEncoder {
-    static var favorites: JSONEncoder {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .secondsSince1970
-        encoder.outputFormatting = .sortedKeys
-        return encoder
-    }
-}
-
-private extension JSONDecoder {
-    static var favorites: JSONDecoder {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .secondsSince1970
-        return decoder
+        onSave(data)
     }
 }
 

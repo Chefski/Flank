@@ -18,12 +18,17 @@ struct ListCache: Sendable {
 
     static let shared: ListCache = {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        let cache = ListCache(directory: caches.appending(path: "ListCache", directoryHint: .isDirectory))
+        let cache = ListCache(
+            directory: caches.appending(path: "ListCache", directoryHint: .isDirectory),
+            onSave: MatchWidgetBridge.saveList
+        )
         cache.migrateLegacyEntries(from: .standard)
         return cache
     }()
 
     let directory: URL
+    /// Gets each encoded list and its key as it is saved.
+    var onSave: (@Sendable (_ data: Data, _ key: String) -> Void)?
 
     func load<Value: Decodable>(_ type: Value.Type, forKey key: String) -> Value? {
         guard let data = try? Data(contentsOf: fileURL(forKey: key)) else { return nil }
@@ -33,6 +38,7 @@ struct ListCache: Sendable {
     func save<Value: Encodable>(_ value: Value, forKey key: String) {
         guard let data = try? VLRAPI.encoder.encode(value) else { return }
         write(data, forKey: key)
+        onSave?(data, key)
     }
 
     /// Moves caches written by older versions out of `UserDefaults`, keeping any file
