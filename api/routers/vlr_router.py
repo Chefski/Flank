@@ -39,7 +39,11 @@ router = APIRouter(tags=["Default"])
 
 
 def _strip_match_team_ids(payload: dict) -> dict:
-    """Preserve the historical /match/details team shape for legacy clients."""
+    """Preserve the historical /match/details team shape for legacy clients.
+
+    Returns a copy of the parts it changes: ``payload`` is the cached object
+    that the v2 and v3 routes also serve.
+    """
     data = payload.get("data")
     if not isinstance(data, dict):
         return payload
@@ -48,17 +52,21 @@ def _strip_match_team_ids(payload: dict) -> dict:
     if not isinstance(segments, list):
         return payload
 
-    for segment in segments:
-        if not isinstance(segment, dict):
-            continue
-        teams = segment.get("teams")
-        if not isinstance(teams, list):
-            continue
-        for team in teams:
-            if isinstance(team, dict):
-                team.pop("id", None)
+    def without_team_ids(segment):
+        if not isinstance(segment, dict) or not isinstance(segment.get("teams"), list):
+            return segment
+        teams = [
+            {key: value for key, value in team.items() if key != "id"}
+            if isinstance(team, dict)
+            else team
+            for team in segment["teams"]
+        ]
+        return {**segment, "teams": teams}
 
-    return payload
+    return {
+        **payload,
+        "data": {**data, "segments": [without_team_ids(segment) for segment in segments]},
+    }
 
 
 @router.get("/news")

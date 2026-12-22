@@ -608,8 +608,8 @@ def test_current_header_event_and_stream_metadata():
     }
     assert _parse_match_header(html) == {
         "date": "3:30 PM in 2h",
-        "utc_timestamp": "2026-07-26 07:30:00",
-        "scheduled_at": "2026-07-26T07:30:00Z",
+        "utc_timestamp": "2026-07-26 11:30:00",
+        "scheduled_at": "2026-07-26T11:30:00Z",
         "patch": "12.02",
         "map_vetos": "ONE ban Bind; TWO pick Haven; Lotus remains",
         "notes": ["Match resumed the next day."],
@@ -635,6 +635,30 @@ def test_current_header_event_and_stream_metadata():
             "map_number": 1,
         }
     ]
+
+
+@pytest.mark.parametrize(
+    ("raw", "utc_timestamp", "scheduled_at"),
+    [
+        # Match 802312: 10:00 EST, 1797951600 on the homepage
+        ("2026-12-22 10:00:00", "2026-12-22 15:00:00", "2026-12-22T15:00:00Z"),
+        # Match 706350: 20:20 EDT, shown as 2:20 AM CEST
+        ("2026-07-16 20:20:00", "2026-07-17 00:20:00", "2026-07-17T00:20:00Z"),
+        ("soon", "", ""),
+    ],
+)
+def test_match_header_time_is_us_eastern(raw, utc_timestamp, scheduled_at):
+    header = _parse_match_header(
+        parse_html(
+            f'''<div class="match-header-date">
+              <div class="moment-tz-convert" data-utc-ts="{raw}">Date</div>
+              <div class="moment-tz-convert" data-utc-ts="{raw}">Time</div>
+            </div>'''
+        )
+    )
+
+    assert header["utc_timestamp"] == utc_timestamp
+    assert header["scheduled_at"] == scheduled_at
 
 
 def test_current_map_identity_side_splits_and_round_methods():

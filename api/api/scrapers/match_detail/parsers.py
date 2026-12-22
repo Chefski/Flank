@@ -6,7 +6,6 @@ performance tab (kill matrix + advanced), and economy tab.
 """
 import logging
 import re
-from datetime import UTC, datetime
 from urllib.parse import urlparse
 
 from utils.html_parsers import (
@@ -14,9 +13,11 @@ from utils.html_parsers import (
     build_full_url,
     extract_text_content,
     normalize_image_url,
+    parse_exact_timestamp,
     parse_href_id_slug,
 )
 from utils.id_mapper import id_mapper
+from utils.match_records import rfc3339_utc
 
 logger = logging.getLogger(__name__)
 
@@ -39,20 +40,6 @@ def _class_modifier(node, prefix: str = "mod-") -> str:
         ),
         "",
     )
-
-
-def _scheduled_at(value: str) -> str:
-    if not value:
-        return ""
-    try:
-        return (
-            datetime.strptime(value, "%Y-%m-%d %H:%M:%S")
-            .replace(tzinfo=UTC)
-            .isoformat()
-            .replace("+00:00", "Z")
-        )
-    except ValueError:
-        return ""
 
 
 def _media_platform(url: str, name: str = "") -> str:
@@ -160,14 +147,7 @@ def _parse_match_header(html: HTMLParser) -> dict:
         )
         if not date:
             date = extract_text_content(date_elem)
-        utc_timestamp = next(
-            (
-                node.attributes["data-utc-ts"]
-                for node in moment_nodes
-                if node.attributes.get("data-utc-ts")
-            ),
-            "",
-        )
+        utc_timestamp = parse_exact_timestamp(date_elem)
         patch_match = re.search(r"\bPatch\s+([^\s]+)", extract_text_content(date_elem))
         if patch_match:
             patch = patch_match.group(1)
@@ -193,7 +173,7 @@ def _parse_match_header(html: HTMLParser) -> dict:
     return {
         "date": date,
         "utc_timestamp": utc_timestamp,
-        "scheduled_at": _scheduled_at(utc_timestamp),
+        "scheduled_at": rfc3339_utc(utc_timestamp),
         "patch": patch,
         "map_vetos": map_vetos,
         "notes": notes,
