@@ -1,0 +1,51 @@
+<!doctype html><meta charset="utf-8"><style>
+@font-face{font-family:Archivo;src:url(fonts/Archivo.ttf);font-weight:100 900;font-stretch:62% 125%}
+*{box-sizing:border-box;margin:0}html,body{width:1320px;height:2868px;overflow:hidden}
+body{background:#1a1714;font-family:Archivo;color:#fff;position:relative}
+#bg{position:absolute;top:0;height:2868px;width:10560px}
+#txt{position:absolute;left:84px;right:84px;top:150px;text-align:center}
+h1{font-weight:850;font-stretch:125%;font-size:124px;line-height:1.02;letter-spacing:-.025em;text-wrap:balance}
+p{margin-top:34px;font-weight:500;font-stretch:104%;font-size:50px;line-height:1.25;color:#cfc6bd;text-wrap:balance}
+body.o h1{color:#1a1714}body.o p{color:#3a2408}
+#phone{position:absolute;background:#050505;box-shadow:0 0 0 3px #6d655d,0 0 0 9px #2c2825,0 0 0 11px #857b71,0 60px 120px rgba(0,0,0,.6)}
+#screen{position:absolute;overflow:hidden;background:#000}
+#screen img{display:block;width:100%}
+#isl{position:absolute;background:#000;border-radius:99px;left:50%;transform:translateX(-50%)}
+.c{position:absolute;overflow:hidden;box-shadow:0 0 0 4px #f09637,0 36px 90px rgba(0,0,0,.75),0 8px 24px rgba(0,0,0,.5)}
+.c img{position:absolute;max-width:none}
+#dim{position:absolute;inset:0;background:rgba(0,0,0,.3)}
+</style><body><svg id="bg" viewBox="0 0 10560 2868" xmlns="http://www.w3.org/2000/svg"></svg><div id="txt"><h1></h1><p></p></div><div id="phone"><div id="screen"><img><div id="dim"></div><div id="isl"></div></div></div>
+<script>
+// callout: src [x,y,w,h] in capture px, r = corner radius in capture px, w = output width, cx/cy = output centre
+const S=[
+ {o:1,img:'maps',h:'Every match.<br>Every map.',p:'Scores, maps and results from pro Valorant',c:[{s:[48,372,1110,574],r:74,w:1224}]},
+ {img:'replay-map',h:'Replay it round&nbsp;by&nbsp;round',p:'Every kill, with player positions on the map',c:[{s:[102,1270,860,560],r:44,w:1224,cy:1500},{img:'replay-timeline',s:[102,1664,1002,452],r:46,w:1224,cy:2300}]},
+ {img:'stats',h:'Stats for every&nbsp;player',p:'Rating, ACS, K/D/A and more on each map',c:[{s:[102,1424,1002,445],r:54,w:1224}]},
+ {img:'rounds',h:'See how each round&nbsp;was&nbsp;won',p:'Eliminations, detonations and defuses',c:[{s:[102,1540,1002,312],r:56,w:1224,pad:44}]},
+ {img:'bracket',h:'Follow the whole&nbsp;bracket',p:'Standings, playoffs and results in one place',c:[{s:[95,2112,1016,250],r:56,w:1224,pad:36,dy:-40}]},
+ {img:'team-maps',h:'Know every map&nbsp;pool',p:'Every team’s win rates on attack and defence',c:[{s:[96,1926,1014,236],r:56,w:1224,pad:44,bg:'#202020'}]},
+ {img:'settings',h:'Never miss your&nbsp;team',p:'Get a reminder before your favourites play',c:[{s:[48,961,1110,311],r:78,w:1224}]},
+ {img:'rankings',h:'Team rankings by&nbsp;region',p:'See who’s on top, from Europe to Brazil',c:[{s:[48,984,1110,212],r:60,w:1224,dy:-76},{s:[48,1221,1110,212],r:60,w:1224,dy:-6},{s:[48,1458,1110,212],r:60,w:1224,dy:64}]},
+];
+const i=+new URLSearchParams(location.search).get('i')||0,d=S[i],$=q=>document.querySelector(q);
+document.body.className=d.o?'o':'';
+$('#bg').style.left=-1320*i+'px';
+const T=Math.tan(30*Math.PI/180),O='#f09637';
+const para=(x,w,y0,y1,f,e='')=>`<polygon points="${x+(y1-y0)*T},${y0} ${x+w+(y1-y0)*T},${y0} ${x+w},${y1} ${x},${y1}" fill="${f}" ${e}/>`;
+let g=`<defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5a34a"/><stop offset="1" stop-color="#e07f1c"/></linearGradient></defs><rect width="10560" height="2868" fill="#1a1714"/>`;
+g+=`<rect width="1320" height="2868" fill="url(#a)"/>`+para(-200,260,0,2868,'#fff','opacity=".10"')+para(140,90,0,2868,'#fff','opacity=".10"');
+// slashes stay below the headline zone and cross the panel seams
+[[1320,520,1000],[2560,300,1250],[2960,90,1250],[3700,620,950],[5000,240,1300],[5330,760,1050],[6700,320,900],[7110,90,900],[7900,560,1150],[9050,260,980],[9400,700,1200]].forEach(([x,w,y])=>g+=para(x,w,y,2868,'url(#a)'));
+[[2100,340,1100],[4500,380,1100],[6250,340,1250],[8560,360,1000]].forEach(([x,w,y])=>g+=para(x,w,y,2868,'#2b2622'));
+$('#bg').innerHTML=g;
+$('h1').innerHTML=d.h;$('p').textContent=d.p;
+const W=960,k=W/1206,X=(1320-W)/2,Y=770,B=20,H=2622*k;
+Object.assign($('#phone').style,{left:X-B+'px',top:Y-B+'px',width:W+2*B+'px',height:H+2*B+'px',borderRadius:'152px'});
+Object.assign($('#screen').style,{left:B+'px',top:B+'px',width:W+'px',height:H+'px',borderRadius:'132px'});
+Object.assign($('#isl').style,{top:36*k+'px',width:330*k+'px',height:100*k+'px'});
+const src=n=>`captures/${n}.png`;$('#screen img').src=src(d.img);
+for(const c of d.c){const P=c.pad||0,[x,y,w,h]=c.s,z=(c.w-2*P)/w,e=document.createElement('div');e.className='c';
+ const cy=(c.cy??(Y+(y+h/2)*k))+(c.dy||0),cx=c.cx??660;
+ Object.assign(e.style,{width:c.w+'px',background:c.bg||'#1c1c1e',height:h*z+2*P+'px',left:cx-c.w/2+'px',top:cy-h*z/2-P+'px',borderRadius:c.r*z+'px'});
+ const m=new Image;m.src=src(c.img||d.img);const v=document.createElement('div');Object.assign(v.style,{position:'absolute',overflow:'hidden',left:P+'px',top:P+'px',width:w*z+'px',height:h*z+'px'});Object.assign(m.style,{width:1206*z+'px',left:-x*z+'px',top:-y*z+'px'});v.append(m);e.append(v);document.body.append(e)}
+</script>

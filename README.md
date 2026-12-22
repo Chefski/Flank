@@ -14,6 +14,19 @@
   <img src="https://img.shields.io/badge/swiftui-%2302569B.svg?style=flat&logo=swift&logoColor=white" alt="SwiftUI">
 </p>
 
+## Screenshots
+
+<p align="center">
+  <a href="ios/AppStore/screenshots/01-matches.png"><img src=".github/Images/01-matches.png" width="24%" alt="Match scoreboard and maps"></a>
+  <a href="ios/AppStore/screenshots/02-round-replay.png"><img src=".github/Images/02-round-replay.png" width="24%" alt="Round replay with player positions"></a>
+  <a href="ios/AppStore/screenshots/03-player-stats.png"><img src=".github/Images/03-player-stats.png" width="24%" alt="Player stats for each map"></a>
+  <a href="ios/AppStore/screenshots/04-round-results.png"><img src=".github/Images/04-round-results.png" width="24%" alt="How each round was won"></a>
+  <a href="ios/AppStore/screenshots/05-brackets.png"><img src=".github/Images/05-brackets.png" width="24%" alt="Tournament bracket"></a>
+  <a href="ios/AppStore/screenshots/06-team-maps.png"><img src=".github/Images/06-team-maps.png" width="24%" alt="Team map win rates"></a>
+  <a href="ios/AppStore/screenshots/07-reminders.png"><img src=".github/Images/07-reminders.png" width="24%" alt="Match reminders"></a>
+  <a href="ios/AppStore/screenshots/08-rankings.png"><img src=".github/Images/08-rankings.png" width="24%" alt="Team rankings by region"></a>
+</p>
+
 ## Features
 
 - 🎮 **Live Matches**: Stay updated with ongoing professional Valorant matches
@@ -27,6 +40,7 @@
 | Path | What it is |
 |------|------------|
 | `ios/` | The SwiftUI app. Open `ios/Flank.xcodeproj`. |
+| `ios/AppStore/` | The App Store screenshots and the template that renders them. |
 | `api/` | The VLR.gg data service the app talks to (a fork of [axsddlr/vlrggapi](https://github.com/axsddlr/vlrggapi), MIT). FastAPI, managed with `uv`, deployed to Vercel with `api` as the project root. |
 | `.github/workflows/api-*.yml` | CI for the API. These run only when `api/**` (or the workflow itself) changes. |
 | `.github/workflows/ios-ci.yml` | CI for the app: runs the unit tests in a simulator and compiles an unsigned Release build. Runs when `ios/**` (or the workflow itself) changes, or when started by hand. |
@@ -87,16 +101,6 @@ Upstream workflow changes (`.github/`) are left out; port any you want to the
   ```
 
 Keeping release-only changes out of `main` ensures every Xcode Cloud build corresponds to a tested `dev` commit.
-
-## Screenshots
-
-<p align="center">
-  <img src="https://github.com/user-attachments/assets/c6f046cd-fbfa-4b7f-a6c9-0592945d5326" width="200" alt="Live Matches">
-  <img src="https://github.com/user-attachments/assets/0f038436-0705-4a73-b199-ff59ed7eff12" width="200" alt="Match Details">
-  <img src="https://github.com/user-attachments/assets/e5c01814-1b37-405c-a7ec-f081d213cc6b" width="200" alt="Rankings">
-  <img src="https://github.com/user-attachments/assets/5c9e7d44-3e95-4922-9145-afe9358eb541" width="200" alt="Rankings Details">
-  <img src="https://github.com/user-attachments/assets/90b2b513-4949-452a-a6dd-51a5199fd7e5" width="200" alt="News Feed">
-</p>
 
 ## Credits
 

@@ -1,0 +1,16 @@
+# App Store screenshots
+
+`screenshots/` holds the images on Flank's App Store page. They are rendered from
+`index.html`, which frames the raw simulator captures in `captures/` and enlarges one
+part of each. Headlines, captures and crop areas are all in the `S` array.
+
+```sh
+./render.sh
+```
+
+To refresh a capture, take a 1206×2622 screenshot (iPhone 18 Pro, dark mode, 9:41 status
+bar), replace the file in `captures/`, and adjust the crop in `S` if the layout moved.
+Upload the results to App Store Connect → Media Manager → "iPhone with Dynamic Island
+(large display)"; the smaller sizes inherit from it.
+
+The headline font is [Archivo](https://github.com/Omnibus-Type/Archivo), under the SIL Open Font License (`fonts/OFL.txt`).
