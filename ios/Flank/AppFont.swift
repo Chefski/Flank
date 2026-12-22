@@ -45,20 +45,24 @@ enum AppFont {
     @MainActor
     static func configureUIKitAppearance() {
         let navigationBar = UINavigationBar.appearance()
-        navigationBar.largeTitleTextAttributes = attributes(bold, 34, .largeTitle)
-        navigationBar.titleTextAttributes = attributes(semibold, 17, .headline)
+        navigationBar.largeTitleTextAttributes = scaledAttributes(bold, 34, .largeTitle)
+        navigationBar.titleTextAttributes = scaledAttributes(semibold, 17, .headline)
 
-        // Tab labels don't scale with Dynamic Type in the system either.
-        if let tabFont = UIFont(name: medium, size: 10) {
-            UITabBarItem.appearance().setTitleTextAttributes([.font: tabFont], for: .normal)
-        }
+        // Tab labels and segments don't scale with Dynamic Type in the system either.
+        // Scaled segments would also keep their launch size when the setting changes.
+        UITabBarItem.appearance().setTitleTextAttributes(fixedAttributes(medium, 10), for: .normal)
 
         let segmentedControl = UISegmentedControl.appearance()
-        segmentedControl.setTitleTextAttributes(attributes(medium, 13, .footnote), for: .normal)
-        segmentedControl.setTitleTextAttributes(attributes(semibold, 13, .footnote), for: .selected)
+        segmentedControl.setTitleTextAttributes(fixedAttributes(medium, 13), for: .normal)
+        segmentedControl.setTitleTextAttributes(fixedAttributes(semibold, 13), for: .selected)
     }
 
-    private static func attributes(
+    private static func fixedAttributes(_ name: String, _ size: CGFloat) -> [NSAttributedString.Key: Any] {
+        guard let font = UIFont(name: name, size: size) else { return [:] }
+        return [.font: font]
+    }
+
+    private static func scaledAttributes(
         _ name: String,
         _ size: CGFloat,
         _ style: UIFont.TextStyle

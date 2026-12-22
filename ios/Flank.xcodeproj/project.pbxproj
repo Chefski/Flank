@@ -26,6 +26,7 @@
 		A1100000000000000000B003 /* AlloFriendly-Oblique.otf in Resources */ = {isa = PBXBuildFile; fileRef = A1100000000000000000B004 /* AlloFriendly-Oblique.otf */; };
 		A1100000000000000000B005 /* AlloFriendly-SemiBoldOblique.otf in Resources */ = {isa = PBXBuildFile; fileRef = A1100000000000000000B006 /* AlloFriendly-SemiBoldOblique.otf */; };
 		A1100000000000000000B007 /* AlloFriendly-BoldOblique.otf in Resources */ = {isa = PBXBuildFile; fileRef = A1100000000000000000B008 /* AlloFriendly-BoldOblique.otf */; };
+		A1100000000000000000B009 /* OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = A1100000000000000000B010 /* OFL.txt */; };
 		F1F1000000000000000000A1 /* SharedHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F1000000000000000000A2 /* SharedHelpers.swift */; };
 		F1F1000000000000000000B1 /* RankingsHubView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F1000000000000000000B2 /* RankingsHubView.swift */; };
 		A15086802F26082600000101 /* LogoColorSampler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A15086802F26082600000102 /* LogoColorSampler.swift */; };
@@ -101,6 +102,7 @@
 		A1100000000000000000B004 /* AlloFriendly-Oblique.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "AlloFriendly-Oblique.otf"; sourceTree = "<group>"; };
 		A1100000000000000000B006 /* AlloFriendly-SemiBoldOblique.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "AlloFriendly-SemiBoldOblique.otf"; sourceTree = "<group>"; };
 		A1100000000000000000B008 /* AlloFriendly-BoldOblique.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "AlloFriendly-BoldOblique.otf"; sourceTree = "<group>"; };
+		A1100000000000000000B010 /* OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = OFL.txt; sourceTree = "<group>"; };
 		F1F1000000000000000000A2 /* SharedHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedHelpers.swift; sourceTree = "<group>"; };
 		F1F1000000000000000000B2 /* RankingsHubView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RankingsHubView.swift; sourceTree = "<group>"; };
 		A15086802F26082600000102 /* LogoColorSampler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogoColorSampler.swift; sourceTree = "<group>"; };
@@ -222,6 +224,7 @@
 				A1100000000000000000B004 /* AlloFriendly-Oblique.otf */,
 				A1100000000000000000B006 /* AlloFriendly-SemiBoldOblique.otf */,
 				A1100000000000000000B008 /* AlloFriendly-BoldOblique.otf */,
+				A1100000000000000000B010 /* OFL.txt */,
 			);
 			path = Fonts;
 			sourceTree = "<group>";
@@ -404,6 +407,7 @@
 				A1100000000000000000B003 /* AlloFriendly-Oblique.otf in Resources */,
 				A1100000000000000000B005 /* AlloFriendly-SemiBoldOblique.otf in Resources */,
 				A1100000000000000000B007 /* AlloFriendly-BoldOblique.otf in Resources */,
+				A1100000000000000000B009 /* OFL.txt in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
