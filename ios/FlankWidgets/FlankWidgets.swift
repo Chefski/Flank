@@ -228,7 +228,9 @@ private struct StartText: View {
             case .exact(let date):
                 Text("\(day(date)), \(time(date))")
             case .about(let date):
-                Text("\(day(date)), about \(time(date))")
+                // The countdown is minutes old by the time it arrives; 15:02 means 15:00.
+                let rounded = Date(timeIntervalSince1970: (date.timeIntervalSince1970 / 300).rounded() * 300)
+                Text("\(day(rounded)), about \(time(rounded))")
             case .roughly(let text, _):
                 Text("In \(text)")
             case .unknown:
