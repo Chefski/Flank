@@ -143,6 +143,7 @@ PLAYER_ROW = """
 
 BASE_MATCH_HTML = f"""
 <html>
+  <div class="match-header-vs"></div>
   <a class="match-header-link wf-link-hover mod-1" href="/team/100/team-one">
     <div class="match-header-link-name mod-1">
       <div class="wf-title-med">Team One</div>
@@ -180,7 +181,7 @@ BASE_MATCH_HTML = f"""
 </html>
 """
 
-LIGHT_MATCH_HTML = BASE_MATCH_HTML.replace(
+LIGHT_MATCH_HTML = BASE_MATCH_HTML.replace('<div class="match-header-vs"></div>', "").replace(
     "</html>",
     """
     <div class="match-header-event"><img src="//owcdn.net/img/event-light.png"></div>
@@ -235,6 +236,7 @@ def test_parse_maps_leaves_picked_by_empty_without_a_badge():
 def performance_html(opponent_name: str) -> str:
     return f"""
     <html>
+      <div class="match-header-vs"></div>
       <table class="wf-table-inset mod-matrix mod-normal">
         <thead><tr><th>Player</th><th>{opponent_name}</th></tr></thead>
         <tbody><tr><td>TenZ</td><td>5</td></tr></tbody>
@@ -302,6 +304,7 @@ def economy_html(team_name: str) -> str:
     """Economy tab in the post-redesign .ecm markup, as the crawler sees it."""
     return f"""
     <html>
+      <div class="match-header-vs"></div>
       <div class="vm-stats-game mod-active">
         <div class="ecs-top">
           <div class="ecm-groups">
@@ -326,6 +329,7 @@ def economy_html(team_name: str) -> str:
 def economy_legacy_html(team_name: str) -> str:
     return f"""
     <html>
+      <div class="match-header-vs"></div>
       <table class="wf-table-inset mod-econ">
         <thead><tr><th>Team</th><th>Pistol</th></tr></thead>
         <tbody><tr><td>{team_name}</td><td>50%</td></tr></tbody>

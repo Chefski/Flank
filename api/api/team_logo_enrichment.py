@@ -31,6 +31,8 @@ from utils.constants import (
 )
 from utils.html_parsers import add_image_variants, parse_html
 from utils.http_client import fetch_theme_variants, get_http_client
+from utils.page_checks import MATCH_HEADER, has_any
+from utils.structured_log import log_event
 from utils.team_logos import TeamLogoStore, team_logo_store
 
 logger = logging.getLogger(__name__)
@@ -72,13 +74,18 @@ async def fetch_match_logos(match_id: str, store: TeamLogoStore = team_logo_stor
                 max_retries=1,
             )
         except Exception as exc:  # network error, open circuit
-            logger.info("Logo fetch for match %s failed: %s", match_id, type(exc).__name__)
+            logger.info("Logo fetch for a match failed: %s", type(exc).__name__)
             store.record_miss(match_id)
             return False
         if light.status_code >= 400:
             store.record_miss(match_id)
             return False
-        teams = _parse_teams(parse_html(light.text))
+        light_html = parse_html(light.text)
+        if not has_any(light_html, MATCH_HEADER):
+            log_event("missing_anchor", page="team_logos", anchor=MATCH_HEADER)
+            store.record_miss(match_id)
+            return False
+        teams = _parse_teams(light_html)
         dark_teams = _parse_teams(parse_html(dark.text))
         for index, team in enumerate(teams):
             add_image_variants(team, dark_teams[index] if index < len(dark_teams) else None)

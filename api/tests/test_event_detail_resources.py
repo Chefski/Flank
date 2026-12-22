@@ -117,7 +117,7 @@ DETAIL_HTML = """
 
 
 STATS_HTML = """
-<html><body>
+<html><body><div class="event-header"><h1 class="event-header-main-title">Event</h1></div>
   <input type="hidden" name="sort" value="rating">
   <input type="hidden" name="dir" value="desc">
   <select name="side"><option value="ct" selected>Defense</option></select>
@@ -145,7 +145,7 @@ STATS_HTML = """
 
 
 AGENTS_HTML = """
-<html><body><form>
+<html><body><div class="event-header"><h1 class="event-header-main-title">Event</h1></div><form>
   <input type="hidden" name="exclude" value="552">
   <div><div><div class="wf-label">Group Stage</div><a class="group-tag-btn" data-series-id="55"></a></div>
     <div><div class="wf-tag-btn" data-subseries-id="551">Week 1</div><div class="wf-tag-btn mod-unselected" data-subseries-id="552">Week 2</div></div>
@@ -166,7 +166,7 @@ AGENTS_HTML = """
 
 
 NEWS_HTML = """
-<html><body><div class="wf-card">
+<html><body><div class="event-header"><h1 class="event-header-main-title">Event</h1></div><div class="wf-card">
   <a class="wf-module-item" href="/123/event-story" title="Event story"><div class="ge-text-light">2026/07/27</div>Event story</a>
   <a class="wf-module-item" href="/team/10/winners" title="Not news"><div>Winners</div></a>
 </div></body></html>
@@ -174,7 +174,7 @@ NEWS_HTML = """
 
 
 PICKEM_HTML = """
-<html><body>
+<html><body><div class="event-header"><h1 class="event-header-main-title">Event</h1></div>
   <div class="pickem-subseries-container">
     <div class="wf-label mod-large">Group Stage: Week 1</div>
     <div class="pi-match-item">

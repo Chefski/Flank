@@ -12,6 +12,8 @@ from utils.error_handling import handle_scraper_errors, raise_for_upstream_statu
 from utils.html_parsers import extract_text_content, normalize_image_url, parse_html
 from utils.http_client import fetch_with_retries, get_http_client
 from utils.id_mapper import id_mapper
+from utils.page_checks import has_any, reject_page, require_anchor, require_readable
+from utils.structured_log import log_dropped_row
 
 # A result row's ``data-acp`` attribute is a type letter followed by the vlr.gg
 # id, e.g. "p9" (player), "t2" (team), "e2766" (event), "g99" (event series).
@@ -82,6 +84,13 @@ async def vlr_search(query: str) -> dict:
         raise_for_upstream_status(status, f"search for '{query}'")
 
         html = parse_html(resp.text)
+        require_anchor(html, "search", ".sr")
+        rows = html.css("a.sr-row")
+        # vlr.gg says so when nothing matched (.sr-empty) and shows a bare form
+        # for a blank query (.sr-start). No rows and neither of those means the
+        # result markup changed.
+        if not rows and not has_any(html, ".sr-empty", ".sr-start"):
+            reject_page("search", "a.sr-row")
 
         players: list[dict] = []
         teams: list[dict] = []
@@ -89,17 +98,19 @@ async def vlr_search(query: str) -> dict:
 
         # Each hit is an a.sr-row inside a per-type section (Players, Teams,
         # Series, Events).
-        for row in html.css("a.sr-row"):
+        for row in rows:
             href = row.attributes.get("href") or ""
             entity_type, entity_id = _type_and_id_from_acp(row.attributes.get("data-acp") or "")
             if not entity_type:
                 entity_type, entity_id = _type_and_id_from_href(href)
             if not entity_type:
+                log_dropped_row("search", "no usable type and id")
                 continue
 
             name_elem = row.css_first(".sr-name")
             name = extract_text_content(name_elem) if name_elem else ""
             if not name:
+                log_dropped_row("search", "no name")
                 continue
 
             desc_elem = row.css_first(".sr-sub")
@@ -132,6 +143,8 @@ async def vlr_search(query: str) -> dict:
                 if entity_type == "event":
                     # A series id is not an event id; never map a name to it.
                     id_mapper.register_event(name, entity_id)
+
+        require_readable("search", len(rows), len(players) + len(teams) + len(events))
 
         data = {
             "data": {

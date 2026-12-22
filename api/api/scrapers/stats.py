@@ -23,6 +23,8 @@ from utils.html_parsers import (
     parse_html,
 )
 from utils.http_client import fetch_with_retries, get_http_client
+from utils.page_checks import require_anchor, require_readable
+from utils.structured_log import log_dropped_row
 
 logger = logging.getLogger(__name__)
 
@@ -657,6 +659,9 @@ async def vlr_stats(
         await _prime_session(client)
 
         status, html = await _fetch_stats_page(client, url)
+        # A player row, or vlr.gg's own "No players match these filters" block.
+        # Neither means the markup changed, not that nobody matched.
+        require_anchor(html, "stats", "td.mod-player", ".st-empty")
 
         # Response-level validation is the correctness signal (not cookie presence).
         # Validate every filter control the page echoes. On any mismatch, re-prime
@@ -664,12 +669,13 @@ async def vlr_stats(
         # under filters vlr.gg silently ignored.
         mismatches = _filter_mismatches(html, filters)
         if mismatches:
+            # Names only: the values are the caller's.
             logger.warning(
-                "VLR.GG /stats filter mismatch %s; re-priming",
-                mismatches,
+                "VLR.GG /stats filter mismatch on %s; re-priming", ", ".join(sorted(mismatches))
             )
             await _prime_session(client, force=True)
             status, html = await _fetch_stats_page(client, url)
+            require_anchor(html, "stats", "td.mod-player", ".st-empty")
             mismatches = _filter_mismatches(html, filters)
             if mismatches:
                 details = ", ".join(
@@ -693,19 +699,23 @@ async def vlr_stats(
                     ),
                 )
         elif html.css_first("table") is not None:
-            # A table without data-col attributes is genuinely legacy markup. A page
-            # with NO table at all is a legitimately-empty result set (vlr.gg renders
-            # no table for zero rows, e.g. sparse tier/span windows) — stay quiet.
+            # A table without data-col attributes is genuinely legacy markup. vlr.gg
+            # renders no table at all for zero rows, which is not worth a warning.
             logger.warning(
                 "VLR.GG /stats header has no data-col attributes; "
                 "falling back to legacy positional column indices"
             )
 
         result = []
-        for item in html.css("tbody tr"):
+        rows = html.css("tbody tr")
+        for item in rows:
             parsed = _parse_stats_row(item, col_map)
             if parsed["player"]:
                 result.append(parsed)
+            else:
+                log_dropped_row("stats", "no player")
+        # V3 leaves out players without an id, so a page of those is empty there.
+        require_readable("stats", len(rows), sum(1 for row in result if row["player_id"]))
 
         return {
             "data": {

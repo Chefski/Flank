@@ -61,11 +61,11 @@ def handle_scraper_errors(func):
             raise HTTPException(status_code=503, detail=str(exc))
 
         if isinstance(exc, httpx.TimeoutException):
-            logger.error("Timeout in %s: %s", func.__name__, exc)
+            logger.error("Timeout in %s: %s", func.__name__, type(exc).__name__)
             raise HTTPException(status_code=504, detail="Upstream request timed out")
 
         if isinstance(exc, httpx.HTTPError):
-            logger.error("HTTP error in %s: %s", func.__name__, exc)
+            logger.error("HTTP error in %s: %s", func.__name__, type(exc).__name__)
             raise HTTPException(status_code=502, detail="Failed to fetch data from VLR.GG")
 
         logger.exception("Unexpected error in %s", func.__name__)

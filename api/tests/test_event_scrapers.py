@@ -74,7 +74,7 @@ def _match_item(href, time, team1, team2, ml_class, status, eta, series, stage):
 
 
 EVENT_MATCHES_HTML = f"""
-<html><body>
+<html><body><div class="event-header"><h1 class="event-header-main-title">Event</h1></div>
 <div class="wf-label mod-large">
     Wed, September 30, 2026
     <span class="wf-tag" style="vertical-align: -3px; margin-left: 4px;">Today</span>
@@ -394,7 +394,8 @@ def _stage_subnav(active: str) -> str:
 
 
 def _stage_page(active: str) -> str:
-    return f"<html><body>{_stage_subnav(active)}{PRIZE_TABLE_HTML}</body></html>"
+    header = '<div class="event-header"><h1 class="event-header-main-title">Event</h1></div>'
+    return f"<html><body>{header}{_stage_subnav(active)}{PRIZE_TABLE_HTML}</body></html>"
 
 
 def test_parse_event_stages_lists_every_stage_tab():
@@ -512,7 +513,8 @@ async def test_live_events_fall_back_to_the_last_good_list_on_pushback(monkeypat
     cache_manager.clear_all()
     home = """
     <html><body><div class="js-home-events">
-      <div class="wf-label">live</div>
+      <h1 class="wf-label mod-sidebar">live Events</h1>
+      <div class="wf-module wf-card mod-sidebar"><a class="event-item" href="/event/7/cup"></a></div>
     </div>{pad}</body></html>
     """.format(pad="x" * 200)
     client = FakeAsyncClient({"https://www.vlr.gg": FakeResponse(200, home)})

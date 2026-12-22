@@ -110,9 +110,12 @@ class FakeAsyncClient:
 @pytest.mark.anyio
 async def test_vlr_upcoming_matches_handles_missing_homepage_fields(monkeypatch):
     cache_manager.clear_all()
+    # One row without a link is tolerated; a page of them is a changed layout.
+    row = UPCOMING_HTML[UPCOMING_HTML.index("    <a "):UPCOMING_HTML.index("  </div>\n</html>")]
+    page = UPCOMING_HTML.replace(row, row + row.replace("<a ", '<a href="/2/alpha-vs-beta" '))
     client = FakeAsyncClient(
         {
-            "https://www.vlr.gg": [FakeResponse(200, UPCOMING_HTML)],
+            "https://www.vlr.gg": [FakeResponse(200, page)],
         }
     )
 
