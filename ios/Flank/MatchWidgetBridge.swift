@@ -26,14 +26,14 @@ enum MatchWidgetBridge {
         WidgetCenter.shared.reloadAllTimelines()
     }
 
-    /// Copies lists saved before the widgets existed, with the time they were saved.
-    static func seedLists(from cache: ListCache, into store: WidgetStore = .shared) {
-        guard store.directory != nil else { return }
-        for list in [WidgetMatchList.live, .upcoming] where store.snapshot(list) == nil {
-            guard let saved = cache.savedData(forKey: keyPrefix + list.rawValue),
-                  let matches = try? WidgetMatchDecoder.savedList(saved.data) else { continue }
-            store.save(WidgetSnapshot(fetchedAt: saved.savedAt, matches: matches), as: list)
-        }
+    /// Copies the upcoming matches saved before the widgets existed, with the time they were
+    /// saved. Not live scores: older versions didn't record when the API repeated an old
+    /// answer, so those could be hours older than their file.
+    static func seedUpcoming(from cache: ListCache, into store: WidgetStore = .shared) {
+        guard store.directory != nil, store.snapshot(.upcoming) == nil,
+              let saved = cache.savedData(forKey: keyPrefix + WidgetMatchList.upcoming.rawValue),
+              let matches = try? WidgetMatchDecoder.savedList(saved.data) else { return }
+        store.save(WidgetSnapshot(fetchedAt: saved.savedAt, matches: matches), as: .upcoming)
     }
 
     /// Called with every list `ListCache` saves; keeps the match lists widgets show.

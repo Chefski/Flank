@@ -183,45 +183,47 @@ final class MatchWidgetTests: XCTestCase {
         XCTAssertEqual(saved.first?.firstTeam?.id, 2)
     }
 
-    func testListsSavedBeforeTheWidgetsExistedAreCopiedWithTheirAge() throws {
+    func testUpcomingSavedBeforeTheWidgetsExistedIsCopiedWithItsAge() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let cache = ListCache(directory: root.appending(path: "ListCache"))
-        cache.save([match(1, teams: [2, 9])], forKey: "v3.matches.live_score")
+        cache.save([match(1, teams: [2, 9])], forKey: "v3.matches.upcoming")
         let savedAt = Date(timeIntervalSince1970: 1_700_000_000)
         try FileManager.default.setAttributes(
             [.modificationDate: savedAt],
-            ofItemAtPath: root.appending(path: "ListCache/v3.matches.live_score.json").path
+            ofItemAtPath: root.appending(path: "ListCache/v3.matches.upcoming.json").path
         )
         let store = WidgetStore(directory: root.appending(path: "Widgets"))
 
-        MatchWidgetBridge.seedLists(from: cache, into: store)
-        XCTAssertEqual(store.snapshot(.live)?.fetchedAt, savedAt)
-        XCTAssertEqual(store.snapshot(.live)?.matches.map(\.id), [1])
-        XCTAssertTrue(MatchWidgetPicker.live(in: store.snapshot(.live), favorites: [], at: now).isEmpty)
+        cache.save([match(3, teams: [2, 9])], forKey: "v3.matches.live_score")
 
-        cache.save([match(5, teams: [2, 9])], forKey: "v3.matches.live_score")
-        MatchWidgetBridge.seedLists(from: cache, into: store)
-        XCTAssertEqual(store.snapshot(.live)?.matches.map(\.id), [1], "Only fills a missing list")
+        MatchWidgetBridge.seedUpcoming(from: cache, into: store)
+        XCTAssertEqual(store.snapshot(.upcoming)?.fetchedAt, savedAt)
+        XCTAssertNil(store.snapshot(.live), "Saved scores may be older than their file")
+        XCTAssertEqual(store.snapshot(.upcoming)?.matches.map(\.id), [1])
+
+        cache.save([match(5, teams: [2, 9])], forKey: "v3.matches.upcoming")
+        MatchWidgetBridge.seedUpcoming(from: cache, into: store)
+        XCTAssertEqual(store.snapshot(.upcoming)?.matches.map(\.id), [1], "Only fills a missing list")
     }
 
-    func testScoresMigratedFromOldVersionsNeverLookFresh() throws {
+    func testListsMigratedFromOldVersionsNeverLookFresh() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let suite = "MatchWidgetTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        defaults.set(try VLRAPI.encoder.encode([match(1, teams: [2, 9])]), forKey: "v3.matches.live_score")
+        defaults.set(try VLRAPI.encoder.encode([match(1, teams: [2, 9])]), forKey: "v3.matches.upcoming")
         let cache = ListCache(directory: root.appending(path: "ListCache"))
         let store = WidgetStore(directory: root.appending(path: "Widgets"))
 
         // Two launches: the second finds the migrated file already there.
         for _ in 1...2 {
             cache.migrateLegacyEntries(from: defaults)
-            MatchWidgetBridge.seedLists(from: cache, into: store)
-            XCTAssertNil(store.snapshot(.live))
+            MatchWidgetBridge.seedUpcoming(from: cache, into: store)
+            XCTAssertNil(store.snapshot(.upcoming))
         }
-        XCTAssertEqual(cache.load([WidgetMatch].self, forKey: "v3.matches.live_score")?.map(\.id), [1])
+        XCTAssertEqual(cache.load([WidgetMatch].self, forKey: "v3.matches.upcoming")?.map(\.id), [1])
     }
 
     /// During an outage the API repeats old scores; they mustn't get a new "Updated" time.

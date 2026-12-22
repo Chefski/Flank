@@ -23,7 +23,7 @@ struct ListCache: Sendable {
             onSave: MatchWidgetBridge.saveList
         )
         cache.migrateLegacyEntries(from: .standard)
-        MatchWidgetBridge.seedLists(from: cache)
+        MatchWidgetBridge.seedUpcoming(from: cache)
         return cache
     }()
 
