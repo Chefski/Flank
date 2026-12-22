@@ -13,6 +13,9 @@ struct ContentView: View {
     @State private var hasTrackedInitialTab = false
     @State private var searchQuery = ""
     @State private var isSearchPresented = false
+    @State private var matchesPath: [MatchRoute] = []
+
+    private var router: MatchRouter { .shared }
 
     // Not named `Tab`, which would shadow SwiftUI's `Tab` used below.
     enum PrimaryTab: Hashable {
@@ -27,7 +30,7 @@ struct ContentView: View {
     var body: some View {
         TabView(selection: tabSelection) {
             Tab("Matches", systemImage: "gamecontroller.fill", value: PrimaryTab.matches) {
-                HomeView()
+                HomeView(path: $matchesPath)
             }
             Tab("Events", systemImage: "trophy.fill", value: PrimaryTab.events) {
                 EventsView()
@@ -55,6 +58,15 @@ struct ContentView: View {
             guard !hasTrackedInitialTab else { return }
             hasTrackedInitialTab = true
             Analytics.track(.primaryTabViewed(tab: selectedTab.analyticsName))
+        }
+        // `initial` covers a route requested before this view existed (a cold launch).
+        .onChange(of: router.pending, initial: true) {
+            guard let route = router.take() else { return }
+            MatchRouter.dismissPresentedScreens()
+            if selectedTab != .matches {
+                tabSelection.wrappedValue = .matches
+            }
+            matchesPath = [route]
         }
     }
 

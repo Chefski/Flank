@@ -109,9 +109,129 @@ struct NewsView: View {
     }
 }
 
-enum NativeArticleSectionKind {
+enum NativeArticleSectionKind: Equatable {
     case paragraph
     case heading
+    /// `marker` is the bullet or number, or nil when this continues the item above.
+    /// `depth` is 1 for a top-level list.
+    case listItem(marker: String?, depth: Int)
+}
+
+/// One run of article HTML that is shown as its own section.
+struct NativeArticleBlock: Equatable {
+    static let bullet = "•"
+
+    let kind: NativeArticleSectionKind
+    let html: String
+
+    private struct OpenList {
+        let isOrdered: Bool
+        var nextNumber: Int
+    }
+
+    private struct OpenTag {
+        let name: String
+        let isHidden: Bool
+        /// A list item's bullet or number, until its first text takes it.
+        var marker: String?
+
+        var isList: Bool { name == "ul" || name == "ol" }
+    }
+
+    /// Splits an article into blocks, in order.
+    ///
+    /// Text belongs to the innermost block tag around it and is cut wherever a block tag
+    /// starts or ends, so nested tags (a paragraph in a quote, a list in a list item)
+    /// never repeat it. Text outside every block tag is a paragraph, and hidden blocks
+    /// are skipped.
+    static func blocks(in html: String) -> [NativeArticleBlock] {
+        guard let expression = try? NSRegularExpression(
+            pattern: #"<(/?)(p|h[1-6]|blockquote|div|ul|ol|li)\b([^>]*)>"#,
+            options: .caseInsensitive
+        ) else { return [] }
+        let source = html as NSString
+        var blocks: [NativeArticleBlock] = []
+        var openTags: [OpenTag] = []
+        var lists: [OpenList] = []
+        var position = 0
+
+        func close(through index: Int) {
+            lists.removeLast(openTags[index...].count(where: \.isList))
+            openTags.removeSubrange(index...)
+        }
+
+        func addText(upTo end: Int) {
+            guard end > position, openTags.last?.isHidden != true else { return }
+            let text = source.substring(with: NSRange(location: position, length: end - position))
+            let isBlank = text
+                .replacingOccurrences(of: "<[^>]*>|&nbsp;|&#160;", with: "", options: .regularExpression)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .isEmpty
+            guard !isBlank else { return }
+
+            var kind = NativeArticleSectionKind.paragraph
+            var wrapper = "p"
+            if !lists.isEmpty {
+                let item = openTags.lastIndex { $0.name == "li" }
+                kind = .listItem(marker: item.flatMap { openTags[$0].marker }, depth: lists.count)
+                if let item { openTags[item].marker = nil }
+            } else if let tag = openTags.last(where: { $0.name.hasPrefix("h") })?.name {
+                kind = .heading
+                wrapper = tag
+            }
+            blocks.append(NativeArticleBlock(kind: kind, html: "<\(wrapper)>\(text)</\(wrapper)>"))
+        }
+
+        for match in expression.matches(in: html, range: NSRange(location: 0, length: source.length)) {
+            addText(upTo: match.range.location)
+            position = NSMaxRange(match.range)
+
+            let tag = source.substring(with: match.range(at: 2)).lowercased()
+            let attributes = source.substring(with: match.range(at: 3))
+            if match.range(at: 1).length > 0 {
+                if let index = openTags.lastIndex(where: { $0.name == tag }) {
+                    close(through: index)
+                }
+                continue
+            }
+
+            var marker: String?
+            switch tag {
+            case "ul", "ol":
+                // `Int32`, like browsers: an absurd start falls back to 1.
+                let start = attributes.firstMatch(of: /(?i)\bstart\s*=\s*["']?(-?\d+)/).flatMap { Int32($0.1) }
+                lists.append(OpenList(isOrdered: tag == "ol", nextNumber: start.map(Int.init) ?? 1))
+            case "li":
+                // The end tag is optional: a new item closes the one before it.
+                if let index = openTags.lastIndex(where: { $0.name == "li" || $0.isList }),
+                   !openTags[index].isList {
+                    close(through: index)
+                }
+                if let list = lists.last {
+                    marker = list.isOrdered ? "\(list.nextNumber)." : bullet
+                    lists[lists.count - 1].nextNumber += 1
+                }
+            default:
+                break
+            }
+            openTags.append(OpenTag(
+                name: tag,
+                isHidden: openTags.last?.isHidden == true || hides(attributes),
+                marker: marker
+            ))
+        }
+        addText(upTo: source.length)
+        return blocks
+    }
+
+    /// Whether a tag with these attributes is hidden: VLR.GG's hover cards, `hidden`, or
+    /// an inline `display: none`.
+    private static func hides(_ attributes: String) -> Bool {
+        attributes.range(
+            of: #"\sclass="([^"]*\s)?article-ref-card[\s"]|\shidden(=|$)|\sstyle="[^"]*display\s*:\s*none"#,
+            options: [.regularExpression, .caseInsensitive]
+        ) != nil
+    }
 }
 
 struct NativeArticleSection: Identifiable {
@@ -139,6 +259,19 @@ struct NativeArticleBody: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.top, 8)
                         .accessibilityAddTraits(.isHeader)
+                case .listItem(let marker, let depth):
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(marker ?? "")
+                            .font(.body.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                            .frame(minWidth: 20, alignment: .trailing)
+                            .accessibilityHidden(marker == nil || marker == NativeArticleBlock.bullet)
+                        Text(section.text)
+                            .font(.body)
+                            .lineSpacing(6)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(.leading, CGFloat(depth - 1) * 20)
                 }
             }
         }
@@ -146,22 +279,8 @@ struct NativeArticleBody: View {
     }
 
     static func makeSections(from content: V3ArticleContent) -> [NativeArticleSection] {
-        let expression = try? NSRegularExpression(
-            pattern: #"<(p|h[1-6]|blockquote)\b[^>]*>.*?</\1>"#,
-            options: [.caseInsensitive, .dotMatchesLineSeparators]
-        )
-        let html = content.html as NSString
-        let matches = expression?.matches(
-            in: content.html,
-            range: NSRange(location: 0, length: html.length)
-        ) ?? []
-
-        let descriptors = matches.enumerated().compactMap { index, match -> SectionDescriptor? in
-            guard match.numberOfRanges > 1 else { return nil }
-            let tag = html.substring(with: match.range(at: 1)).lowercased()
-            let kind: NativeArticleSectionKind = tag.hasPrefix("h") ? .heading : .paragraph
-            let block = html.substring(with: match.range)
-            return SectionDescriptor(id: index, kind: kind, html: block)
+        let descriptors = NativeArticleBlock.blocks(in: content.html).enumerated().map { index, block in
+            SectionDescriptor(id: index, kind: block.kind, html: block.html)
         }
 
         if let imported = importMarkedDocument(descriptors) {
@@ -230,7 +349,7 @@ struct NativeArticleBody: View {
         guard let trimmed = normalizeWhitespace(in: block) else { return nil }
         var attributed = AttributedString(trimmed)
         switch kind {
-        case .paragraph:
+        case .paragraph, .listItem:
             attributed.font = .body
         case .heading:
             attributed.font = .title2.bold()

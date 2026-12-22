@@ -14,6 +14,27 @@ struct FavoriteTeam: Hashable, Identifiable, Sendable {
     let logo: String?
 }
 
+/// The one rule for whether a team in a match is a favourite: its id decides, and a team
+/// the API sent without an id falls back to its name.
+struct FavoriteTeamMatcher {
+    private let ids: Set<Int>
+    private let names: Set<String>
+
+    init(_ favorites: [FavoriteTeam]) {
+        ids = Set(favorites.map(\.id))
+        names = Set(favorites.map { Self.normalizedName($0.name) }).subtracting([""])
+    }
+
+    func matches(id: Int?, name: String) -> Bool {
+        if let id { return ids.contains(id) }
+        return names.contains(Self.normalizedName(name))
+    }
+
+    private static func normalizedName(_ name: String) -> String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+}
+
 /// One team's favourite state as stored on disk and in iCloud.
 ///
 /// Removing a favourite keeps the record with `isFavorite == false` (a tombstone), so a
@@ -334,18 +355,20 @@ enum MatchReminderPlanner {
         return zip(ids, names).map { MatchReminderCandidate.Team(id: $0 >= 0 ? $0 : nil, name: $1) }
     }
 
+    static let matchIDKey = "matchID"
+
+    /// The match a reminder is about, read back from its `userInfo`.
+    static func matchID(fromUserInfo userInfo: [AnyHashable: Any]) -> Int? {
+        userInfo[matchIDKey] as? Int
+    }
+
     static func userInfo(for teams: [MatchReminderCandidate.Team]) -> [String: Any] {
         ["teamIDs": teams.map { $0.id ?? -1 }, "teamNames": teams.map(\.name)]
     }
 
-    /// Matches a team by id; a team the API sent without an id falls back to its name.
     static func involvesFavorite(_ candidate: MatchReminderCandidate, favorites: [FavoriteTeam]) -> Bool {
-        let ids = Set(favorites.map(\.id))
-        let names = Set(favorites.map { normalizedName($0.name) })
-        return candidate.teams.contains { team in
-            if let id = team.id { return ids.contains(id) }
-            return names.contains(normalizedName(team.name))
-        }
+        let matcher = FavoriteTeamMatcher(favorites)
+        return candidate.teams.contains { matcher.matches(id: $0.id, name: $0.name) }
     }
 
     static func title(for candidate: MatchReminderCandidate, leadTime: MatchReminderLeadTime) -> String {
@@ -357,10 +380,6 @@ enum MatchReminderPlanner {
     private static func displayName(_ team: MatchReminderCandidate.Team?) -> String {
         let name = team?.name.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return name.isEmpty ? "TBD" : name
-    }
-
-    private static func normalizedName(_ name: String) -> String {
-        name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 }
 
@@ -563,7 +582,7 @@ final class MatchReminderScheduler {
         content.sound = .default
         content.threadIdentifier = "match-reminders"
         content.userInfo = MatchReminderPlanner.userInfo(for: reminder.teams).merging([
-            "matchID": reminder.matchID,
+            MatchReminderPlanner.matchIDKey: reminder.matchID,
             "fireDate": reminder.fireDate.timeIntervalSince1970,
         ]) { _, new in new }
         let trigger = UNCalendarNotificationTrigger(
@@ -574,7 +593,8 @@ final class MatchReminderScheduler {
     }
 }
 
-/// Shows match reminders as banners while the app is open too.
+/// Shows match reminders as banners while the app is open too, and opens the match when one
+/// is tapped.
 final class MatchReminderNotificationDelegate: NSObject, UNUserNotificationCenterDelegate, Sendable {
     static let shared = MatchReminderNotificationDelegate()
 
@@ -583,5 +603,23 @@ final class MatchReminderNotificationDelegate: NSObject, UNUserNotificationCente
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
         [.banner, .list, .sound]
+    }
+
+    // Not the `async` variant: that one calls UIKit's completion handler off the main
+    // thread, which UIKit asserts against.
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        if response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+           let matchID = MatchReminderPlanner.matchID(
+               fromUserInfo: response.notification.request.content.userInfo
+           ) {
+            Task { @MainActor in
+                MatchRouter.shared.open(matchID: matchID, source: "match_reminder")
+            }
+        }
+        completionHandler()
     }
 }
