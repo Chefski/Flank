@@ -136,7 +136,8 @@ class V3MatchListStore: ObservableObject {
     ///
     /// - Parameter automatic: The user scrolled near the end rather than tapping.
     func loadMore(automatic: Bool = false) async {
-        while let request = paging.beginPage(automatic: automatic) {
+        var next = paging.beginPage(automatic: automatic)
+        while let request = next {
             do {
                 let response = try await client.fetchMatches(query: query, page: request.page)
                 guard paging.isCurrent(request) else { return }
@@ -144,6 +145,7 @@ class V3MatchListStore: ObservableObject {
                 matches += older
                 // A page of matches already listed adds nothing to scroll to: go on.
                 guard older.isEmpty else { return }
+                next = paging.beginPage(automatic: true)
             } catch {
                 paging.failPage(error, for: request)
                 return

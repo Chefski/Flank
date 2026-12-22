@@ -17,9 +17,9 @@ struct ListPaging: Equatable {
         fileprivate let generation: Int
     }
 
-    /// How many pages in a row may hold nothing new before that counts as the end.
-    /// Enough new items since the last refresh push a whole page of known ones down, so
-    /// a single repeated page isn't proof.
+    /// How many pages in a row may hold nothing new before loading waits for a tap.
+    /// Items added since the pages loaded push known ones down, possibly by several
+    /// pages, so repeated pages aren't the end of the list.
     private static let repeatedPageLimit = 3
 
     /// The last page the API accepts.
@@ -99,10 +99,16 @@ struct ListPaging: Equatable {
 
     /// The next page to fetch, or nil when there is none or a load is already running.
     ///
-    /// - Parameter automatic: The user scrolled rather than tapped. After a failure only
-    ///   a tap tries again, so scrolling around can't hammer a struggling API.
+    /// - Parameter automatic: The user scrolled rather than tapped. After a failure, or
+    ///   several pages with nothing new, only a tap goes on, so scrolling around can't
+    ///   hammer the API.
     mutating func beginPage(automatic: Bool) -> Request? {
-        guard canLoadMore, !isLoadingMore, !isRefreshing, !(automatic && error != nil) else { return nil }
+        guard canLoadMore, !isLoadingMore, !isRefreshing else { return nil }
+        if automatic {
+            guard error == nil, repeatedPages < Self.repeatedPageLimit else { return nil }
+        } else {
+            repeatedPages = 0
+        }
         isLoadingMore = true
         error = nil
         return Request(page: nextPage, generation: generation)
@@ -127,10 +133,7 @@ struct ListPaging: Equatable {
         let known = Set(items.map(\.id))
         let newItems = Self.unique(response).filter { !known.contains($0.id) }
         repeatedPages = newItems.isEmpty ? repeatedPages + 1 : 0
-        canLoadMore = !response.isEmpty
-            && hasNext != false
-            && nextPage <= maximumPage
-            && repeatedPages < Self.repeatedPageLimit
+        canLoadMore = !response.isEmpty && hasNext != false && nextPage <= maximumPage
         return newItems
     }
 

@@ -62,15 +62,44 @@ final class ListPagingTests: XCTestCase {
         XCTAssertTrue(store.paging.canLoadMore)
     }
 
-    func testEndlesslyRepeatedPageStops() async {
-        let server = PagingStubServer(pages: [1: [2, 1]], fallback: [2, 1])
+    func testSeveralRepeatedPagesWaitForATapInsteadOfEndingTheList() async {
+        // Pages 2 to 5 repeat page 1; older matches only start on page 6.
+        let server = PagingStubServer(pages: [1: [4, 3], 6: [2, 1]], fallback: [4, 3])
         let store = resultsStore(server)
 
         await store.fetch()
+        await store.loadMore(automatic: true)
+        XCTAssertEqual(server.queries.count, 4, "Page 1, then three repeats")
+        XCTAssertTrue(store.paging.canLoadMore)
+        XCTAssertFalse(store.paging.isLoadingMore)
+
+        await store.loadMore(automatic: true)
+        XCTAssertEqual(server.queries.count, 4, "Scrolling must not go on")
+
+        await store.loadMore()
+        XCTAssertEqual(server.queries.count, 6)
+        XCTAssertEqual(store.matches.map(\.id), [4, 3, 2, 1])
+    }
+
+    func testRevisitsThatAddSeveralPagesStillReachOlderMatches() async {
+        let server = PagingStubServer(pages: [1: [4, 3], 2: [2, 1]])
+        let store = resultsStore(server)
+        await store.fetch()
         await store.loadMore()
 
-        XCTAssertFalse(store.paging.canLoadMore)
-        XCTAssertEqual(server.queries.count, 4, "Page 1, then three repeats")
+        // Four visits add a page's worth each, overlapping the last.
+        for newest in stride(from: 5, through: 11, by: 2) {
+            server.setPage(1, [newest + 1, newest, newest - 1])
+            await store.fetch(keepingOlderPages: true)
+        }
+        XCTAssertEqual(store.matches.map(\.id), Array((1...12).reversed()))
+
+        for page in 2...6 { server.setPage(page, [12 - 2 * (page - 1), 11 - 2 * (page - 1)]) }
+        server.setPage(7, [0])
+        await store.loadMore(automatic: true)
+        XCTAssertTrue(store.paging.canLoadMore)
+        await store.loadMore()
+        XCTAssertEqual(store.matches.last?.id, 0)
     }
 
     func testFailedPageKeepsMatchesAndOnlyATapRetries() async {
@@ -95,14 +124,14 @@ final class ListPagingTests: XCTestCase {
         XCTAssertNil(store.paging.error)
     }
 
-    func testRefreshDuringAPageLoadDropsThePage() async {
+    func testRefreshDuringAPageLoadDropsThePage() async throws {
         let server = PagingStubServer(pages: [1: [3], 2: [2]])
         let store = resultsStore(server)
         await store.fetch()
 
         server.hold(page: 2)
         let pageLoad = Task { await store.loadMore() }
-        await server.waitForRequest(page: 2)
+        try await server.waitForRequest(page: 2)
         XCTAssertTrue(store.paging.isLoadingMore)
 
         server.setPage(1, [4, 3])
@@ -118,14 +147,14 @@ final class ListPagingTests: XCTestCase {
         XCTAssertEqual(store.matches.map(\.id), [4, 3, 2])
     }
 
-    func testNoPageLoadsWhileRefreshing() async {
+    func testNoPageLoadsWhileRefreshing() async throws {
         let server = PagingStubServer(pages: [1: [3], 2: [2]])
         let store = resultsStore(server)
         await store.fetch()
 
         server.hold(page: 1)
         let refresh = Task { await store.fetch() }
-        await server.waitForRequest(page: 1, count: 2)
+        try await server.waitForRequest(page: 1, count: 2)
         await store.loadMore()
         XCTAssertEqual(server.queries.count, 2)
 
@@ -326,9 +355,16 @@ private final class PagingStubServer: @unchecked Sendable {
         answers.forEach { $0() }
     }
 
-    func waitForRequest(page: Int, count: Int = 1) async {
+    /// Throws after five seconds, answering the held page, so a missing request fails
+    /// the test instead of hanging it.
+    func waitForRequest(page: Int, count: Int = 1) async throws {
+        let deadline = ContinuousClock.now + .seconds(5)
         while lock.withLock({ log.count { $0.page == page } }) < count {
-            await Task.yield()
+            guard ContinuousClock.now < deadline else {
+                release(page: page)
+                throw URLError(.timedOut)
+            }
+            try await Task.sleep(for: .milliseconds(5))
         }
     }
 
