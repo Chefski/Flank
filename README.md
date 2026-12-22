@@ -29,7 +29,7 @@
 | `ios/` | The SwiftUI app. Open `ios/Flank.xcodeproj`. |
 | `api/` | The VLR.gg data service the app talks to (a fork of [axsddlr/vlrggapi](https://github.com/axsddlr/vlrggapi), MIT). FastAPI, managed with `uv`, deployed to Vercel with `api` as the project root. |
 | `.github/workflows/api-*.yml` | CI for the API. These run only when `api/**` (or the workflow itself) changes. |
-| `.github/workflows/ios-ci.yml` | CI for the app: runs the unit tests in a simulator and compiles an unsigned Release build. Runs only when `ios/**` (or the workflow itself) changes. |
+| `.github/workflows/ios-ci.yml` | CI for the app: runs the unit tests in a simulator and compiles an unsigned Release build. Runs when `ios/**` (or the workflow itself) changes, or when started by hand. |
 
 Working on the API:
 
