@@ -884,13 +884,15 @@ final class CardAndNewsFormattingTests: XCTestCase {
         calendar.timeZone = TimeZone(identifier: "America/Santiago")!
         let day = try XCTUnwrap(newsSummary(id: 1, date: "2026-09-06").publishedDay(in: calendar))
         let section = NewsDaySection(day: day, articles: [])
-        func title(onSeptember dayOfMonth: Int) throws -> String {
-            let now = DateComponents(year: 2026, month: 9, day: dayOfMonth, hour: 12)
+        func title(onSeptember dayOfMonth: Int, hour: Int = 12, minute: Int = 0) throws -> String {
+            let now = DateComponents(year: 2026, month: 9, day: dayOfMonth, hour: hour, minute: minute)
             return section.title(now: try XCTUnwrap(calendar.date(from: now)), calendar: calendar)
         }
 
         XCTAssertEqual(try title(onSeptember: 6), "Today")
         XCTAssertEqual(try title(onSeptember: 7), "Yesterday")
+        // Less than 24 hours after the 6th began.
+        XCTAssertEqual(try title(onSeptember: 7, hour: 0, minute: 30), "Yesterday")
         XCTAssertNotEqual(try title(onSeptember: 8), "Yesterday")
     }
 
