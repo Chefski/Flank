@@ -26,7 +26,7 @@ struct FlankApp: App {
                 }
                 .onOpenURL { url in
                     guard let matchID = MatchLink.matchID(from: url) else { return }
-                    MatchRouter.shared.open(matchID: matchID, source: "widget")
+                    MatchRouter.shared.open(matchID: matchID)
                 }
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
