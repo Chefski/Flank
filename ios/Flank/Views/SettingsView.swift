@@ -48,7 +48,7 @@ struct SettingsView: View {
 
                 MatchRemindersSection()
 
-                Section(header: Text("Info")) {
+                Section(header: Text("Info").font(.headline)) {
                     Button(action: {
                         showAboutView = true
                     }) {
@@ -92,22 +92,19 @@ struct SettingsView: View {
                 }
                 
                 Section {
-                    Picker("Default Tab", selection: $defaultTab) {
-                        Text("Upcoming").tag("Upcoming")
-                        Text("Results").tag("Results")
+                    DropdownPicker("Default Tab", selection: $defaultTab, options: ["Upcoming", "Results"]) {
+                        Text(LocalizedStringKey($0))
                     }
-                    .pickerStyle(.menu)
-                    
-                    Picker("Default Region", selection: $defaultRegion) {
-                        ForEach(sortedRegionKeys, id: \.self) { key in
-                            Text(regionNames[key] ?? key).tag(key)
-                        }
+
+                    DropdownPicker("Default Region", selection: $defaultRegion, options: sortedRegionKeys) {
+                        Text(regionNames[$0] ?? $0)
                     }
-                    .pickerStyle(.menu)
                 } header: {
                     Text("Preferences")
+                        .font(.headline)
                 } footer: {
                     Text("Default Tab picks the list the Matches tab opens on. Default Region picks the first region shown in Rankings.")
+                        .font(.footnote)
                 }
                 
                 Button(action: {
@@ -184,12 +181,13 @@ private struct MatchRemindersSection: View {
             .tint(.green)
 
             if isEnabled {
-                Picker("Remind me", selection: $leadMinutes) {
-                    ForEach(MatchReminderLeadTime.allCases) { leadTime in
-                        Text(leadTime.title).tag(leadTime.rawValue)
-                    }
+                DropdownPicker(
+                    "Remind me",
+                    selection: $leadMinutes,
+                    options: MatchReminderLeadTime.allCases.map(\.rawValue)
+                ) {
+                    Text((MatchReminderLeadTime(rawValue: $0) ?? .default).title)
                 }
-                .pickerStyle(.menu)
                 .disabled(isDenied)
                 .onChange(of: leadMinutes) { _, value in
                     reconcile()
@@ -214,8 +212,10 @@ private struct MatchRemindersSection: View {
             }
         } header: {
             Text("Notifications")
+                .font(.headline)
         } footer: {
             Text(footer)
+                .font(.footnote)
         }
         .task {
             await scheduler.refreshAuthorizationStatus()

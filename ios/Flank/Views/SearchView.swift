@@ -145,6 +145,7 @@ struct SearchView: View {
                     } header: {
                         HStack {
                             Text("Recent Searches")
+                                .font(.headline)
                             Spacer()
                             Button("Clear") {
                                 viewModel.clearRecentSearches()
@@ -158,7 +159,7 @@ struct SearchView: View {
                 }
 
                 if !favorites.teams.isEmpty {
-                    Section("Favourite Teams") {
+                    Section(header: Text("Favourite Teams").font(.headline)) {
                         ForEach(favorites.teams) { team in
                             NavigationLink(value: SearchDestination.team(id: team.id, name: team.name, logo: team.logo)) {
                                 SuggestionRow(
@@ -173,7 +174,7 @@ struct SearchView: View {
                 }
 
                 if !viewModel.suggestedEvents.isEmpty {
-                    Section("Happening Now") {
+                    Section(header: Text("Happening Now").font(.headline)) {
                         ForEach(viewModel.suggestedEvents) { event in
                             NavigationLink(
                                 value: SearchDestination.event(
@@ -216,6 +217,7 @@ struct SearchView: View {
                         }
                     } header: {
                         Text("Top Ranked · \(Self.regionName(viewModel.topTeamsRegion))")
+                            .font(.headline)
                     }
                 }
             }
@@ -312,9 +314,11 @@ struct SearchView: View {
                     }
                 } header: {
                     Text(section.category.title)
+                        .font(.headline)
                 } footer: {
                     if section.category == .matches {
                         Text("From matches loaded in the Matches tab.")
+                            .font(.footnote)
                     }
                 }
             }

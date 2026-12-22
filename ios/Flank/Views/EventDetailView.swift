@@ -1050,12 +1050,11 @@ private struct EventStatsSection: View {
         } else {
             HStack {
                 EventSectionHeader(title: "Players", count: players.count)
-                Picker("Sort by", selection: $sort) {
-                    ForEach(EventStatSort.allCases) { option in
-                        Text(option.title).tag(option)
-                    }
+                DropdownPicker(title: "Sort by", selection: $sort, options: EventStatSort.allCases) {
+                    Text($0.title)
+                } label: {
+                    DropdownValueLabel(value: $0)
                 }
-                .pickerStyle(.menu)
                 .fixedSize()
             }
 

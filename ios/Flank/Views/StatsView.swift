@@ -49,46 +49,22 @@ struct StatsView: View {
 
                         GlassEffectContainer(spacing: 10) {
                             HStack(spacing: 10) {
-                                Menu {
-                                    ForEach(regions, id: \.self) { region in
-                                        Button {
-                                            guard selectedRegion != region else { return }
-                                            selectedRegion = region
-                                        } label: {
-                                            if selectedRegion == region {
-                                                Label(region, systemImage: "checkmark")
-                                            } else {
-                                                Text(region)
-                                            }
-                                        }
-                                    }
-                                } label: {
-                                    Label(selectedRegion, systemImage: "globe")
+                                DropdownPicker(title: "Region", selection: $selectedRegion, options: regions) {
+                                    Text($0)
+                                } label: { value in
+                                    Label { value } icon: { Image(systemName: "globe") }
                                         .fontWeight(.semibold)
                                 }
-                                .menuIndicator(.visible)
                                 .buttonStyle(.glass)
                                 .buttonBorderShape(.capsule)
                                 .controlSize(.large)
 
-                                Menu {
-                                    ForEach(timeRanges, id: \.self) { range in
-                                        Button {
-                                            guard selectedTimeRange != range else { return }
-                                            selectedTimeRange = range
-                                        } label: {
-                                            if selectedTimeRange == range {
-                                                Label(range, systemImage: "checkmark")
-                                            } else {
-                                                Text(range)
-                                            }
-                                        }
-                                    }
-                                } label: {
-                                    Label(selectedTimeRange, systemImage: "clock")
+                                DropdownPicker(title: "Period", selection: $selectedTimeRange, options: timeRanges) {
+                                    Text($0)
+                                } label: { value in
+                                    Label { value } icon: { Image(systemName: "clock") }
                                         .fontWeight(.semibold)
                                 }
-                                .menuIndicator(.visible)
                                 .buttonStyle(.glass)
                                 .buttonBorderShape(.capsule)
                                 .controlSize(.large)

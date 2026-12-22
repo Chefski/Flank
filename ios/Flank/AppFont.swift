@@ -41,7 +41,8 @@ enum AppFont {
     static let bold = "AlloFriendly-Bold"
 
     /// Navigation titles, tab labels and segmented pickers are drawn by UIKit,
-    /// which ignores SwiftUI's font environment.
+    /// which ignores SwiftUI's font environment. So are menus, but their font can't be
+    /// set; use `DropdownPicker` instead.
     @MainActor
     static func configureUIKitAppearance() {
         let navigationBar = UINavigationBar.appearance()
@@ -50,7 +51,14 @@ enum AppFont {
 
         // Tab labels and segments don't scale with Dynamic Type in the system either.
         // Scaled segments would also keep their launch size when the setting changes.
-        UITabBarItem.appearance().setTitleTextAttributes(fixedAttributes(medium, 10), for: .normal)
+        // Set on every layout: `UITabBarItem.appearance()` has no effect on the iOS 27 tab bar.
+        let tabBar = UITabBarAppearance()
+        for item in [tabBar.stackedLayoutAppearance, tabBar.inlineLayoutAppearance, tabBar.compactInlineLayoutAppearance] {
+            item.normal.titleTextAttributes = fixedAttributes(medium, 10)
+            item.selected.titleTextAttributes = fixedAttributes(semibold, 10)
+        }
+        UITabBar.appearance().standardAppearance = tabBar
+        UITabBar.appearance().scrollEdgeAppearance = tabBar
 
         let segmentedControl = UISegmentedControl.appearance()
         segmentedControl.setTitleTextAttributes(fixedAttributes(medium, 13), for: .normal)

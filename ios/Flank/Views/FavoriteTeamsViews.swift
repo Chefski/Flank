@@ -58,12 +58,14 @@ struct FavoriteTeamsSection: View {
             }
         } header: {
             Text("Favourite Teams")
+                .font(.headline)
         } footer: {
             Text(
                 store.isSyncingWithiCloud
                     ? "Synced across your devices with iCloud. No account needed."
                     : "Saved on this device. Sign in to iCloud to sync favourites across your devices."
             )
+            .font(.footnote)
         }
     }
 }
