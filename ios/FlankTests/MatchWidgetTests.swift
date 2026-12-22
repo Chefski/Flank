@@ -311,6 +311,17 @@ final class MatchWidgetTests: XCTestCase {
         }
     }
 
+    /// A font missing from the extension silently falls back to the system's.
+    func testWidgetExtensionBundlesItsFonts() throws {
+        let plugIns = try XCTUnwrap(Bundle.main.builtInPlugInsURL)
+        let widgets = try XCTUnwrap(Bundle(url: plugIns.appending(path: "FlankWidgets.appex")))
+        let fonts = try XCTUnwrap(widgets.object(forInfoDictionaryKey: "UIAppFonts") as? [String])
+        XCTAssertFalse(fonts.isEmpty)
+        for font in fonts {
+            XCTAssertNotNil(widgets.url(forResource: font, withExtension: nil), font)
+        }
+    }
+
     // MARK: Helpers
 
     private func match(_ id: Int, teams: [Int], startsIn hours: Double? = nil) -> WidgetMatch {

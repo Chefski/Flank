@@ -133,7 +133,8 @@ struct MatchWidgetView: View {
             let isToday = Calendar.current.isDate(updatedAt, inSameDayAs: entry.date)
             // Formatted here: the system would redraw a live date in its own size and clock style.
             Text("Updated \(updatedAt.formatted(isToday ? .dateTime.hour().minute() : .dateTime.day().month().hour().minute()))")
-                .font(.caption2)
+                // Not `.caption2`: on big phones it grows past `.caption` with a custom font.
+                .font(.custom(AppFont.regular, size: 11, relativeTo: .caption))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -164,7 +165,7 @@ private struct MatchTeams: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             if showsScore {
                 Text(team?.score.map(String.init) ?? "–")
-                    .font(.system(.title3, design: .rounded, weight: .bold))
+                    .font(.title3.weight(.bold))
                     .monospacedDigit()
             }
         }
@@ -182,7 +183,7 @@ private struct LiveMatchRow: View {
             TeamLogo(team: match.firstTeam, logos: logos, size: 22)
             name(match.firstTeam, alignment: .leading)
             Text("\(score(match.firstTeam)) – \(score(match.secondTeam))")
-                .font(.system(.body, design: .rounded, weight: .bold))
+                .font(.body.weight(.bold))
                 .monospacedDigit()
                 .fixedSize()
             name(match.secondTeam, alignment: .trailing)
