@@ -10,8 +10,6 @@ import SwiftUI
 struct ContentView: View {
     @State private var selectedTab: PrimaryTab = .matches
     @State private var rankingsScrollToTopTrigger = 0
-    @State private var searchQuery = ""
-    @State private var isSearchPresented = false
     @State private var matchesPath: [MatchRoute] = []
 
     private var router: MatchRouter { .shared }
@@ -41,16 +39,12 @@ struct ContentView: View {
                 NewsView()
             }
             Tab(value: PrimaryTab.search, role: .search) {
-                SearchView(query: $searchQuery)
+                SearchView()
             }
         }
-        // Search lives on the TabView, and selecting the search-role tab activates it,
-        // so iOS 26 shows Search as its own button beside the tab bar that expands
-        // into the bottom search field. Without `.searchTabSelection` it renders as
-        // an ordinary fifth tab.
-        .searchable(text: $searchQuery, isPresented: $isSearchPresented, prompt: "Teams, players, events")
-        .textInputAutocapitalization(.never)
-        .autocorrectionDisabled()
+        // Selecting the search-role tab activates the field in `SearchView`, so iOS 26
+        // shows Search as its own button beside the tab bar that expands into the
+        // bottom search field.
         .tabViewSearchActivation(.searchTabSelection)
         .tint(.primary)
         // `initial` covers a route requested before this view existed (a cold launch).
@@ -76,11 +70,6 @@ struct ContentView: View {
                 }
                 if newTab == .rankings {
                     rankingsScrollToTopTrigger += 1
-                }
-                // The search field belongs to the whole TabView; without this an
-                // active search (and its keyboard) follows the user to other tabs.
-                if selectedTab == .search {
-                    isSearchPresented = false
                 }
                 selectedTab = newTab
             }

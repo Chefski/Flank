@@ -33,8 +33,7 @@ struct RankingsHubView: View {
     @State private var hasShownPlayers = false
     @State private var teamsScrollTrigger = 0
     @State private var playersScrollTrigger = 0
-    /// Filters the Teams board. It is the tab's only search field: without it the
-    /// root TabView's global search field ("Teams, players, events") showed here too.
+    /// Filters the Teams board.
     @State private var teamSearchText = ""
 
     init(scrollToTopTrigger: Int = 0) {

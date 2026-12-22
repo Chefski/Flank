@@ -9,15 +9,15 @@ import SwiftUI
 /// Global search across VLR.GG teams, players and events, plus matches already
 /// loaded by the Matches tab.
 ///
-/// The search field itself belongs to the root `TabView` (see `ContentView`), so on
-/// iOS 26 the Search tab shows as its own button beside the tab bar and expands
-/// into the bottom search field. This view reads and writes that query.
+/// The search field belongs to this tab's navigation stack, not the root `TabView`:
+/// there, tabs without a field of their own (News, Events) showed this one too, and
+/// closing Search left it open on the tab behind.
 struct SearchView: View {
     /// Rows shown per section before "Show all".
     private static let collapsedRowLimit = 5
 
     @StateObject private var viewModel = SearchViewModel()
-    @Binding var query: String
+    @State private var query = ""
     @Environment(\.colorScheme) private var colorScheme
     @State private var favorites = FavoriteTeamsStore.shared
     @State private var path: [SearchDestination] = []
@@ -35,9 +35,6 @@ struct SearchView: View {
                 .navigationTitle("Search")
                 .navigationDestination(for: SearchDestination.self) { destination in
                     destinationView(destination)
-                }
-                .onSubmit(of: .search) {
-                    viewModel.recordRecentSearch(query)
                 }
                 // Rows push values instead of carrying a tap gesture: a gesture on a
                 // NavigationLink inside a List swallows the tap, so nothing opened.
@@ -73,6 +70,13 @@ struct SearchView: View {
                     .dismissButtonStyle(.done)
                 }
         }
+        .searchable(text: $query, prompt: "Teams, players, events")
+        // Outside `.searchable`: attached inside the stack, it never fired.
+        .onSubmit(of: .search) {
+            viewModel.recordRecentSearch(query)
+        }
+        .textInputAutocapitalization(.never)
+        .autocorrectionDisabled()
     }
 
     // MARK: - States
@@ -610,6 +614,5 @@ private struct SearchThumbnail: View {
 }
 
 #Preview {
-    @Previewable @State var query = ""
-    SearchView(query: $query)
+    SearchView()
 }
