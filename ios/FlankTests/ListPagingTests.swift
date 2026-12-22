@@ -411,7 +411,7 @@ private final class PagingStubServer: @unchecked Sendable {
     }
 }
 
-private final class PagingStubURLProtocol: URLProtocol, @unchecked Sendable {
+private final class PagingStubURLProtocol: URLProtocol {
     nonisolated(unsafe) static var server: PagingStubServer?
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -422,10 +422,12 @@ private final class PagingStubURLProtocol: URLProtocol, @unchecked Sendable {
             client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
             return
         }
-        server.handle(request) { [self] response, data in
-            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            client?.urlProtocol(self, didLoad: data)
-            client?.urlProtocolDidFinishLoading(self)
+        // `URLProtocol` isn't Sendable, but each one is answered once and not touched again.
+        nonisolated(unsafe) let stub = self
+        server.handle(request) { response, data in
+            stub.client?.urlProtocol(stub, didReceive: response, cacheStoragePolicy: .notAllowed)
+            stub.client?.urlProtocol(stub, didLoad: data)
+            stub.client?.urlProtocolDidFinishLoading(stub)
         }
     }
 
