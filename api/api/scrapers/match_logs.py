@@ -26,7 +26,14 @@ from utils.constants import (
 from utils.error_handling import handle_scraper_errors, upstream_error_payload
 from utils.html_parsers import HTMLParser, extract_text_content, parse_html
 from utils.http_client import fetch_with_retries, get_http_client
-from utils.page_checks import FORUM_THREAD, MATCH_HEADER, NEWS_ARTICLE, has_any, require_anchor
+from utils.page_checks import (
+    FORUM_THREAD,
+    MATCH_HEADER,
+    NEWS_ARTICLE,
+    has_any,
+    reject_page,
+    require_anchor,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -372,7 +379,16 @@ async def vlr_match_logs(match_id: str, game_id: str | None = None) -> dict:
         # A map without a replay says so (.lg-empty) or loads it later. The other
         # maps' blocks are on the page too, so only the requested one counts.
         game = html.css_first(".vm-stats-game.mod-active")
-        if game is not None and "js-lg-lazy" not in (game.attributes.get("class") or ""):
+        if game is None:
+            # vlr.gg activates no block for a game of another match.
+            listed = {
+                item.attributes.get("data-game-id")
+                for item in html.css(".vm-stats-gamesnav-item[data-game-id]")
+            }
+            if listed and resolved_game_id not in listed:
+                return upstream_error_payload(404, f"match logs {match_id}")
+            reject_page("match_logs", ".vm-stats-game.mod-active")
+        if "js-lg-lazy" not in (game.attributes.get("class") or ""):
             require_anchor(game, "match_logs", ".lg-round", ".lg-empty")
         parsed = parse_logs(html)
         segment = {

@@ -88,6 +88,7 @@ LIVE_EVENTS = HOME.replace(
   <div class="wf-module wf-card mod-sidebar"><a class="event-item" href="/event/7/cup">
     <div class="event-item-name">Cup</div></a></div>""",
 )
+GAMES_NAV = '<a class="vm-stats-gamesnav-item" data-game-id="285688">1 Abyss</a>'
 # vlr.gg no longer renders this control.
 AGENTS = AGENTS_HTML.replace('<input type="hidden" name="exclude" value="552">', "")
 EVENT = "event_unstarted"
@@ -279,6 +280,8 @@ async def test_real_stats_page_without_players_is_good_data(upstream):
         ("/v2/team/10/schedule", TEAM + '<a class="wf-card m-item" href="/game/a-vs-b">x</a>'),
         ("/v2/player/20/matches", '<div class="player-header"></div>' + "x" * 120),
         ("/v2/match/501/logs?game_id=285688", LOGS_TAB_HTML.replace("lg-round", "n-round")),
+        ("/v2/match/501/logs?game_id=285688", LOGS_TAB_HTML.replace("vm-stats-game mod-active", "vm-stats-game")),
+        ("/v2/match/501/logs?game_id=285688", GAMES_NAV + LOGS_TAB_HTML.replace("vm-stats-game mod-active", "vm-stats-game")),
         ("/v3/news", NEWS_HTML.replace("Article title", "")),
         ("/v3/matches?q=live_score", MIXED_HOME.replace("/500/", "/game/")),
         ("/v3/events?q=live", LIVE_EVENTS.replace("wf-module wf-card mod-sidebar", "n-card", 1)),
@@ -330,6 +333,15 @@ async def test_a_forum_thread_id_is_not_found_rather_than_a_new_layout(
 ):
     upstream.page = '<html><body><div class="thread-header">Thread</div>' + "x" * 120 + "</body></html>"
     response = await async_client.get(route)
+
+    assert response.status_code == 404
+    assert events(caplog) == []
+
+
+async def test_a_game_of_another_match_is_not_found(async_client, upstream, caplog):
+    """vlr.gg then shows the match with none of its maps active."""
+    upstream.page = GAMES_NAV + LOGS_TAB_HTML.replace("vm-stats-game mod-active", "vm-stats-game")
+    response = await async_client.get("/v2/match/501/logs?game_id=1")
 
     assert response.status_code == 404
     assert events(caplog) == []
