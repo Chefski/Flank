@@ -9,6 +9,7 @@ import SwiftUI
 
 struct RankingsTab: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private static let fallbackColor = Color(red: 0.35, green: 0.35, blue: 0.35)
 
     @State private var primaryTeamColor: Color
@@ -64,7 +65,7 @@ struct RankingsTab: View {
     private var row: some View {
         HStack(spacing: 14) {
             Text(team.rank)
-                .font(.system(size: 17, weight: .bold).monospacedDigit())
+                .font(.body.weight(.bold).monospacedDigit())
                 .frame(minWidth: 24, alignment: .leading)
             AsyncImage(
                 url: VLRAPI.imageURL(from: logo),
@@ -87,13 +88,18 @@ struct RankingsTab: View {
                     primaryTeamColor = color
                 }
             }
-            Text(team.team)
-                .font(.system(size: 17, weight: .semibold))
-                .lineLimit(1)
-            Spacer(minLength: 8)
-            Text(team.record)
-                .font(.system(size: 17, weight: .semibold).monospacedDigit())
-                .foregroundStyle(.secondary)
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 4) {
+                    teamName
+                    record
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                teamName
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                record
+            }
             Image(systemName: "chevron.right")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.tertiary)
@@ -114,6 +120,17 @@ struct RankingsTab: View {
                 .stroke(.primary.opacity(0.1), lineWidth: 1)
         )
         .contentShape(.rect(cornerRadius: 20))
+    }
+
+    private var teamName: some View {
+        Text(team.team)
+            .font(.headline)
+    }
+
+    private var record: some View {
+        Text(team.record)
+            .font(.headline.monospacedDigit())
+            .foregroundStyle(.secondary)
     }
 
     /// Card tint for a logo's colours; near-black logos get grey so the tint stays visible.

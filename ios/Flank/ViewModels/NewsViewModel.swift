@@ -43,11 +43,14 @@ struct V3NewsSummary: Codable, Hashable, Identifiable, Sendable {
         return date.formatted(date: .abbreviated, time: .omitted)
     }
 
-    /// The publish date (a bare `YYYY-MM-DD`) as the start of that day in `calendar`.
-    func publishedDay(in calendar: Calendar = .current) -> Date? {
+    /// The publish date (a bare `YYYY-MM-DD`) as the start of that day.
+    ///
+    /// Always Gregorian: `calendar` (the user's) only supplies the time zone.
+    func publishedDay(in userCalendar: Calendar = .current) -> Date? {
         guard let publishedDate else { return nil }
         let parts = publishedDate.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return nil }
+        let calendar = Calendar.apiGregorian(timeZone: userCalendar.timeZone)
         return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
     }
 
@@ -77,17 +80,21 @@ struct NewsDaySection: Identifiable, Equatable {
     /// "Today", "Yesterday", the weekday within the past week, otherwise the date.
     func title(now: Date = .now, calendar: Calendar = .current) -> String {
         guard let day else { return String(localized: "Earlier") }
-        if calendar.isDateInToday(day) { return String(localized: "Today") }
-        if calendar.isDateInYesterday(day) { return String(localized: "Yesterday") }
-        let startOfToday = calendar.startOfDay(for: now)
-        if let daysAgo = calendar.dateComponents([.day], from: day, to: startOfToday).day,
-           (2...6).contains(daysAgo) {
-            return day.formatted(.dateTime.weekday(.wide))
+        // Compares days rather than counting them: where clocks change at midnight, a day
+        // can start at 01:00 and would count as less than one day before the next.
+        let daysAgo = (0...6).first { offset in
+            calendar.date(byAdding: .day, value: -offset, to: now).map { calendar.isDate(day, inSameDayAs: $0) } ?? false
+        }
+        if daysAgo == 0 { return String(localized: "Today") }
+        if daysAgo == 1 { return String(localized: "Yesterday") }
+        let style = Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone)
+        if daysAgo != nil {
+            return day.formatted(style.weekday(.wide))
         }
         let sameYear = calendar.isDate(day, equalTo: now, toGranularity: .year)
         return sameYear
-            ? day.formatted(.dateTime.weekday(.wide).day().month(.wide))
-            : day.formatted(date: .long, time: .omitted)
+            ? day.formatted(style.weekday(.wide).day().month(.wide))
+            : day.formatted(Date.FormatStyle(date: .long, time: .omitted, calendar: calendar, timeZone: calendar.timeZone))
     }
 
     /// Groups `articles` by publish day: one section per day, in the order the feed

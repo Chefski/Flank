@@ -12,7 +12,7 @@ struct StatsDataModel: Hashable, Codable {
     let segments: [PlayerStats]
 }
 
-struct PlayerStats: Hashable, Codable {
+struct PlayerStats: Hashable, Codable, Identifiable {
     let player: String
     var player_id: String? = nil
     var player_url: String? = nil
@@ -31,8 +31,22 @@ struct PlayerStats: Hashable, Codable {
     let headshot_percentage: String
     let clutch_success_percentage: String
 
-    var identityKey: String {
+    var id: String {
         player_id ?? player_url ?? "\(player)|\(org)"
+    }
+
+    /// Everything a stats card shows, with the abbreviations spelled out for VoiceOver.
+    var accessibilitySummary: String {
+        let metrics = [
+            ("rating", rating),
+            ("kill death ratio", kill_deaths),
+            ("average combat score", average_combat_score),
+            ("average damage per round", average_damage_per_round),
+            ("headshots", headshot_percentage),
+            ("clutch success", clutch_success_percentage),
+            ("kills per round", kills_per_round)
+        ].map { name, value in "\(name) \(value.nilIfBlank ?? "unavailable")" }
+        return ([player, org].compactMap(\.nilIfBlank) + metrics).joined(separator: ", ")
     }
 }
 

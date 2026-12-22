@@ -867,9 +867,53 @@ final class CardAndNewsFormattingTests: XCTestCase {
         }
 
         XCTAssertEqual(NewsDaySection(day: nil, articles: []).title(now: now, calendar: calendar), "Earlier")
-        // isDateInToday/Yesterday read the real clock, so only check the clock-free cases.
-        XCTAssertFalse(title("2026-11-25").isEmpty)
+        XCTAssertEqual(title("2026-11-29"), "Today")
+        XCTAssertEqual(title("2026-11-28"), "Yesterday")
+        let wednesday = try XCTUnwrap(newsSummary(id: 0, date: "2026-11-25").publishedDay(in: calendar))
+        XCTAssertEqual(
+            title("2026-11-25"),
+            wednesday.formatted(Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).weekday(.wide))
+        )
+        XCTAssertNotEqual(title("2026-11-22"), title("2026-11-29"))
         XCTAssertNotEqual(title("2026-10-01"), title("2025-10-01"))
+    }
+
+    /// Santiago's clocks go forward at midnight, so 6 September 2026 starts at 01:00.
+    func testNewsSectionTitlesAcrossMidnightClockChange() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Santiago")!
+        let day = try XCTUnwrap(newsSummary(id: 1, date: "2026-09-06").publishedDay(in: calendar))
+        let section = NewsDaySection(day: day, articles: [])
+        func title(onSeptember dayOfMonth: Int, hour: Int = 12, minute: Int = 0) throws -> String {
+            let now = DateComponents(year: 2026, month: 9, day: dayOfMonth, hour: hour, minute: minute)
+            return section.title(now: try XCTUnwrap(calendar.date(from: now)), calendar: calendar)
+        }
+
+        XCTAssertEqual(try title(onSeptember: 6), "Today")
+        XCTAssertEqual(try title(onSeptember: 7), "Yesterday")
+        // Less than 24 hours after the 6th began.
+        XCTAssertEqual(try title(onSeptember: 7, hour: 0, minute: 30), "Yesterday")
+        XCTAssertNotEqual(try title(onSeptember: 8), "Yesterday")
+    }
+
+    /// The user's calendar on a Thai device: the year is 2569 for Gregorian 2026.
+    func testNewsDatesStayGregorianOnBuddhistCalendar() throws {
+        var calendar = Calendar(identifier: .buddhist)
+        calendar.timeZone = TimeZone(identifier: "Asia/Bangkok")!
+        calendar.locale = Locale(identifier: "th_TH")
+        let gregorian = Calendar.apiGregorian(timeZone: calendar.timeZone)
+
+        let day = try XCTUnwrap(newsSummary(id: 1, date: "2026-11-28").publishedDay(in: calendar))
+        XCTAssertEqual(gregorian.dateComponents([.year, .month, .day, .hour], from: day),
+                       DateComponents(year: 2026, month: 11, day: 28, hour: 0))
+        XCTAssertEqual(calendar.component(.year, from: day), 2569, "Display still uses the user's calendar")
+
+        let now = try XCTUnwrap(gregorian.date(from: DateComponents(year: 2026, month: 11, day: 29, hour: 12)))
+        let sections = NewsDaySection.group(
+            [newsSummary(id: 1, date: "2026-11-29"), newsSummary(id: 2, date: "2026-11-28")],
+            calendar: calendar
+        )
+        XCTAssertEqual(sections.map { $0.title(now: now, calendar: calendar) }, ["Today", "Yesterday"])
     }
 
     func testNewsRegionTreatsUNAsInternational() {
@@ -879,13 +923,64 @@ final class CardAndNewsFormattingTests: XCTestCase {
         XCTAssertEqual(newsSummary(id: 1, date: nil, region: "eu").regionName, "Europe")
     }
 
-    func testLogoToneDetectsMarksThatVanishOnTheirOwnTone() {
-        XCTAssertEqual(LogoTone.measure(logo(.black)), .darkMonochrome)
-        XCTAssertEqual(LogoTone.measure(logo(UIColor(red: 0.2, green: 0.05, blue: 0.05, alpha: 1))), .darkColored)
-        XCTAssertEqual(LogoTone.measure(logo(.white)), .lightMonochrome)
-        XCTAssertEqual(LogoTone.measure(logo(.systemRed)), .balanced)
+    func testLogoToneDetectsMarksThatVanishOnTheirOwnTone() throws {
+        func tone(_ image: UIImage) throws -> LogoTone {
+            try XCTUnwrap(LogoAnalysis(data: XCTUnwrap(image.pngData()))).tone
+        }
+        XCTAssertEqual(try tone(logo(.black)), .darkMonochrome)
+        XCTAssertEqual(try tone(logo(UIColor(red: 0.2, green: 0.05, blue: 0.05, alpha: 1))), .darkColored)
+        XCTAssertEqual(try tone(logo(.white)), .lightMonochrome)
+        XCTAssertEqual(try tone(logo(.systemRed)), .balanced)
         // A mark on its own opaque square already carries its contrast.
-        XCTAssertEqual(LogoTone.measure(logo(.black, opaqueSquare: true)), .balanced)
+        XCTAssertEqual(try tone(logo(.black, opaqueSquare: true)), .balanced)
+    }
+
+    func testLogoColorsPreferARealColorOverWhite() throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 100, height: 100), format: format).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 100, height: 60))
+            UIColor(red: 0, green: 0, blue: 1, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 60, width: 100, height: 40))
+        }
+
+        let colors = try XCTUnwrap(LogoAnalysis(data: XCTUnwrap(image.pngData()))?.colors)
+
+        var red: CGFloat = 1, green: CGFloat = 1, blue: CGFloat = 0
+        XCTAssertEqual(colors.background?.getRed(&red, green: &green, blue: &blue, alpha: nil), true)
+        XCTAssertLessThan(red, 0.1)
+        XCTAssertLessThan(green, 0.1)
+        XCTAssertGreaterThan(blue, 0.9)
+    }
+
+    func testLogoAnalysisRejectsBadImagesWithoutCrashing() throws {
+        XCTAssertNil(LogoAnalysis(data: Data()))
+        XCTAssertNil(LogoAnalysis(data: Data("<html>Not found</html>".utf8)))
+
+        let png = try XCTUnwrap(logo(.systemRed).pngData())
+        for length in [1, 8, 40, png.count / 2, png.count - 1] {
+            _ = LogoAnalysis(data: png.prefix(length))
+        }
+        // Nothing visible to sample, but still a valid image.
+        let blank = try XCTUnwrap(LogoAnalysis(data: XCTUnwrap(logo(.clear).pngData())))
+        XCTAssertNil(blank.colors)
+        XCTAssertEqual(blank.tone, .balanced)
+    }
+
+    func testStatsCardLabelReadsEveryMetricShown() {
+        let stats = PlayerStats(
+            player: "berryx", org: "", agents: [], rounds_played: "213", rating: "1.25",
+            average_combat_score: "280.9", kill_deaths: "1.38", kill_assists_survived_traded: "69%",
+            average_damage_per_round: "178.0", kills_per_round: "0.99", assists_per_round: "0.16",
+            first_kills_per_round: "0.18", first_deaths_per_round: "0.19", headshot_percentage: "26%",
+            clutch_success_percentage: ""
+        )
+        XCTAssertEqual(
+            stats.accessibilitySummary,
+            "berryx, rating 1.25, kill death ratio 1.38, average combat score 280.9, "
+                + "average damage per round 178.0, headshots 26%, clutch success unavailable, kills per round 0.99"
+        )
     }
 
     private var utcCalendar: Calendar {

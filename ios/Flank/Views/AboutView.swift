@@ -11,45 +11,19 @@ import BetterSafariView
 
 struct AboutView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var vlrggSite = false
-    
+
     var body: some View {
         NavigationStack {
-            VStack() {
-                Image("logo")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 200, height: 200)
-                    .clipShape(RoundedRectangle(cornerRadius: 31))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 31)
-                            .inset(by: 0.5)
-                            .stroke(.white, lineWidth: 1)
-                            .opacity(0.15)
-                    )
-                    .shimmer(color: .white.opacity(0.4))
-                Text("Flank")
-                    .font(.system(size: 36, weight: .bold))
-                Text("V\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "Unknown"))")
-                    .font(.system(size: 13, weight: .semibold))
-                    .opacity(0.70)
-                Spacer()
-                    .frame(height: 40)
-                Text("Made with 🍀 by \nPatryk Radziszewski in 🇮🇪")
-                    .multilineTextAlignment(.center)
-                    .font(.subheadline)
-                Spacer()
-                Text("Data provided by")
-                    .fontWeight(.semibold)
-                    .opacity(0.75)
-                Button {
-                    self.vlrggSite = true
-                } label: {
-                    Image("vlrggLogo")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 70, height: 70)
+            GeometryReader { geometry in
+                ScrollView {
+                    // Fills the sheet, and scrolls once larger text no longer fits.
+                    content
+                        .padding()
+                        .frame(maxWidth: .infinity, minHeight: geometry.size.height)
                 }
+                .scrollBounceBehavior(.basedOnSize)
             }
             .safariView(isPresented: $vlrggSite) {
                 SafariView(
@@ -63,25 +37,57 @@ struct AboutView: View {
                 .preferredControlAccentColor(.accentColor)
                 .dismissButtonStyle(.done)
             }
-            .padding()
             .navigationTitle("About")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button {
+                    Button(role: .close) {
                         dismiss()
-                    } label: {
-                        Image(systemName: "xmark")
-                            .foregroundColor(.black)
-                            .padding(6)
-                            .background(
-                                Circle()
-                                    .fill(.white)
-                            )
                     }
                 }
             }
-            .motionManager(updateInterval: 0.1, disabled: false)
+            .motionManager(updateInterval: 0.1, disabled: reduceMotion)
         }
+    }
+
+    private var content: some View {
+        VStack {
+            Image(decorative: "logo")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 200, height: 200)
+                .clipShape(RoundedRectangle(cornerRadius: 31))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 31)
+                        .inset(by: 0.5)
+                        .stroke(.white, lineWidth: 1)
+                        .opacity(0.15)
+                )
+                .shimmer(isOn: !reduceMotion, color: .white.opacity(0.4))
+            Text("Flank")
+                .font(.largeTitle.bold())
+            Text("V\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "Unknown"))")
+                .font(.footnote.weight(.semibold))
+                .opacity(0.70)
+            Spacer()
+                .frame(height: 40)
+            Text("Made with 🍀 by \nPatryk Radziszewski in 🇮🇪")
+                .font(.subheadline)
+            Spacer()
+            Text("Data provided by")
+                .fontWeight(.semibold)
+                .opacity(0.75)
+            Button {
+                vlrggSite = true
+            } label: {
+                Image("vlrggLogo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 70, height: 70)
+            }
+            .accessibilityLabel("VLR.GG")
+            .accessibilityHint("Opens VLR.GG")
+        }
+        .multilineTextAlignment(.center)
     }
 }
 

@@ -14,6 +14,7 @@ struct HomeView: View {
     @State private var lastTrackedSearchContext = ""
     @AppStorage("matchesFavoritesOnly") private var favoritesOnly = false
     @Environment(\.scenePhase) private var scenePhase
+    @ScaledMetric(relativeTo: .title2) private var tabTitleSize: CGFloat = 24
 
     private var favorites: FavoriteTeamsStore { .shared }
 
@@ -206,8 +207,17 @@ struct HomeView: View {
 
     private var tabSelector: some View {
         HStack(spacing: 15) {
-            tabButton("Upcoming")
-            tabButton("Results")
+            // Stacked once larger text no longer fits side by side.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 15) {
+                    tabButton("Upcoming")
+                    tabButton("Results")
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    tabButton("Upcoming")
+                    tabButton("Results")
+                }
+            }
             Spacer()
             if !favorites.ids.isEmpty {
                 favoritesFilterButton
@@ -224,7 +234,8 @@ struct HomeView: View {
             Analytics.track(.filterChanged(surface: "matches", filter: "list", value: title.lowercased()))
         } label: {
             Text(title)
-                .font(.system(size: 24, weight: .semibold, design: .default))
+                .font(.system(size: tabTitleSize, weight: .semibold))
+                .lineLimit(1)
                 .foregroundStyle(selectedTab == title ? .primary : .secondary)
                 .frame(minHeight: 44)
         }

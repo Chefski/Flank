@@ -16,6 +16,8 @@ struct StatsView: View {
     @State private var selectedRegion: String = "All"
     @State private var selectedTimeRange: String = "30 days"
     @State private var retryToken = 0
+    /// The player whose stats sheet is open; only used for players without a profile.
+    @State private var detailedStat: PlayerStats?
     let regions = ["All", "Americas", "EMEA", "Pacific", "China", "International"]
     let timeRanges = ["30 days", "60 days", "90 days", "all-time"]
 
@@ -123,6 +125,7 @@ struct StatsView: View {
                 }
             }
         }
+        .sheet(item: $detailedStat) { PlayerStatSheet(stat: $0) }
         .task(id: "\(selectedRegion)|\(selectedTimeRange)|\(retryToken)") {
             await fetchStats()
         }
@@ -159,9 +162,11 @@ struct StatsView: View {
                 )
                 .padding(.horizontal)
             }
-            ForEach(statsVM.stats, id: \.identityKey) { stat in
-                PlayerStatTab(stat: stat)
-                    .padding(.horizontal)
+            LazyVStack {
+                ForEach(statsVM.stats) { stat in
+                    PlayerStatTab(stat: stat) { detailedStat = stat }
+                        .padding(.horizontal)
+                }
             }
         }
     }
