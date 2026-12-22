@@ -17,7 +17,6 @@ struct FavoriteTeamButton: View {
         let isFavorite = store.isFavorite(teamID)
         Button {
             store.toggle(teamID: teamID, name: name, logo: logo)
-            Analytics.track(.favoriteTeamChanged(id: String(teamID), isFavorite: !isFavorite))
         } label: {
             Label(
                 isFavorite ? "Remove from Favourites" : "Add to Favourites",
@@ -46,7 +45,7 @@ struct FavoriteTeamsSection: View {
             } else {
                 ForEach(store.teams) { team in
                     NavigationLink {
-                        TeamProfileView(teamID: team.id, name: team.name, logo: team.logo, source: "settings_favorites")
+                        TeamProfileView(teamID: team.id, name: team.name, logo: team.logo)
                     } label: {
                         FavoriteTeamRow(team: team)
                     }
@@ -54,7 +53,6 @@ struct FavoriteTeamsSection: View {
                 .onDelete { offsets in
                     for team in offsets.map({ store.teams[$0] }) {
                         store.setFavorite(false, teamID: team.id, name: team.name, logo: team.logo)
-                        Analytics.track(.favoriteTeamChanged(id: String(team.id), isFavorite: false))
                     }
                 }
             }

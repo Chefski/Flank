@@ -73,7 +73,7 @@ final class EventListStore: ObservableObject {
             return
         } catch {
             guard !Task.isCancelled, request == generation else { return }
-            state = .afterFailure(error, hasContent: !events.isEmpty, surface: "events_\(query.rawValue)")
+            state = .afterFailure(error, hasContent: !events.isEmpty)
         }
     }
 
@@ -187,7 +187,7 @@ final class EventDetailViewModel: ObservableObject {
             return
         } catch {
             guard !Task.isCancelled else { return }
-            detailState = .afterFailure(error, hasContent: detail != nil, surface: "event_detail")
+            detailState = .afterFailure(error, hasContent: detail != nil)
         }
     }
 
@@ -207,7 +207,7 @@ final class EventDetailViewModel: ObservableObject {
             return
         } catch {
             guard !Task.isCancelled else { return }
-            stageStates[slug] = .afterFailure(error, hasContent: stageDetails[slug] != nil, surface: "event_stage")
+            stageStates[slug] = .afterFailure(error, hasContent: stageDetails[slug] != nil)
         }
     }
 
@@ -230,7 +230,7 @@ final class EventDetailViewModel: ObservableObject {
             return
         } catch {
             guard !Task.isCancelled else { return }
-            matchesState = .afterFailure(error, hasContent: !matches.isEmpty, surface: "event_matches")
+            matchesState = .afterFailure(error, hasContent: !matches.isEmpty)
         }
     }
 
@@ -253,7 +253,7 @@ final class EventDetailViewModel: ObservableObject {
             return
         } catch {
             guard !Task.isCancelled else { return }
-            statsState = .afterFailure(error, hasContent: !stats.isEmpty, surface: "event_stats")
+            statsState = .afterFailure(error, hasContent: !stats.isEmpty)
         }
     }
 }

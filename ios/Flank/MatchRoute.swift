@@ -9,20 +9,17 @@ import UIKit
 /// A match to open from outside the app's own lists, such as a tapped reminder.
 struct MatchRoute: Hashable, Sendable {
     let matchID: Int
-    /// Where the request came from, for analytics.
-    let source: String
     /// Tells repeat requests for one match apart, so each brings it back on screen.
     private let requestID = UUID()
 
-    init(matchID: Int, source: String) {
+    init(matchID: Int) {
         self.matchID = matchID
-        self.source = source
     }
 }
 
 /// Opens matches on the Matches tab from anywhere, including before the UI exists.
 ///
-/// Call `open(matchID:source:)`; `ContentView` takes the route and shows it.
+/// Call `open(matchID:)`; `ContentView` takes the route and shows it.
 @MainActor
 @Observable
 final class MatchRouter {
@@ -31,8 +28,8 @@ final class MatchRouter {
     /// Kept until `ContentView` takes it, so a tap that launches the app isn't lost.
     private(set) var pending: MatchRoute?
 
-    func open(matchID: Int, source: String) {
-        pending = MatchRoute(matchID: matchID, source: source)
+    func open(matchID: Int) {
+        pending = MatchRoute(matchID: matchID)
     }
 
     func take() -> MatchRoute? {

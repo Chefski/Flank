@@ -133,6 +133,16 @@ enum VLRAPIError: LocalizedError, Equatable, Sendable {
         }
     }
 
+    /// True only when the device's connection was the problem.
+    var isOffline: Bool {
+        switch self {
+        case .transport(.notConnectedToInternet), .transport(.networkConnectionLost), .transport(.dataNotAllowed):
+            return true
+        default:
+            return false
+        }
+    }
+
     var errorDescription: String? {
         switch self {
         case .invalidURL:

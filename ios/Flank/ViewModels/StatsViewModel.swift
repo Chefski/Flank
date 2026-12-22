@@ -100,7 +100,7 @@ final class ShowStats: ObservableObject {
             return
         } catch {
             guard !Task.isCancelled, request == latestRequest else { return }
-            state = .afterFailure(error, hasContent: !stats.isEmpty, surface: "stats")
+            state = .afterFailure(error, hasContent: !stats.isEmpty)
         }
     }
 }

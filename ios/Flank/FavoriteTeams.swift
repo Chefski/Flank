@@ -617,7 +617,7 @@ final class MatchReminderNotificationDelegate: NSObject, UNUserNotificationCente
                fromUserInfo: response.notification.request.content.userInfo
            ) {
             Task { @MainActor in
-                MatchRouter.shared.open(matchID: matchID, source: "match_reminder")
+                MatchRouter.shared.open(matchID: matchID)
             }
         }
         completionHandler()

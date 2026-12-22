@@ -54,13 +54,6 @@ struct StatsView: View {
                                         Button {
                                             guard selectedRegion != region else { return }
                                             selectedRegion = region
-                                            Analytics.track(
-                                                .filterChanged(
-                                                    surface: "stats",
-                                                    filter: "region",
-                                                    value: regionToCode(region)
-                                                )
-                                            )
                                         } label: {
                                             if selectedRegion == region {
                                                 Label(region, systemImage: "checkmark")
@@ -83,13 +76,6 @@ struct StatsView: View {
                                         Button {
                                             guard selectedTimeRange != range else { return }
                                             selectedTimeRange = range
-                                            Analytics.track(
-                                                .filterChanged(
-                                                    surface: "stats",
-                                                    filter: "time_range",
-                                                    value: timeRangeToAPIValue(range)
-                                                )
-                                            )
                                         } label: {
                                             if selectedTimeRange == range {
                                                 Label(range, systemImage: "checkmark")
@@ -140,7 +126,6 @@ struct StatsView: View {
                     .padding(.top, 50)
             case .failed(let message, let retryable):
                 ListFailureView(title: "Stats unavailable", message: message, retryable: retryable) {
-                    Analytics.track(.retryTapped(surface: "stats"))
                     retryToken += 1
                 }
                 .padding(.top, 30)

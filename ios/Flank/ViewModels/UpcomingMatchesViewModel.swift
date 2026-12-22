@@ -18,30 +18,13 @@ enum ListLoadState: Equatable {
 
     /// The state after a failed load. Content already on screen stays visible with a
     /// notice saying why; otherwise the screen shows an error with an optional retry.
-    ///
-    /// - Parameter previous: The state before this load. The failure is only reported
-    ///   when the state changes into saved or failed, so a poller that keeps failing
-    ///   doesn't send an event per tick.
-    @MainActor
-    static func afterFailure(
-        _ error: Error,
-        hasContent: Bool,
-        surface: String,
-        previous: ListLoadState? = nil
-    ) -> ListLoadState {
+    static func afterFailure(_ error: Error, hasContent: Bool) -> ListLoadState {
         let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-        let category = AnalyticsErrorCategory(error)
+        let apiError = error as? VLRAPIError
         if hasContent {
-            if previous?.isShowingSaved != true {
-                Analytics.track(.offlineCachePresented(surface: surface, category: category))
-            }
-            return .showingSaved(message: message, isOffline: category == .offline)
+            return .showingSaved(message: message, isOffline: apiError?.isOffline ?? false)
         }
-        let retryable = (error as? VLRAPIError)?.isRetryable ?? true
-        if previous?.isFailed != true {
-            Analytics.track(.loadFailed(surface: surface, category: category, retryable: retryable))
-        }
-        return .failed(message: message, retryable: retryable)
+        return .failed(message: message, retryable: apiError?.isRetryable ?? true)
     }
 
     var isShowingSaved: Bool {
@@ -87,13 +70,9 @@ class V3MatchListStore: ObservableObject {
     /// interval from here, so a slow or timed-out request doesn't shorten the gap.
     private(set) var lastFetchFinishedAt: Date?
 
-    /// - Parameters:
-    ///   - isPeriodic: True for a background poll. Only then is a repeat of the same
-    ///     failure kept out of analytics; a user's retry always reports it.
-    ///   - keepingOlderPages: Add new matches on top of the pages already loaded instead
-    ///     of going back to page 1.
-    func fetch(isPeriodic: Bool = false, keepingOlderPages: Bool = false) async {
-        let previous: ListLoadState? = isPeriodic ? state : nil
+    /// - Parameter keepingOlderPages: Add new matches on top of the pages already loaded
+    ///   instead of going back to page 1.
+    func fetch(keepingOlderPages: Bool = false) async {
         // A fetch cancelled mid-flight (e.g. by a scene-phase change) brought no new
         // data, so it must not push the next poll a full interval away.
         defer { if !Task.isCancelled { lastFetchFinishedAt = Date() } }
@@ -123,12 +102,7 @@ class V3MatchListStore: ObservableObject {
             return
         } catch {
             guard !Task.isCancelled, paging.isLatestRefresh(refresh) else { return }
-            state = .afterFailure(
-                error,
-                hasContent: !matches.isEmpty,
-                surface: "matches_\(query.rawValue)",
-                previous: previous
-            )
+            state = .afterFailure(error, hasContent: !matches.isEmpty)
         }
     }
 

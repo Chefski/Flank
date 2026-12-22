@@ -53,6 +53,6 @@ struct RefreshFailure: Equatable, Sendable {
 
     init(_ error: Error) {
         message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-        isOffline = AnalyticsErrorCategory(error) == .offline
+        isOffline = (error as? VLRAPIError)?.isOffline ?? false
     }
 }
