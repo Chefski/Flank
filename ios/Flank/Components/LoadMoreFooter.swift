@@ -48,9 +48,6 @@ struct LoadMoreFooter: View {
             .onAppear {
                 if loadsAutomatically { loadMore(true) }
             }
-            .onChange(of: loadsAutomatically) { _, isOn in
-                if isOn { loadMore(true) }
-            }
         }
     }
 }
