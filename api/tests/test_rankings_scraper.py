@@ -1,5 +1,6 @@
 import httpx
 import pytest
+from fastapi import HTTPException
 from selectolax.lexbor import LexborHTMLParser as HTMLParser
 
 from api.scrapers.rankings import (
@@ -9,6 +10,7 @@ from api.scrapers.rankings import (
     vlr_rankings,
 )
 from utils.cache_manager import cache_manager
+from utils.constants import CACHE_TTL_RANKINGS
 
 RANKINGS_HTML = """
 <html>
@@ -140,6 +142,67 @@ async def test_vlr_rankings_preserves_current_output_shape(monkeypatch):
         "settings=%7B%22dark_mode%22%3A1%7D",
     }
     cache_manager.clear_all()
+
+
+EMPTY_RANKINGS_HTML = "<html><body><h1 class='wf-tmp-h'>Rankings: Europe</h1></body></html>"
+
+
+def _serve_pages(monkeypatch, *pages: str) -> list[str]:
+    """Answer each rankings fetch with the next page; the returned list is what is left."""
+    remaining = list(pages)
+
+    async def fake_fetch_theme_variants(url, *, client=None):
+        response = FakeResponse(200, remaining.pop(0))
+        return response, response
+
+    monkeypatch.setattr("api.scrapers.rankings.fetch_theme_variants", fake_fetch_theme_variants)
+    monkeypatch.setattr("api.scrapers.rankings.get_http_client", lambda: object())
+    return remaining
+
+
+@pytest.fixture
+def clean_cache():
+    cache_manager.clear_all()
+    yield
+    cache_manager.clear_all()
+
+
+@pytest.mark.anyio
+async def test_a_rankings_page_without_teams_is_fetched_again(monkeypatch, clean_cache):
+    _serve_pages(monkeypatch, EMPTY_RANKINGS_HTML, RANKINGS_HTML)
+
+    data = await vlr_rankings("eu")
+
+    assert [row["team"] for row in data["data"]["segments"]] == ["NRG"]
+
+
+@pytest.mark.anyio
+async def test_rankings_without_teams_fail_and_are_not_cached(monkeypatch, clean_cache):
+    _serve_pages(monkeypatch, EMPTY_RANKINGS_HTML, EMPTY_RANKINGS_HTML, RANKINGS_HTML)
+
+    with pytest.raises(HTTPException) as error:
+        await vlr_rankings("eu")
+    assert error.value.status_code == 502
+
+    data = await vlr_rankings("eu")
+    assert [row["team"] for row in data["data"]["segments"]] == ["NRG"]
+
+
+@pytest.mark.anyio
+async def test_rankings_without_teams_do_not_replace_the_last_good_list(monkeypatch, clean_cache):
+    _serve_pages(monkeypatch, RANKINGS_HTML, EMPTY_RANKINGS_HTML, EMPTY_RANKINGS_HTML)
+    good = await vlr_rankings("eu")
+    cache_manager.invalidate(CACHE_TTL_RANKINGS, "rankings", "eu")
+
+    assert await vlr_rankings("eu") == good
+
+
+@pytest.mark.anyio
+async def test_the_split_latin_america_region_may_be_empty(monkeypatch, clean_cache):
+    remaining = _serve_pages(monkeypatch, EMPTY_RANKINGS_HTML, EMPTY_RANKINGS_HTML)
+
+    assert (await vlr_rankings("la"))["data"]["segments"] == []
+    assert len(remaining) == 1  # no second request
 
 
 def test_rankings_helpers_fall_back_to_structured_text_nodes():

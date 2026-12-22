@@ -5,8 +5,11 @@ from utils.constants import CACHE_TTL_RANKINGS, VLR_RANKINGS_URL
 from utils.error_handling import handle_scraper_errors, raise_for_upstream_status, validate_region
 from utils.html_parsers import add_image_variants, parse_html
 from utils.http_client import fetch_theme_variants, get_http_client
-from utils.page_checks import TEAM_LINK, require_anchor, require_readable, require_rows
+from utils.page_checks import TEAM_LINK, reject_page, require_anchor, require_readable, require_rows
 from utils.team_logos import team_logo_store
+
+# vlr.gg split this region into la-n and la-s, so its page has no teams any more.
+_REGIONS_WITHOUT_TEAMS = frozenset({"la"})
 
 
 def _normalize_text(value: str) -> str:
@@ -161,13 +164,21 @@ async def vlr_rankings(region_key):
         url = f"{VLR_RANKINGS_URL}/{region_name}"
 
         client = get_http_client()
-        light_resp, dark_resp = await fetch_theme_variants(url, client=client)
-        status = light_resp.status_code
-        raise_for_upstream_status(status, "rankings")
+        # vlr.gg now and then serves a ranking page with its heading but no teams.
+        # Cached, that blanks the region for an hour, so ask once more and then
+        # fail, which serves the last good list and is never cached.
+        for _ in range(2):
+            light_resp, dark_resp = await fetch_theme_variants(url, client=client)
+            status = light_resp.status_code
+            raise_for_upstream_status(status, "rankings")
 
-        html = parse_html(light_resp.text)
-        require_anchor(html, "rankings", "div.rank-item", "h1.wf-tmp-h")
-        require_rows(html, "rankings", "div.rank-item", TEAM_LINK)
+            html = parse_html(light_resp.text)
+            require_anchor(html, "rankings", "div.rank-item", "h1.wf-tmp-h")
+            require_rows(html, "rankings", "div.rank-item", TEAM_LINK)
+            if html.css_first("div.rank-item") is not None or region_key in _REGIONS_WITHOUT_TEAMS:
+                break
+        else:
+            reject_page("rankings", "div.rank-item")
 
         result = _parse_rankings(html)
         require_readable("rankings", len(result), sum(1 for row in result if row["team"]))
