@@ -369,6 +369,11 @@ async def vlr_match_logs(match_id: str, game_id: str | None = None) -> dict:
         if has_any(html, FORUM_THREAD, NEWS_ARTICLE):
             return upstream_error_payload(404, f"match logs {match_id}")
         require_anchor(html, "match_logs", MATCH_HEADER)
+        # A map without a replay says so (.lg-empty) or loads it later. The other
+        # maps' blocks are on the page too, so only the requested one counts.
+        game = html.css_first(".vm-stats-game.mod-active")
+        if game is not None and "js-lg-lazy" not in (game.attributes.get("class") or ""):
+            require_anchor(game, "match_logs", ".lg-round", ".lg-empty")
         parsed = parse_logs(html)
         segment = {
             "match_id": match_id,

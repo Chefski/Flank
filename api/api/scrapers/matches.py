@@ -85,8 +85,6 @@ def _split_event_context(value: str) -> tuple[str, str]:
 
 
 _HOME_MATCH_ROW = ".js-home-matches-upcoming a.wf-module-item"
-
-
 _HOME_LIVE = ".h-match-eta.mod-live"
 _HOME_UPCOMING = ".h-match-eta.mod-upcoming"
 
@@ -95,15 +93,19 @@ def _home_match_rows(html: HTMLParser, page: str, wanted: str) -> list:
     """Homepage matches with the ``wanted`` status, live or upcoming.
 
     One list holds both and is always there. Finding none of the wanted kind is
-    normal, unless a row is neither: it could be one of them, renamed.
+    normal, unless a row is neither: it could be one of them, renamed. When other
+    rows are readable, one odd row is only logged, not worth losing the rest over.
     """
     require_anchor(html, page, ".js-home-matches-upcoming")
     container = html.css_first(".js-home-matches-upcoming")
     require_rows(container, page, "a.wf-module-item", MATCH_OR_NEWS_LINK)
     rows = html.css(_HOME_MATCH_ROW)
     found = [row for row in rows if has_any(row, wanted)]
-    if not found and not all(has_any(row, _HOME_LIVE, _HOME_UPCOMING) for row in rows):
+    unknown = [row for row in rows if not has_any(row, _HOME_LIVE, _HOME_UPCOMING)]
+    if unknown and not found:
         reject_page(page, wanted)
+    for _row in unknown:
+        log_dropped_row(page, "neither live nor upcoming")
     return found
 
 

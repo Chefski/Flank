@@ -93,9 +93,10 @@ async def test_v3_upcoming_matches(live):
     # The app sorts, groups and sets reminders by the exact start time.
     assert _share(matches, lambda m: m["starts_at"]) >= 0.9, "start times (starts_at) missing"
     starts = [datetime.fromisoformat(m["starts_at"]) for m in matches if m["starts_at"]]
-    # A delayed match keeps its original time, so allow some way into the past.
-    earliest = datetime.now(UTC) - timedelta(hours=12)
-    assert all(start.tzinfo and start > earliest for start in starts), "start times are in the past"
+    assert all(start.tzinfo for start in starts), "start times without a timezone"
+    # A postponed match keeps its original time, so a few may lie in the past.
+    recent = datetime.now(UTC) - timedelta(hours=12)
+    assert _share(starts, lambda start: start > recent) >= 0.9, "start times are in the past"
 
 
 async def test_v3_live_score(live):

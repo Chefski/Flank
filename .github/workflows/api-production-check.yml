@@ -46,7 +46,9 @@ jobs:
           path: api/production-report.json
           retention-days: 7
 
+      # Also when the upload above failed: the report is still on disk.
       - name: Open, update or close the tracking issue
+        if: ${{ !cancelled() }}
         uses: actions/github-script@v9
         with:
           script: |

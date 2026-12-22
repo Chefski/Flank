@@ -23,6 +23,8 @@ from utils.structured_log import log_event
 # Links that only a populated page carries. No real empty page has any, not even
 # in its header, footer or navigation.
 MATCH_OR_NEWS_LINK = re.compile(r"^/\d+/")
+# News links sit next to match links on profile pages; only matches are "a-vs-b".
+MATCH_LINK = re.compile(r"^/\d+/.*-vs-")
 EVENT_LINK = re.compile(r"^/event/\d+")
 TEAM_LINK = re.compile(r"^/team/\d+")
 PLAYER_LINK = re.compile(r"^/player/\d+")

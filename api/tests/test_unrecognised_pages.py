@@ -13,8 +13,9 @@ import re
 import httpx
 import pytest
 
+from tests.test_event_detail_resources import AGENTS_HTML
 from tests.test_match_logs_scraper import LOGS_TAB_HTML
-from tests.test_news_scraper import ARTICLE_HTML
+from tests.test_news_scraper import ARTICLE_HTML, NEWS_HTML
 from tests.test_rankings_scraper import RANKINGS_HTML
 from tests.test_stats_scraper import make_stats_page
 from utils import http_client
@@ -87,6 +88,8 @@ LIVE_EVENTS = HOME.replace(
   <div class="wf-module wf-card mod-sidebar"><a class="event-item" href="/event/7/cup">
     <div class="event-item-name">Cup</div></a></div>""",
 )
+# vlr.gg no longer renders this control.
+AGENTS = AGENTS_HTML.replace('<input type="hidden" name="exclude" value="552">', "")
 EVENT = "event_unstarted"
 
 # (route, a page it accepts). The accepted page is a real empty one where vlr.gg
@@ -107,6 +110,7 @@ ROUTES = [
     ("/v3/events/3163/matches", empty_page("event_matches_none")),
     ("/v3/events/3163/stats", empty_page("event_stats_none")),
     ("/v2/event/3163/agents", empty_page("event_agents_none")),
+    ("/v2/event/9/agents", AGENTS),
     ("/v2/event/3163/news", empty_page("event_news_none")),
     ("/v2/event/3163/pickem", empty_page("event_pickem_none")),
     ("/v3/news?page=500", empty_page("news_past_end")),
@@ -267,6 +271,15 @@ async def test_real_stats_page_without_players_is_good_data(upstream):
         ("/v3/matches?q=upcoming", HOME.replace("h-match-eta", "h-eta")),
         ("/v3/matches?q=live_score", HOME.replace("wf-module-item", "n-item")),
         ("/v3/matches?q=upcoming", HOME.replace("/501/", "/game/")),
+        ("/v2/event/9/agents", AGENTS.replace("pr-global-row", "n-row")),
+        ("/v2/event/9/agents", AGENTS.replace("pr-matrix-row", "n-row")),
+        ("/v2/event/9/agents?exclude=552", AGENTS),
+        ("/v2/event/3163/pickem", empty_page("event_unstarted")),
+        ("/v2/team/10/schedule", TEAM + '<a href="/9/a-vs-b-cup">x</a>'),
+        ("/v2/team/10/schedule", TEAM + '<a class="wf-card m-item" href="/game/a-vs-b">x</a>'),
+        ("/v2/player/20/matches", '<div class="player-header"></div>' + "x" * 120),
+        ("/v2/match/501/logs?game_id=285688", LOGS_TAB_HTML.replace("lg-round", "n-round")),
+        ("/v3/news", NEWS_HTML.replace("Article title", "")),
         ("/v3/matches?q=live_score", MIXED_HOME.replace("/500/", "/game/")),
         ("/v3/events?q=live", LIVE_EVENTS.replace("wf-module wf-card mod-sidebar", "n-card", 1)),
         ("/v3/events?q=live", LIVE_EVENTS.replace('class="event-item" href="/event/7', 'class="n-item" href="/event/7')),
@@ -351,6 +364,23 @@ async def test_a_page_with_only_live_or_only_upcoming_matches_is_good_data(async
 async def test_live_events_are_read_from_their_own_section(async_client, upstream):
     upstream.page = LIVE_EVENTS
     assert [event["id"] for event in (await async_client.get("/v3/events?q=live")).json()["data"]] == [7]
+
+
+async def test_team_news_without_matches_is_an_empty_schedule(async_client, upstream):
+    upstream.page = TEAM + '<a class="wf-module-item" href="/9/alpha-signs-ace">News</a>'
+    response = await async_client.get("/v2/team/10/schedule")
+    assert response.status_code == 200
+    assert response.json()["data"]["segments"] == []
+
+
+async def test_one_odd_homepage_row_is_logged_and_the_rest_is_served(async_client, upstream, caplog):
+    upstream.page = MIXED_HOME.replace("mod-live", "mod-postponed")
+    response = await async_client.get("/v3/matches?q=upcoming")
+
+    assert [match["id"] for match in response.json()["data"]] == [501]
+    assert events(caplog) == [
+        {"event": "dropped_row", "resource": "upcoming", "reason": "neither live nor upcoming"}
+    ]
 
 
 # --- logging -----------------------------------------------------------------

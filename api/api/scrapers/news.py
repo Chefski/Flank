@@ -347,7 +347,7 @@ async def vlr_news(page: int = 1):
                 result.append(parsed)
             else:
                 log_dropped_row("news", "no article id")
-        require_readable("news", len(items), len(result))
+        require_readable("news", len(items), sum(1 for article in result if article["title"]))
 
         data = {
             "data": {

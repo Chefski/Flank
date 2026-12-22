@@ -163,7 +163,7 @@ LOGS_TAB_HTML = f"""
 # No replay markup: a match whose logs tab has no data for the requested game.
 LOGS_TAB_EMPTY_HTML = """
 <html><body><div class="match-header-vs"></div><div class="vm-stats mod-tab-logs"><div class="vm-stats-container">
-  <div class="vm-stats-game mod-active" data-game-id="285690"></div>
+  <div class="vm-stats-game mod-active" data-game-id="285690"><div class="lg-empty">2D replay for this match is not available yet</div></div>
 </div></div></body></html>
 """
 

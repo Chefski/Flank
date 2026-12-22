@@ -540,7 +540,7 @@ async def vlr_player_matches(player_id: str, page: int = 1) -> dict:
             )
 
         html = parse_html(resp.text)
-        require_anchor(html, "player_matches", ".player-header")
+        require_anchor(html, "player_matches", ".player-header h1.wf-title")
         require_rows(html, "player_matches", "a.wf-card.m-item", MATCH_OR_NEWS_LINK)
 
         matches: list[dict] = []

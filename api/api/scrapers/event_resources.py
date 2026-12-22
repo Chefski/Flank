@@ -42,6 +42,7 @@ from utils.html_parsers import (
 from utils.http_client import fetch_with_retries, get_http_client
 from utils.page_checks import (
     MATCH_OR_NEWS_LINK,
+    reject_page,
     require_anchor,
     require_readable,
     require_rows,
@@ -493,18 +494,30 @@ async def vlr_event_agents(event_id: str, exclude: str | None = None) -> dict:
         status, html = await _fetch_event_resource(url, f"event agents {event_id}", "event_agents")
         if not _has_no_stats(html):
             require_anchor(html, "event_agents", "table.wf-table.mod-pr-global", ".pr-matrix-map")
-            _raise_filter_mismatch(
-                "agents",
-                _event_filter_mismatches(html, {"exclude": exclude}),
-            )
+            # vlr.gg replaced this control with stage checkboxes. Without it an
+            # exclusion cannot be confirmed, so asking for one still fails; asking
+            # for none leaves nothing to confirm.
+            if exclude or _echoed_filter(html, "exclude") is not None:
+                _raise_filter_mismatch(
+                    "agents",
+                    _event_filter_mismatches(html, {"exclude": exclude}),
+                )
+        pick_rates = _parse_agent_pick_rates(html)
+        compositions = _parse_agent_compositions(html)
+        if html.css_first("table.wf-table.mod-pr-global") is not None and not pick_rates:
+            reject_page("event_agents", "tr.pr-global-row")
+        if html.css_first(".pr-matrix-map") is not None and not any(
+            item["teams"] for item in compositions
+        ):
+            reject_page("event_agents", "tr.pr-matrix-row")
         return {
             "data": {
                 "status": status,
                 "event_id": event_id,
                 "filters": {"exclude": exclude},
                 "stages": _parse_stage_filters(html),
-                "pick_rates": _parse_agent_pick_rates(html),
-                "compositions": _parse_agent_compositions(html),
+                "pick_rates": pick_rates,
+                "compositions": compositions,
             }
         }
 
@@ -547,6 +560,10 @@ async def vlr_event_pickem(event_id: str) -> dict:
     async def build():
         url = f"{VLR_BASE_URL}/event/pickem/{event_id}/"
         status, html = await _fetch_event_resource(url, f"event pickem {event_id}", "event_pickem")
+        # The leaderboard is there even for an event without any picks to make.
+        require_anchor(
+            html, "event_pickem", ".pickem-subseries-container", ".event-sidebar.mod-leaderboard"
+        )
         return {
             "data": {
                 "status": status,

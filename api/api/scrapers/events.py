@@ -72,7 +72,8 @@ def _parse_event_section(html, label_class: str) -> list:
             continue
         require_rows(section, "events", "a.event-item", EVENT_LINK)
         events.extend(_parse_event_cards(section))
-    require_readable("events", len(events), sum(1 for event in events if event["event_id"]))
+    readable = sum(1 for event in events if event["event_id"] and event["title"])
+    require_readable("events", len(events), readable)
     return events
 
 

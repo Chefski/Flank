@@ -28,6 +28,7 @@ from utils.error_handling import handle_scraper_errors
 from utils.html_parsers import add_image_variants, find_elements_by_selectors, parse_html
 from utils.http_client import fetch_theme_variants, fetch_with_retries, get_http_client
 from utils.page_checks import (
+    MATCH_LINK,
     MATCH_OR_NEWS_LINK,
     PLAYER_LINK,
     has_links,
@@ -436,11 +437,16 @@ async def vlr_team_schedule(team_id: str) -> dict:
             content = html.css_first(".col.mod-1") or html.css_first(".col")
             if content:
                 items = content.css("a[href*='/match/']")
+        if not items and has_links(html, MATCH_LINK):
+            reject_page("team_schedule", "a.m-item")
 
         for item in items:
             parsed = _parse_team_fixture(item)
             if parsed is not None:
                 fixtures.append(parsed)
+        require_readable(
+            "team_schedule", len(items), sum(1 for fixture in fixtures if fixture["match_id"])
+        )
 
         return {"data": {"status": status, "segments": fixtures}}
 
