@@ -179,18 +179,35 @@ struct EventDetailView: View {
         selectedStage ?? viewModel.defaultStageSlug
     }
 
+    /// The current stage's slug, which is also its ID; empty while there isn't one.
+    private var stageSelection: Binding<String> {
+        Binding {
+            currentStageSlug ?? ""
+        } set: { slug in
+            selectedStage = slug == viewModel.defaultStageSlug ? nil : slug
+        }
+    }
+
     @ViewBuilder
     private func stagesSection(_ detail: V3EventDetail) -> some View {
         let stages = detail.stages
         if stages.count > 1 {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(stages) { stage in
-                        stageChip(stage)
+            ChipPicker(
+                "Event stage",
+                options: stages,
+                selection: stageSelection,
+                horizontalMargin: 0,
+                isEnabled: { $0.slug != nil }
+            ) { stage in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(stage.name)
+                    if let dates = stage.dateText?.nilIfBlank {
+                        Text(dates)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
-            .scrollClipDisabled()
         }
 
         if let selectedStage, selectedStage != viewModel.defaultStageSlug {
@@ -216,34 +233,6 @@ struct EventDetailView: View {
         } else {
             EventStageContent(detail: detail)
         }
-    }
-
-    private func stageChip(_ stage: V3EventStage) -> some View {
-        let isSelected = stage.slug != nil && stage.slug == currentStageSlug
-        return Button {
-            guard let slug = stage.slug, slug != currentStageSlug else { return }
-            selectedStage = slug == viewModel.defaultStageSlug ? nil : slug
-        } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(stage.name)
-                    .font(.subheadline.weight(.semibold))
-                if let dates = stage.dateText?.nilIfBlank {
-                    Text(dates)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .frame(minHeight: 44)
-        }
-        .buttonStyle(.plain)
-        .glassEffect(
-            .regular.tint(isSelected ? Color.accentColor.opacity(0.25) : nil).interactive(),
-            in: .capsule
-        )
-        .disabled(stage.slug == nil)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

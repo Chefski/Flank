@@ -289,57 +289,19 @@ final class TeamSectionsViewModel: ObservableObject {
 
 struct TeamSectionPicker: View {
     @Binding var selection: TeamProfileSection
-    @Namespace private var namespace
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(TeamProfileSection.allCases) { section in
-                    chip(for: section)
-                }
-            }
+        ChipPicker(
+            "Team profile section",
+            options: TeamProfileSection.allCases,
+            selection: $selection
+        ) { section in
+            Text(section.rawValue)
         }
-        .contentMargins(.horizontal, 16, for: .scrollContent)
         .padding(.top, 12)
         .padding(.bottom, 8)
         // Opaque so content scrolling under the pinned chips doesn't show through.
         .background(Color(uiColor: .systemGroupedBackground))
-        .sensoryFeedback(.selection, trigger: selection)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Team profile section")
-    }
-
-    private func chip(for section: TeamProfileSection) -> some View {
-        let isSelected = selection == section
-        return Button {
-            guard !isSelected else { return }
-            if reduceMotion {
-                selection = section
-            } else {
-                withAnimation(.snappy(duration: 0.3)) { selection = section }
-            }
-        } label: {
-            Text(section.rawValue)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(isSelected ? Color(uiColor: .systemBackground) : .primary)
-                .padding(.horizontal, 16)
-                .frame(minHeight: 36)
-                .background {
-                    if isSelected {
-                        Capsule()
-                            .fill(.primary)
-                            .matchedGeometryEffect(id: "selectedTeamSection", in: namespace)
-                    } else {
-                        Capsule()
-                            .fill(Color(uiColor: .secondarySystemGroupedBackground))
-                    }
-                }
-                .frame(minHeight: 44)
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

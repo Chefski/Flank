@@ -16,7 +16,6 @@ struct RankingsView: View {
         let id: String
         let name: String
         let image: String
-        let color: Color
     }
 
     @StateObject var rankings = ShowRankings()
@@ -36,66 +35,42 @@ struct RankingsView: View {
     }
     
     private let regionOptions = [
-        RegionOption(id: "na", name: "North America", image: "NA", color: Color(red: 0.05, green: 0.7, blue: 0.59)),
-        RegionOption(id: "eu", name: "Europe", image: "EU", color: Color(red: 0.83, green: 1, blue: 0.12)),
-        RegionOption(id: "br", name: "Brazil", image: "AMER", color: Color(red: 1, green: 0.34, blue: 0.05)),
-        RegionOption(id: "ap", name: "Asia-Pacific", image: "AP", color: Color(red: 0, green: 0.82, blue: 0.84)),
-        RegionOption(id: "la-s", name: "LA South", image: "AMER", color: Color(red: 1, green: 0.34, blue: 0.05)),
-        RegionOption(id: "kr", name: "Korea", image: "AP", color: Color(red: 0, green: 0.82, blue: 0.84)),
-        RegionOption(id: "cn", name: "China", image: "CN", color: Color(red: 0.91, green: 0.19, blue: 0.34)),
-        RegionOption(id: "gc", name: "Game Changers", image: "GC", color: Color(red: 0.88, green: 0.59, blue: 0)),
-        RegionOption(id: "la-n", name: "LA North", image: "LA", color: Color(red: 0.05, green: 0.7, blue: 0.59)),
-        RegionOption(id: "mn", name: "Mena", image: "MN", color: Color(red: 1, green: 0.75, blue: 0.24))
+        RegionOption(id: "na", name: "North America", image: "NA"),
+        RegionOption(id: "eu", name: "Europe", image: "EU"),
+        RegionOption(id: "br", name: "Brazil", image: "AMER"),
+        RegionOption(id: "ap", name: "Asia-Pacific", image: "AP"),
+        RegionOption(id: "la-s", name: "LA South", image: "AMER"),
+        RegionOption(id: "kr", name: "Korea", image: "AP"),
+        RegionOption(id: "cn", name: "China", image: "CN"),
+        RegionOption(id: "gc", name: "Game Changers", image: "GC"),
+        RegionOption(id: "la-n", name: "LA North", image: "LA"),
+        RegionOption(id: "mn", name: "Mena", image: "MN")
     ]
 
     var body: some View {
         VStack(spacing: 0) {
             if showingRegionPicker {
-                ZStack {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        GlassEffectContainer(spacing: 8) {
-                            HStack(spacing: 8) {
-                                ForEach(regionOptions) { region in
-                                    Button {
-                                        guard selectedRegion != region.id else { return }
-                                        selectedRegion = region.id
-                                    } label: {
-                                        HStack {
-                                            Image(decorative: region.image)
-                                                .resizable()
-                                                .aspectRatio(contentMode: .fill)
-                                                .frame(width: 23, height: 23)
-                                                .clipped()
-                                            Text(region.name)
-                                                .font(.headline)
-                                                .foregroundStyle(.primary)
-                                        }
-                                        .padding(.horizontal, 21)
-                                        .padding(.vertical, 10)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityAddTraits(selectedRegion == region.id ? .isSelected : [])
-                                    .glassEffect(
-                                        .regular
-                                            .tint(selectedRegion == region.id ? region.color.opacity(0.25) : nil)
-                                            .interactive(),
-                                        in: .capsule
-                                    )
-                                    .animation(.easeInOut(duration: 0.3), value: selectedRegion)
-                                }
-                            }
-                            .padding(.horizontal)
-                            .padding(.vertical, 8)
-                        }
+                ChipPicker(
+                    "Region",
+                    options: regionOptions,
+                    selection: $selectedRegion,
+                    chipFill: Color(uiColor: .secondarySystemBackground)
+                ) { region in
+                    HStack(spacing: 8) {
+                        Image(decorative: region.image)
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                            .frame(width: 20, height: 20)
+                            .clipped()
+                        Text(region.name)
                     }
-                    .padding(.vertical, -8)
-                    .transition(
-                        .asymmetric(
-                            insertion: .push(from: .top),
-                            removal: .push(from: .bottom)
-                        )
-                    )
                 }
+                .transition(
+                    .asymmetric(
+                        insertion: .push(from: .top),
+                        removal: .push(from: .bottom)
+                    )
+                )
             }
             
             ScrollViewReader { scrollProxy in

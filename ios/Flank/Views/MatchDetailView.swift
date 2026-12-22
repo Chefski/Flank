@@ -172,8 +172,6 @@ struct MatchDetailView: View {
     @State private var calendarAlertMessage = ""
     @State private var heroHeight: CGFloat = 0
     @State private var isSectionPickerPinned = false
-    @Namespace private var sectionNamespace
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
 
     /// Restarts the auto-refresh loop when the match's status changes or the app
@@ -394,53 +392,17 @@ struct MatchDetailView: View {
     }
 
     private func sectionPicker(for detail: V3MatchDetail) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            sectionButtons(for: detail)
+        ChipPicker(
+            "Match detail section",
+            options: availableSections(for: detail),
+            selection: $selectedSection
+        ) { section in
+            Text(section.rawValue)
         }
-        .contentMargins(.horizontal, 16, for: .scrollContent)
         .padding(.top, 12)
         .padding(.bottom, 8)
         // Opaque so content scrolling under the pinned chips doesn't show through.
         .background(Color(uiColor: .systemGroupedBackground))
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Match detail section")
-    }
-
-    private func sectionButtons(for detail: V3MatchDetail) -> some View {
-        HStack(spacing: 8) {
-            ForEach(availableSections(for: detail)) { section in
-                let isSelected = selectedSection == section
-                Button {
-                    guard !isSelected else { return }
-                    if reduceMotion {
-                        selectedSection = section
-                    } else {
-                        withAnimation(.snappy(duration: 0.3)) { selectedSection = section }
-                    }
-                } label: {
-                    Text(section.rawValue)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(isSelected ? Color(uiColor: .systemBackground) : .primary)
-                        .padding(.horizontal, 16)
-                        .frame(minHeight: 36)
-                        .background {
-                            if isSelected {
-                                Capsule()
-                                    .fill(.primary)
-                                    .matchedGeometryEffect(id: "selectedSection", in: sectionNamespace)
-                            } else {
-                                Capsule()
-                                    .fill(Color(uiColor: .secondarySystemGroupedBackground))
-                            }
-                        }
-                        .frame(minHeight: 44)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
-            }
-        }
-        .sensoryFeedback(.selection, trigger: selectedSection)
     }
 
     @ViewBuilder
