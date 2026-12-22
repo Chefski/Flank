@@ -65,6 +65,7 @@ from utils.constants import (
     CACHE_TTL_RANKINGS,
     CACHE_TTL_RESULTS,
     CACHE_TTL_SEARCH,
+    CACHE_TTL_SETTLED,
     CACHE_TTL_STATS,
     CACHE_TTL_TEAM,
     CACHE_TTL_TEAM_MATCHES,
@@ -185,7 +186,8 @@ def route_ttl(path: str, query_string: str) -> int | None:
         if not rest:
             return _MATCH_LIST_TTLS.get(_first(query, "q"))
         if rest[-1] == "logs":
-            return CACHE_TTL_MATCH_DETAIL
+            # A verified replay; the scraper caps every other one.
+            return CACHE_TTL_SETTLED
         if rest[-1] == "details" or (head == "matches" and len(rest) == 1):
             return MATCH_DETAIL
         return None

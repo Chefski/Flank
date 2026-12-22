@@ -368,7 +368,7 @@ GET /v2/match/773435/details?include=bogus
 </details>
 
 ### `GET /v2/match/logs`
-**Params:** `match_id` (required), `game_id` (optional — defaults to the match's first played map), `include` (optional — `map`, `teams`, `rounds`) | **Cache:** 5 min
+**Params:** `match_id` (required), `game_id` (optional — defaults to the match's first played map), `include` (optional — `map`, `teams`, `rounds`) | **Cache:** 24 hours once the match is final and the replay is verified complete, 5 min once the map is over, 30 s before that or while there is no replay data
 
 `include` is an allowlist; `match_id` and `game_id` are always kept, and omitting it returns the full payload.
 
@@ -1692,6 +1692,10 @@ V2 endpoints use an in-memory TTL cache to reduce load on vlr.gg. Cache duration
 | Team roster | 30 minutes |
 | Rankings | 1 hour |
 | Team transactions | 1 hour |
+| Match detail (final) | 1 hour |
+| Replay, map in progress or no replay data | 30 seconds |
+| Replay, map over but not verified complete | 5 minutes |
+| Replay, verified complete | 24 hours |
 
 Original endpoints share the same in-memory TTL cache as their V2 counterparts, so the same scrape is never repeated across the two versions. `/health` is the exception: it is never cached, since it only reports in-process state.
 

@@ -1046,8 +1046,24 @@ V2 endpoints use an in-memory TTL cache to reduce load on vlr.gg. Cache duration
 | Team profile | 30 minutes |
 | Rankings | 1 hour |
 | Team transactions | 1 hour |
+| Match detail (final) | 1 hour |
+| Replay, map in progress or no replay data | 30 seconds |
+| Replay, map over but not verified complete | 5 minutes |
+| Replay, verified complete | 24 hours |
 
 Original endpoints share the same scraper caches.
+
+Below those, two bounded stores (32 MB each) avoid repeat requests to vlr.gg:
+
+- **Shared pages** (`utils/shared_pages.py`): live scores, logo enrichment, match
+  detail and replays share one fetch of a match page, for 20 seconds while the match
+  is live, 5 minutes once it is final and 1 minute when it is over an hour away. A
+  live detail built from a reused page is cached for that much less, so it never gets
+  older than 30 seconds. The homepage (30 seconds, never reused for live scores) and
+  the team page (1 minute) are shared the same way.
+- **Settled data** (`utils/settled_store.py`): a finished map's performance and economy
+  tabs and its replay are kept for 24 hours once the match is final and they are
+  verified complete. The match page itself still refreshes hourly, so VODs appear.
 
 ### Shared-cache (CDN) headers
 
@@ -1081,7 +1097,8 @@ vlr.gg's list pages carry no team logos, so `/v3/matches` and
 scrapes. Missing entries are filled by fetching at most 10 match pages per
 request (4 at a time across all requests, waiting at most 2.5 s). A list that
 still has gaps is edge-cached for 15 seconds instead of its usual TTL, so it fills
-in after a request or two. See `utils/team_logos.py` and
+in after a request or two. A team whose match page shows no logo is not a gap and
+is checked again after 6 hours; a match page that failed is retried after 10 minutes. See `utils/team_logos.py` and
 `api/team_logo_enrichment.py`.
 
 ## Installation

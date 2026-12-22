@@ -386,7 +386,7 @@ async def test_empty_replay_is_cached_briefly(monkeypatch):
 
 
 @pytest.mark.anyio
-async def test_replay_of_a_finished_match_keeps_the_full_ttl(monkeypatch):
+async def test_unverified_replay_of_a_finished_match_is_kept_for_minutes_only(monkeypatch):
     cache_manager.clear_all()
     calls = _patch_fetch(monkeypatch, {LOGS_URL: FakeResponse(200, LOGS_TAB_FINAL_HTML)})
 
@@ -396,7 +396,8 @@ async def test_replay_of_a_finished_match_keeps_the_full_ttl(monkeypatch):
     assert again is data
     assert calls == [LOGS_URL]
     assert cache_manager.get(CACHE_TTL_MATCH_DETAIL, *LOGS_KEY) is data
-    assert hints == {} and again_hints == {}
+    # Two rounds of a final match cannot be the whole replay, so no day-long edge copy.
+    assert hints == again_hints == {"cap": CACHE_TTL_MATCH_DETAIL}
     cache_manager.clear_all()
 
 

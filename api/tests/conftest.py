@@ -38,6 +38,19 @@ def _fresh_upstream_guard(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_shared_pages():
+    """No upstream page or settled data carries over from another test."""
+    from utils.settled_store import settled_store
+    from utils.shared_pages import shared_pages
+
+    shared_pages.clear()
+    settled_store.clear()
+    yield
+    shared_pages.clear()
+    settled_store.clear()
+
+
+@pytest.fixture(autouse=True)
 def _offline_logo_enrichment(monkeypatch):
     """Keep list-logo enrichment from reaching vlr.gg in tests.
 

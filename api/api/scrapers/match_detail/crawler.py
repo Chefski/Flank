@@ -7,6 +7,7 @@ fetches performance and economy tabs for enriched per-map data.
 import asyncio
 import copy
 import logging
+import math
 
 from utils.cache_headers import cap_edge_ttl
 from utils.cache_manager import cache_manager
@@ -16,15 +17,19 @@ from utils.constants import (
     CACHE_TTL_MATCH_DETAIL_LIVE,
     MATCH_DETAIL_TAB_FETCH_CONCURRENCY,
     MATCH_DETAIL_TAB_FETCH_TIMEOUT,
+    STALE_FALLBACK_TTL,
     VLR_BASE_URL,
 )
 from utils.error_handling import handle_scraper_errors, upstream_error_payload
 from utils.html_parsers import HTMLParser, add_image_variants, parse_html
 from utils.http_client import fetch_theme_variants, fetch_with_retries, get_http_client
 from utils.page_checks import FORUM_THREAD, MATCH_HEADER, NEWS_ARTICLE, has_any, require_anchor
+from utils.settled_store import settled_store
+from utils.shared_pages import shared_pages
 from utils.structured_log import log_event
 from utils.team_logos import team_logo_store
 
+from .page import get_match_page, is_final
 from .parsers import (
     _is_live,
     _parse_advanced_stats,
@@ -48,9 +53,20 @@ _MATCH_DETAIL_TTLS = (
 )
 
 
-# Parsed performance/economy tabs of a map that has finished never change, so
-# a live match only re-fetches the tabs of the map still being played.
+# Tabs of a map that has finished while its match has not, or that could not be
+# verified complete, are reused for this long, so a live match only re-fetches
+# the tabs of the map still being played. Verified ones go to ``settled_store``.
 CACHE_TTL_FINISHED_MAP_TAB = CACHE_TTL_MATCH_DETAIL_FINAL
+
+
+def _deadline_key(detail_key: tuple) -> tuple:
+    """Where the time a cached detail stops being fresh is kept."""
+    return ("fresh_until", *detail_key)
+
+
+def _good_since_key(detail_key: tuple) -> tuple:
+    """Where the time a last good detail was scraped is kept."""
+    return ("good_since", *detail_key)
 
 
 def _tab_cache_key(match_id: str, game_id: str, tab: str) -> tuple:
@@ -70,6 +86,126 @@ def _tab_has_data(tab: str, parsed) -> bool:
     if tab == "performance":
         return bool(parsed["kill_matrix"] or parsed["advanced_stats"])
     return bool(parsed)
+
+
+def _performance_is_complete(parsed: dict, map_data: dict) -> bool:
+    """True when the kill matrix adds up to the scoreboard for all ten players."""
+    scoreboard = {name: player.get("kills") for name, player in _player_lookup(map_data).items()}
+    totals: dict[str, int] = {}
+    pairs = {
+        (row["player"].casefold(), matchup["opponent"].casefold())
+        for row in parsed["kill_matrix"]
+        for matchup in row["matchups"]
+    }
+    # Five players, each against the same five opponents.
+    if len(pairs) != 25 or len({a for a, _ in pairs}) != 5 or len({b for _, b in pairs}) != 5:
+        return False
+    for row in parsed["kill_matrix"]:
+        for matchup in row["matchups"]:
+            # A row holds one team's kills; the deaths are the other team's kills.
+            for name, value in (
+                (row["player"], matchup["kills"]),
+                (matchup["opponent"], matchup["deaths"]),
+            ):
+                if not value.isdigit():
+                    return False
+                totals[name.casefold()] = totals.get(name.casefold(), 0) + int(value)
+    rated = {
+        row["player"].casefold()
+        for row in parsed["advanced_stats"]
+        if all(str(row.get(label, "")).isdigit() for label in ("ECON", "PL", "DE"))
+    }
+    return (
+        len(scoreboard) == 10
+        and {name: str(total) for name, total in totals.items()} == scoreboard
+        and rated == set(scoreboard)
+    )
+
+
+def _economy_is_complete(rows: list[dict], map_data: dict) -> bool:
+    """True when the buy table accounts for every round of the map.
+
+    Each round is one of the two pistols, a conversion, a bonus or a buy against
+    a buy. The first three are listed for the team that earned the attempt, the
+    buys for both teams.
+    """
+    if len(rows) != 2:
+        return False
+
+    def tally(value: str) -> tuple[int, int]:
+        won, _, played = value.partition("/")
+        return (int(won), int(played)) if won.isdigit() and played.isdigit() else (0, 0)
+
+    try:
+        rounds = sum(int(value) for value in map_data["score"].values())
+    except (TypeError, ValueError):
+        return False
+    pistols = [tally(row.get("Pistol", "")) for row in rows]
+    if [played for _, played in pistols] != [2, 2] or sum(won for won, _ in pistols) != 2:
+        return False
+    earned = sum(tally(row.get(label, ""))[1] for row in rows for label in ("Conv.", "Bonus"))
+    return all(
+        2 + earned + sum(tally(value)[1] for key, value in row.items() if ": vs. " in key) == rounds
+        for row in rows
+    )
+
+
+def _tab_is_settled(tab: str, tab_html: HTMLParser, parsed, map_data: dict) -> bool:
+    """True when a finished map's tab is complete and its match is over.
+
+    The tab page must show the requested game under a final header, and its
+    figures must agree with the map's scoreboard on the match page.
+    """
+    active = tab_html.css_first(".vm-stats-game.mod-active")
+    if active is None or active.attributes.get("data-game-id") != map_data["game_id"]:
+        return False
+    if not is_final(tab_html):
+        return False
+    check = _performance_is_complete if tab == "performance" else _economy_is_complete
+    return check(parsed, map_data)
+
+
+def _reusable_tab(match_id: str, game_id: str, tab: str):
+    """An own copy of a finished map's parsed tab, or None if it must be fetched."""
+    key = _tab_cache_key(match_id, game_id, tab)
+    settled = settled_store.get(*key)
+    if settled is not None:
+        return settled
+    # Enrichment mutates rows; keep the cached copy clean.
+    return copy.deepcopy(cache_manager.get(CACHE_TTL_FINISHED_MAP_TAB, *key))
+
+
+def _keep_tab(match_id: str, map_data: dict, tab: str, tab_html: HTMLParser, parsed) -> None:
+    """Remember a finished map's parsed tab for as long as it can be trusted."""
+    key = _tab_cache_key(match_id, map_data["game_id"], tab)
+    if _tab_is_settled(tab, tab_html, parsed, map_data) and settled_store.set(parsed, *key):
+        return
+    if _tab_has_data(tab, parsed):
+        cache_manager.set(CACHE_TTL_FINISHED_MAP_TAB, copy.deepcopy(parsed), *key)
+
+
+def _without_tabs(detail: dict) -> dict:
+    """The light payload contained in a full one, as an independent copy."""
+    segment = detail["data"]["segments"][0]
+    game_ids = [entry["game_id"] for entry in segment["economy_by_map"]]
+    light = {
+        **segment,
+        "maps": [
+            {**game, "performance": {"kill_matrix": [], "advanced_stats": []}, "economy": []}
+            for game in segment["maps"]
+        ],
+        "performance": {
+            "kill_matrix": [],
+            "advanced_stats": [],
+            "by_map": [
+                {"game_id": game_id, "kill_matrix": [], "advanced_stats": []}
+                for game_id in game_ids
+            ],
+        },
+        "economy": [],
+        "economy_by_map": [{"game_id": game_id, "rows": []} for game_id in game_ids],
+    }
+    return copy.deepcopy({"data": {**detail["data"], "segments": [light]}})
 
 
 def _extract_game_ids(html: HTMLParser) -> list[str]:
@@ -169,36 +305,60 @@ async def vlr_match_detail(match_id: str, light: bool = False) -> dict:
     """
     Scrape a single VLR.GG match page and return structured match data.
 
-    Fetches the base page, then concurrently fetches the performance and
-    economy tabs for every started game; tabs of maps that have finished are
-    reused from a per-map cache. Cache TTL is 30 s for live matches, 1 h for
-    final ones and 300 s otherwise. A payload missing any tab (fetch failed,
+    Reads the base page (shared with live scores and logo enrichment), then
+    concurrently fetches the performance and economy tabs for every started
+    game. Tabs of a finished map are reused: for a day once the match is over and
+    they are verified complete, for up to an hour otherwise. Cache TTL is 30 s
+    for live matches (less when the page was reused), 1 h for final ones, so VODs
+    still appear, and 300 s otherwise. A payload missing any tab (fetch failed,
     host cooling down) is cached for 30 s at most, at the edge too, and never
     replaces a complete last-good payload. With ``light`` the per-map tabs are
     skipped (upcoming matches have no stats yet), leaving header, teams, maps
-    and head-to-head at roughly one request instead of one per game per tab.
+    and head-to-head at roughly one request instead of one per game per tab;
+    a cached full detail of a live or final match answers it without any.
     """
     base_url = f"{VLR_BASE_URL}/{match_id}"
     cache_key = ("match_detail", match_id, bool(light))
 
-    def cached_detail():
-        for ttl in _MATCH_DETAIL_TTLS:
-            cached = cache_manager.get(ttl, *cache_key)
-            if cached is not None:
-                return cached
+    full_key = ("match_detail", match_id, False)
+
+    def remaining(key, ttl) -> float:
+        """Seconds the detail in the ``ttl`` cache is still fresh for."""
+        deadline = cache_manager.get(ttl, *_deadline_key(key))
+        return 0.0 if deadline is None else deadline - shared_pages.now()
+
+    def cached_detail(key=cache_key, ttls=_MATCH_DETAIL_TTLS):
+        for ttl in ttls:
+            cached = cache_manager.get(ttl, *key)
+            if cached is None:
+                continue
+            if ttl == CACHE_TTL_MATCH_DETAIL_LIVE and remaining(key, ttl) <= 0:
+                continue
+            return cached
         return None
 
     def respond(result):
         # The edge never keeps a payload longer than this process does (a
-        # partial final match sits in the 30 s cache, not the 1 h one).
+        # partial final match sits in the 30 s cache, not the 1 h one), and a
+        # live one only for what is left of its 30 s.
         ttl = cache_manager.cached_ttl(result, _MATCH_DETAIL_TTLS, *cache_key)
-        if ttl is not None and ttl < CACHE_TTL_MATCH_DETAIL_FINAL:
+        if ttl == CACHE_TTL_MATCH_DETAIL_LIVE:
+            cap_edge_ttl(math.ceil(remaining(cache_key, ttl)))
+        elif ttl is not None and ttl < CACHE_TTL_MATCH_DETAIL_FINAL:
             cap_edge_ttl(ttl)
         return result
 
     cached = cached_detail()
     if cached is not None:
         return respond(cached)
+    if light:
+        # Not from a scheduled one: it may have gone live since, and has no tabs
+        # to save, so a light request reads the (shared) match page itself.
+        for ttl in (CACHE_TTL_MATCH_DETAIL_LIVE, CACHE_TTL_MATCH_DETAIL_FINAL):
+            full = cached_detail(full_key, (ttl,))
+            if full is not None:
+                cap_edge_ttl(math.ceil(remaining(full_key, ttl)))
+                return _without_tabs(full)
 
     async def build():
         cached = cached_detail()
@@ -207,16 +367,19 @@ async def vlr_match_detail(match_id: str, light: bool = False) -> dict:
 
         client = get_http_client()
 
-        light_resp, dark_resp = await fetch_theme_variants(base_url, client=client)
-        http_status = light_resp.status_code
+        async def fetch():
+            return await fetch_theme_variants(base_url, client=client)
+
+        page = await get_match_page(match_id, fetch)
+        http_status = page.status_code
         if http_status >= 400:
             return upstream_error_payload(http_status, f"match detail {match_id}")
 
-        base_html = parse_html(light_resp.text)
+        base_html = parse_html(page.light)
         if has_any(base_html, FORUM_THREAD, NEWS_ARTICLE):
             return upstream_error_payload(404, f"match detail {match_id}")
         require_anchor(base_html, "match_detail", MATCH_HEADER)
-        dark_html = parse_html(dark_resp.text)
+        dark_html = parse_html(page.dark)
 
         event_info = _parse_event_info(base_html)
         add_image_variants(event_info, _parse_event_info(dark_html))
@@ -235,7 +398,8 @@ async def vlr_match_detail(match_id: str, light: bool = False) -> dict:
         h2h = _parse_head_to_head(base_html, teams)
 
         all_game_ids = _extract_game_ids(base_html)
-        map_statuses = {game["game_id"]: game["status"] for game in maps}
+        maps_by_id = {game["game_id"]: game for game in maps}
+        map_statuses = {game_id: game["status"] for game_id, game in maps_by_id.items()}
         game_ids = [
             game_id
             for game_id in all_game_ids
@@ -266,12 +430,9 @@ async def vlr_match_detail(match_id: str, light: bool = False) -> dict:
                 for tab in ("performance", "economy"):
                     reused = None
                     if map_statuses.get(game_id) == "completed":
-                        reused = cache_manager.get(
-                            CACHE_TTL_FINISHED_MAP_TAB, *_tab_cache_key(match_id, game_id, tab)
-                        )
+                        reused = _reusable_tab(match_id, game_id, tab)
                     if reused is not None:
-                        # Enrichment below mutates rows; keep the cached copy clean.
-                        parsed_tabs[(game_id, tab)] = copy.deepcopy(reused)
+                        parsed_tabs[(game_id, tab)] = reused
                     else:
                         to_fetch.append((game_id, tab))
 
@@ -285,12 +446,8 @@ async def vlr_match_detail(match_id: str, light: bool = False) -> dict:
                     continue
                 parsed = _parse_tab(tab, tab_html)
                 parsed_tabs[(game_id, tab)] = parsed
-                if map_statuses.get(game_id) == "completed" and _tab_has_data(tab, parsed):
-                    cache_manager.set(
-                        CACHE_TTL_FINISHED_MAP_TAB,
-                        copy.deepcopy(parsed),
-                        *_tab_cache_key(match_id, game_id, tab),
-                    )
+                if map_statuses.get(game_id) == "completed":
+                    _keep_tab(match_id, maps_by_id[game_id], tab, tab_html, parsed)
 
             for (game_id, tab), parsed in parsed_tabs.items():
                 if tab == "performance":
@@ -361,24 +518,45 @@ async def vlr_match_detail(match_id: str, light: bool = False) -> dict:
 
         if _is_live(base_html):
             ttl = CACHE_TTL_MATCH_DETAIL_LIVE
-        elif str(header_info["status"]).strip().lower() == "final":
+        elif is_final(base_html):
             ttl = CACHE_TTL_MATCH_DETAIL_FINAL
         else:
             ttl = CACHE_TTL_MATCH_DETAIL
         if failed_tabs:
+            ttl = min(ttl, CACHE_TTL_MATCH_DETAIL_LIVE)
+        # Live data ages from when its page was fetched, whether that page was
+        # reused or its tabs took a while.
+        now = shared_pages.now()
+        fresh_from = page.fetched_at if _is_live(base_html) else now
+        cache_manager.set(ttl, fresh_from + ttl, *_deadline_key(cache_key))
+        if _is_live(base_html) or is_final(base_html):
+            # Neither view may go on saying the match is still scheduled.
+            for key in (("match_detail", match_id, True), full_key):
+                cache_manager.invalidate(CACHE_TTL_MATCH_DETAIL, *key)
+        if failed_tabs:
             logger.warning(
                 "A match detail is missing %d tab(s); caching it briefly", len(failed_tabs)
             )
-            cache_manager.set_partial_if_cacheable(
-                min(ttl, CACHE_TTL_MATCH_DETAIL_LIVE), data, *cache_key
-            )
+            cache_manager.set_partial_if_cacheable(ttl, data, *cache_key)
         else:
             cache_manager.set_if_cacheable(ttl, data, *cache_key)
+        if cache_manager.last_good(*cache_key) is data:
+            cache_manager.set(STALE_FALLBACK_TTL, now, *_good_since_key(cache_key))
 
         return data
 
+    # The last good full detail contains a light one, which may be the newer or
+    # the only one there is.
+    fallback_key = cache_key
+    if light:
+        fallback_key = max(
+            (cache_key, full_key),
+            key=lambda key: cache_manager.get(STALE_FALLBACK_TTL, *_good_since_key(key)) or 0,
+        )
     result = await cache_manager.with_stale_fallback(
         lambda: cache_manager.coalesce_async(f"match_detail:{match_id}:{bool(light)}", build),
-        *cache_key,
+        *fallback_key,
     )
+    if light and result is cache_manager.last_good(*full_key):
+        return _without_tabs(result)
     return respond(result)

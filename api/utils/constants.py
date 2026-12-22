@@ -111,6 +111,10 @@ CACHE_TTL_MATCH_DETAIL_LIVE = 30
 # A finished match only changes when VODs are attached, so it can sit in the
 # caches far longer than an upcoming one.
 CACHE_TTL_MATCH_DETAIL_FINAL = 3600
+# A finished map's performance and economy tabs and its replay never change, so
+# they are kept this long once verified complete. See utils/settled_store.py.
+CACHE_TTL_SETTLED = 86400
+SETTLED_STORE_MAX_BYTES = 32 * 1024 * 1024
 CACHE_TTL_PLAYER = 1800
 CACHE_TTL_PLAYER_MATCHES = 600
 CACHE_TTL_TEAM = 1800
@@ -126,12 +130,30 @@ CACHE_TTL_EVENT_NEWS = 600
 CACHE_TTL_EVENT_PICKEM = 300
 CACHE_TTL_HEALTH_UPSTREAM = 60
 
+# Pages that several scrapers read are shared for a short time. See
+# utils/shared_pages.py.
+SHARED_PAGES_MAX_BYTES = 32 * 1024 * 1024
+# Match pages, by the status in their header. A live match detail built from a
+# reused page is cached for that much less, so it is never older than
+# CACHE_TTL_MATCH_DETAIL_LIVE; live scores accept only a very recent page.
+MATCH_PAGE_TTL_LIVE = 20
+MATCH_PAGE_MAX_AGE_LIVE_SCORE = 10
+MATCH_PAGE_TTL_SCHEDULED = 60
+MATCH_PAGE_TTL_FINAL = 300
+# A match starting sooner than this is not kept: it may go live any moment.
+MATCH_PAGE_IMMINENT_SECONDS = 3600
+HOME_PAGE_TTL = 30
+TEAM_PAGE_TTL = 60
+
 # Team logos are effectively static, so the per-match / per-team logo index
 # outlives every payload cache. See utils/team_logos.py.
 CACHE_TTL_TEAM_LOGO = 86400
 TEAM_LOGO_CACHE_SIZE = 4096
-# A match page that could not be fetched is not retried for this long.
+# A match page that could not be fetched, or that does not name both teams yet,
+# is not retried for this long.
 TEAM_LOGO_MISS_TTL = 600
+# A team whose match page shows no logo is looked up again after this long.
+TEAM_LOGO_ABSENT_TTL = 6 * 3600
 # Match-list logo enrichment: at most this many match pages are fetched for
 # one list request, this many at once across all requests, and the request
 # waits at most this long for them before responding with what it has.
