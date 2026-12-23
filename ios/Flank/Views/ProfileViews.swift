@@ -436,7 +436,7 @@ struct TeamProfileView: View {
     @State private var pageHeight: CGFloat = 0
     /// The team's own colour, for the bars on Maps. Nil when its logo is black and white.
     @State private var accent: Color?
-    @State private var showsResults = false
+    @State private var reveal = PageReveal()
 
     private let teamID: Int
     private let fallbackName: String
@@ -582,7 +582,7 @@ struct TeamProfileView: View {
             if let profileIssue { Notice("Team details unavailable", detail: profileIssue) }
             if let matchIssue { Notice("Recent matches unavailable", detail: matchIssue) }
             if let profile { TeamLineup(members: profile.roster ?? []) }
-            if matchIssue == nil { RecentMatchesSection(matches: matches, showsResults: $showsResults) }
+            if matchIssue == nil { RecentMatchesSection(matches: matches, reveal: $reveal) }
             if let profile {
                 EventResultsSection(placements: profile.eventPlacements ?? [])
                 ProfileFacts(facts: [
@@ -701,7 +701,7 @@ private struct TeamLineup: View {
 struct PlayerProfileView: View {
     @StateObject private var viewModel: PlayerProfileViewModel
     @State private var reloadToken = 0
-    @State private var showsResults = false
+    @State private var reveal = PageReveal()
 
     private let playerID: Int
     private let fallbackName: String
@@ -762,7 +762,7 @@ struct PlayerProfileView: View {
             if let matchIssue { Notice("Recent matches unavailable", detail: matchIssue) }
             headline(profile: profile, matches: matches)
             if let profile { PlayerAgentsSection(stats: profile.agentStats ?? []) }
-            if matchIssue == nil { RecentMatchesSection(matches: matches, showsResults: $showsResults) }
+            if matchIssue == nil { RecentMatchesSection(matches: matches, reveal: $reveal) }
             if let profile {
                 EventResultsSection(placements: profile.eventPlacements ?? [])
                 ProfileFacts(facts: [
@@ -781,7 +781,8 @@ struct PlayerProfileView: View {
     @ViewBuilder
     private func headline(profile: V2PlayerProfile?, matches: [V2ProfileMatch]) -> some View {
         // The last few results in one number, so hidden along with them.
-        let form = SpoilerGuard.shared.isOn && !showsResults ? [] : matches.prefix(10).compactMap(\.outcome)
+        let latest = matches.prefix(10)
+        let form = reveal.hidesAny(of: latest) ? [] : latest.compactMap(\.outcome)
         let agent = profile?.agentStats?.first?.agent.nilIfBlank
         let winnings = profile?.totalWinnings.nilIfBlank
         if !form.isEmpty || agent != nil || winnings != nil {

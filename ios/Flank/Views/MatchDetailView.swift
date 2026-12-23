@@ -142,7 +142,7 @@ struct MatchDetailView: View {
     @State private var destination: Destination?
     @State private var reloadToken = 0
     /// Earlier meetings are other matches, so showing this one's result doesn't show theirs.
-    @State private var showsHistory = false
+    @State private var historyReveal = PageReveal()
     @State private var scroll = SectionScroll()
     @State private var scrollPosition = ScrollPosition(edge: .top)
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -382,13 +382,13 @@ struct MatchDetailView: View {
             case .economy:
                 MatchEconomySection(board: board, mapID: $mapID)
             case .history:
-                if spoilers.isOn, !showsHistory {
+                if historyReveal.hidesResults {
                     HiddenResults(
                         title: "Earlier results are hidden",
                         message: "They may be from matches you haven’t watched yet.",
                         actionTitle: "Show results"
                     ) {
-                        showsHistory = true
+                        historyReveal.show()
                     }
                 } else {
                     MatchHistorySection(board: board)

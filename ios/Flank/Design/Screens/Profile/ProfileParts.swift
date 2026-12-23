@@ -173,12 +173,12 @@ struct EventResultsSection: View {
     let placements: [V2EventPlacement]
 
     @State private var open: V2EventPlacement?
-    @State private var showsResults = false
+    @State private var reveal = PageReveal()
     private static let limit = 4
 
     var body: some View {
-        let isHidden = SpoilerGuard.shared.isOn && !showsResults && !placements.isEmpty
-        ProfileSection(title: "Events", showResults: isHidden ? { showsResults = true } : nil) {
+        let isHidden = reveal.hidesResults && !placements.isEmpty
+        ProfileSection(title: "Events", showResults: isHidden ? { reveal.show() } : nil) {
             if placements.isEmpty {
                 ProfileNothing("No event results yet.")
             } else {
@@ -254,20 +254,16 @@ private extension V2EventPlacement {
 /// Recent matches from the side of the team or player whose page this is.
 struct RecentMatchesSection: View {
     let matches: [V2ProfileMatch]
-    /// Results were asked for on this page, whichever matches they are from.
-    @Binding var showsResults: Bool
+    /// Shows every result on the page, whichever match it is from.
+    @Binding var reveal: PageReveal
 
     @State private var showsAll = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private static let limit = 5
 
-    private func hidesResult(_ match: V2ProfileMatch) -> Bool {
-        !showsResults && SpoilerGuard.shared.hidesResult(matchID: match.numericID)
-    }
-
     var body: some View {
-        let isHidden = matches.contains(where: hidesResult)
-        ProfileSection(title: "Recent matches", showResults: isHidden ? { showsResults = true } : nil) {
+        let isHidden = reveal.hidesAny(of: matches)
+        ProfileSection(title: "Recent matches", showResults: isHidden ? { reveal.show() } : nil) {
             if matches.isEmpty {
                 ProfileNothing("No recent matches.")
             } else {
@@ -275,7 +271,7 @@ struct RecentMatchesSection: View {
                 // that are left when it closes, and there are only ever fifty.
                 VStack(spacing: 0) {
                     ForEach(showsAll ? matches : Array(matches.prefix(Self.limit)), id: \.identityKey) { match in
-                        ProfileMatchRow(match: match, hidesResult: hidesResult(match))
+                        ProfileMatchRow(match: match, hidesResult: reveal.hidesAny(of: [match]))
                             .transition(.makingWay(reduceMotion: reduceMotion))
                     }
                 }
@@ -290,6 +286,13 @@ struct RecentMatchesSection: View {
                 }
             }
         }
+    }
+}
+
+extension PageReveal {
+    /// Whether any of `matches` still keeps its result to itself.
+    func hidesAny(of matches: some Collection<V2ProfileMatch>) -> Bool {
+        hidesResults && matches.contains { SpoilerGuard.shared.hidesResult(matchID: $0.numericID) }
     }
 }
 

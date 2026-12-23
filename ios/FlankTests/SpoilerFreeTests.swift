@@ -46,6 +46,19 @@ final class SpoilerFreeTests: XCTestCase {
         XCTAssertTrue(spoilers.hidesResult(matchID: 1))
     }
 
+    func testAPageHidesItsResultsAgainAfterTheSwitchIsTurnedBackOn() {
+        let spoilers = SpoilerGuard(defaults: defaults)
+        var page = PageReveal(spoilers: spoilers)
+        XCTAssertFalse(page.hidesResults)
+        spoilers.setOn(true)
+        XCTAssertTrue(page.hidesResults)
+        page.show()
+        XCTAssertFalse(page.hidesResults)
+        spoilers.setOn(false)
+        spoilers.setOn(true)
+        XCTAssertTrue(page.hidesResults, "Also when the page wasn't on screen to notice")
+    }
+
     func testOnlyTheLatestRevealsAreKept() {
         let spoilers = SpoilerGuard(defaults: defaults)
         spoilers.setOn(true)
@@ -86,8 +99,11 @@ final class SpoilerFreeTests: XCTestCase {
     func testLiveMatchDoesNotSayWhichMapIsOn() throws {
         let live = MatchFacts(try match(status: "live", statusText: "Map 3"))
         XCTAssertEqual(live.currentMap, "Map 3")
-        XCTAssertNil(live.withoutResult.currentMap)
-        XCTAssertFalse(live.withoutResult.statusLine(at: .now).contains("3"))
+        let spoilers = SpoilerGuard(defaults: defaults)
+        spoilers.setOn(true)
+        let hidden = spoilers.facts(live)
+        XCTAssertNil(hidden.currentMap)
+        XCTAssertFalse(hidden.statusLine(at: .now).contains("3"))
     }
 
     func testScheduledMatchHasNothingToHide() throws {

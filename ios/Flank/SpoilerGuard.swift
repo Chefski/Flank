@@ -23,6 +23,8 @@ final class SpoilerGuard {
     private(set) var isOn: Bool
     /// Matches whose result has been asked for, oldest first.
     private(set) var revealedMatches: [Int]
+    /// Counts how often it was turned on, so what a page showed before that is hidden again.
+    private(set) var session = 0
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let onChange: (Bool) -> Void
@@ -41,7 +43,10 @@ final class SpoilerGuard {
         guard isOn != self.isOn else { return }
         self.isOn = isOn
         defaults.set(isOn, forKey: SpoilerSetting.key)
-        if isOn { save(revealed: []) }
+        if isOn {
+            session += 1
+            save(revealed: [])
+        }
         onChange(isOn)
     }
 
@@ -64,6 +69,24 @@ final class SpoilerGuard {
     private func save(revealed: [Int]) {
         revealedMatches = revealed
         defaults.set(revealed, forKey: Self.revealedKey)
+    }
+}
+
+/// Whether the results on one page were asked for. Lasts for the visit, as there may be new
+/// ones next time, or until spoiler-free mode is turned on again.
+@MainActor
+struct PageReveal {
+    private let spoilers: SpoilerGuard
+    private var session: Int?
+
+    init(spoilers: SpoilerGuard = .shared) {
+        self.spoilers = spoilers
+    }
+
+    var hidesResults: Bool { spoilers.isOn && session != spoilers.session }
+
+    mutating func show() {
+        session = spoilers.session
     }
 }
 
