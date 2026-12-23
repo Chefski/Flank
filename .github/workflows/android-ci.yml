@@ -1,0 +1,67 @@
+name: Android CI
+
+on:
+  push:
+    branches: [dev, main]
+    paths:
+      - "android/**"
+      - ".github/workflows/android-ci.yml"
+      - ".github/workflows/android-apk.yml"
+  pull_request:
+    branches: [dev, main]
+    paths:
+      - "android/**"
+      - ".github/workflows/android-ci.yml"
+      - ".github/workflows/android-apk.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: android
+
+jobs:
+  test:
+    name: Lint and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Run unit and screen tests
+        run: ./gradlew testDebugUnitTest
+
+      - name: Run lint
+        run: ./gradlew :app:lintDebug
+
+      - name: Upload reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Flank-android-reports
+          path: |
+            android/*/build/reports
+            android/*/build/outputs/roborazzi
+          if-no-files-found: ignore
+          retention-days: 7
+
+  apk:
+    name: APK
+    uses: ./.github/workflows/android-apk.yml
+    secrets: inherit

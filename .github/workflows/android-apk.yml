@@ -1,0 +1,66 @@
+name: Android APK
+
+# Builds the APK people can download: attached to every CI run, and published as a release by
+# android-release.yml.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          # The number of commits is the build number.
+          fetch-depth: 0
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      # Without the key, as in a fork, the APK is signed with a throwaway one. It installs, but
+      # not over another build.
+      - name: Get the signing key
+        if: env.HAS_KEY == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/flank.jks"
+          echo "FLANK_KEYSTORE=$RUNNER_TEMP/flank.jks" >> "$GITHUB_ENV"
+
+      - name: Build the APK
+        working-directory: android
+        env:
+          FLANK_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          FLANK_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          FLANK_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          ./gradlew :app:assembleRelease -Pflank.versionCode="$(git rev-list --count HEAD)"
+          mkdir -p "$RUNNER_TEMP/apk"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/apk/flank.apk"
+
+      - name: Remove the signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/flank.jks"
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: flank-android
+          path: ${{ runner.temp }}/apk/flank.apk
+          if-no-files-found: error
+          retention-days: 30

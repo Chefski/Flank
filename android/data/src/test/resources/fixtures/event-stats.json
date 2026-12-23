@@ -1,0 +1,25 @@
+{
+  "api_version": "3",
+  "data": {
+    "filters": {"tier": "all", "region": "all", "span": "all", "side": "all", "role": "all", "agent": "all", "map_id": null, "minimum_rounds": 0, "minimum_rating": 0, "sort": "rating", "direction": "desc", "from_date": null, "to_date": null},
+    "players": [
+      {
+        "player": {"id": 8480, "name": "aspas", "url": "https://www.vlr.gg/player/8480/aspas"},
+        "country_code": "br",
+        "organization": "MIBR",
+        "agents": [{"agent": "neon", "usage_percent": 33.0}],
+        "maps_played": 15,
+        "rounds_played": 330,
+        "rating": 1.33,
+        "average_combat_score": 259.0,
+        "kill_death_ratio": 1.66,
+        "kast_percent": 79.0,
+        "average_damage_per_round": 164.7,
+        "headshot_percent": null,
+        "kills": 319,
+        "deaths": 192
+      }
+    ]
+  },
+  "meta": {"source": "vlr.gg", "id": 2283}
+}

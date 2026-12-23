@@ -1,0 +1,99 @@
+{
+  "api_version": "3",
+  "data": {
+    "id": 698902,
+    "stats_id": 77,
+    "url": "https://www.vlr.gg/698902/example",
+    "status": "completed",
+    "starts_at": "2026-07-30T04:00:00Z",
+    "date_text": "4:00 AM",
+    "patch": "13.01",
+    "format": "Bo3",
+    "map_vetos": "Alpha pick Lotus; Beta pick Haven",
+    "notes": ["Final map was not required"],
+    "event": {
+      "id": 2776,
+      "name": "VCT Pacific",
+      "stage": "Group Stage",
+      "series": "Week 3",
+      "image": {"url": "https://example.test/event.png"}
+    },
+    "teams": [
+      {"id": 1, "name": "Alpha", "tag": "ALP", "image": {"light_url": "https://example.test/a-light.png", "dark_url": "https://example.test/a-dark.png"}, "score": 1},
+      {"id": 2, "name": "Beta", "tag": "BET", "image": {}, "score": 2, "is_winner": true}
+    ],
+    "streams": [{"name": "English", "url": "https://twitch.tv/example", "platform": "twitch", "embedded": true}],
+    "vods": [{"name": "Map 1", "url": "https://youtube.com/watch?v=example", "platform": "youtube", "map_number": 1}],
+    "games": [{
+      "id": 273253,
+      "number": 1,
+      "map_name": "Lotus",
+      "status": "completed",
+      "duration": "1:04:17",
+      "pick": {"slot": "team1", "team": {"id": 1, "name": "Alpha", "image": {}}},
+      "score": {"team1": 11, "team2": 13},
+      "side_scores": {
+        "team1": {"total": 11, "attack": 5, "defense": 6},
+        "team2": {"total": 13, "attack": 6, "defense": 7}
+      },
+      "players": {
+        "team1": [{
+          "rating": 1.36,
+          "average_combat_score": 242,
+          "kills": 22,
+          "deaths": 18,
+          "assists": 9,
+          "kast_percent": 79,
+          "average_damage_per_round": 168,
+          "headshot_percent": 42,
+          "first_kills": 2,
+          "first_deaths": 1,
+          "player": {"id": 10, "name": "Player A"},
+          "agent": "Fade",
+          "attack": {"kills": 9},
+          "defense": {"kills": 13}
+        }],
+        "team2": []
+      },
+      "rounds": [{
+        "number": 1,
+        "winner": "team2",
+        "side": "defense",
+        "method": "elimination",
+        "method_code": "elim",
+        "score_after": {"team1": 0, "team2": 1}
+      }],
+      "performance": {"kill_matrix": [], "advanced_stats": []},
+      "economy": [{"team_id": 1, "eco": {"rounds": 3, "wins": 1}, "low": {}, "medium": {}, "full": {"rounds": 9, "wins": 3}}]
+    }],
+    "head_to_head": [{
+      "id": 644674,
+      "url": "https://www.vlr.gg/644674/example",
+      "event_name": "Previous event",
+      "teams": [
+        {"id": 1, "name": "Alpha", "image": {}},
+        {"id": 2, "name": "Beta", "image": {}, "is_winner": true}
+      ],
+      "score": {"team1": 1, "team2": 2}
+    }],
+    "performance": {
+      "kill_matrix": [{
+        "player": {"id": 10, "name": "Player A"},
+        "matchups": [{"opponent": {"id": 11, "name": "Player B"}, "kills": 5, "deaths": 3, "differential": 2}]
+      }],
+      "advanced_stats": [{
+        "player": {"id": 10, "name": "Player A"},
+        "agent": "Fade",
+        "multi_kills": {"two": 2, "three": 1},
+        "clutches": {"one_vs_one": 1},
+        "economy_rating": 68,
+        "plants": 5,
+        "defuses": 0
+      }]
+    },
+    "performance_by_game": [{"game_id": 273253, "kill_matrix": [], "advanced_stats": []}],
+    "economy": [{"team_id": 1, "eco": {}, "low": {}, "medium": {}, "full": {"wins": 3}}],
+    "economy_by_game": [{"game_id": 273253, "teams": []}]
+  },
+  "meta": {"source": "vlr.gg", "id": 698902}
+}
