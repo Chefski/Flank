@@ -216,6 +216,9 @@ struct MatchDetailView: View {
         .task(id: "\(viewModel.matchID)-\(reloadToken)") {
             await viewModel.load()
         }
+        .onDisappear {
+            if viewModel.loadedDetail != nil { ReviewPrompt.shared.matchRead() }
+        }
         .task(id: liveRefreshID) {
             // Live scores refresh on their own while the match is on screen and the app
             // is in the foreground, counting from the last fetch: coming back after 30 s

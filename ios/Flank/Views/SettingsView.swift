@@ -207,14 +207,17 @@ private struct DefaultSettings: View {
 
 private struct AppLinks: View {
     private static let email = "patryk@chef.ski"
+    private static let reviewURL = URL(string: "https://apps.apple.com/app/id6499212658?action=write-review")!
 
     @State private var isShowingAbout = false
     @State private var page: WebPage?
     @State private var mailProblem: String?
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             row("About Flank") { isShowingAbout = true }
+            row("Rate Flank") { openURL(Self.reviewURL) }
             row("Contact", action: openMail)
             row("Terms of Service") { page = .terms }
             row("Privacy Policy") { page = .privacy }

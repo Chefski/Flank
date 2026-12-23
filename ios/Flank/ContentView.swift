@@ -5,6 +5,7 @@
 //  Created by Patryk Radziszewski on 22/04/2024.
 //
 
+import StoreKit
 import SwiftUI
 
 struct ContentView: View {
@@ -12,6 +13,7 @@ struct ContentView: View {
     @State private var scrollToTopTriggers: [FlankTab: Int] = [:]
     @State private var searchQuery = ""
     @State private var matchesPath: [MatchRoute] = []
+    @Environment(\.requestReview) private var requestReview
 
     private var router: MatchRouter { .shared }
 
@@ -34,6 +36,13 @@ struct ContentView: View {
                 tabSelection.wrappedValue = .matches
             }
             matchesPath = [route]
+        }
+        .task(id: ReviewPrompt.shared.isDue) {
+            guard ReviewPrompt.shared.isDue else { return }
+            // Lets the screen settle after leaving the match.
+            do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            ReviewPrompt.shared.didAsk()
+            requestReview()
         }
     }
 
