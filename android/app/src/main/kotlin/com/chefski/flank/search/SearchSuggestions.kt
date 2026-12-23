@@ -58,6 +58,7 @@ import com.chefski.flank.design.SectionTitle
 import com.chefski.flank.design.Space
 import com.chefski.flank.design.Type
 import com.chefski.flank.design.gutter
+import com.chefski.flank.design.pageGutter
 import com.chefski.flank.design.pressable
 import com.chefski.flank.design.semibold
 import com.chefski.flank.nav.LocalOpen
@@ -211,7 +212,7 @@ private fun YourTeams(teams: List<FavoriteTeam>, modifier: Modifier) {
         SectionTitle("Your teams", Modifier.gutter())
         LazyRow(
             // The marks, not their wider names, line up with the page.
-            contentPadding = PaddingValues(horizontal = (Space.gutter - (width - TokenSize) / 2).coerceAtLeast(8.dp)),
+            contentPadding = PaddingValues(horizontal = (pageGutter - (width - TokenSize) / 2).coerceAtLeast(8.dp)),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(teams, key = FavoriteTeam::id) { TeamToken(it, Modifier.width(width)) }
