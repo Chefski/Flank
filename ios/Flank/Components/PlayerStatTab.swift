@@ -7,216 +7,84 @@
 
 import SwiftUI
 
+/// A player on the stats board: the agent they play most, who they are, their rating.
 struct PlayerStatTab: View {
     let stat: PlayerStats
-    /// Called for a player without a profile to open, to show `PlayerStatSheet` instead.
     let showDetails: () -> Void
 
     var body: some View {
-        Group {
-            if let playerID = stat.player_id.flatMap(Int.init) {
-                NavigationLink {
-                    PlayerProfileView(playerID: playerID, name: stat.player)
-                } label: {
-                    statCard
-                }
-                .accessibilityHint("Opens player profile")
-            } else {
-                Button {
-                    showDetails()
-                } label: {
-                    statCard
-                }
-                .accessibilityHint("Shows available player statistics")
+        Button(action: showDetails) {
+            ListRow(title: stat.player, subtitle: stat.team) {
+                AgentMark(agent: stat.agents.first)
+            } trailing: {
+                Text(stat.rating.nilIfBlank ?? "–")
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(stat.accessibilitySummary)
         }
-        .buttonStyle(.plain)
-    }
-
-    private var statCard: some View {
-        VStack(spacing: 20) {
-            HStack {
-                Text(stat.player)
-                    .font(.title3)
-                    .fontWeight(.semibold)
-                    .italic()
-                    .foregroundStyle(.primary)
-                Text(stat.org)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Text(stat.rating)
-                    .foregroundStyle(.primary)
-            }
-            HStack {
-                compactStat("K/D", stat.kill_deaths)
-                Spacer()
-                compactStat("ACS", stat.average_combat_score)
-                Spacer()
-                compactStat("ADR", stat.average_damage_per_round)
-                Spacer()
-                compactStat("HS%", stat.headshot_percentage)
-                Spacer()
-                compactStat("Clutch", stat.clutch_success_percentage)
-                Spacer()
-                compactStat("KPR", stat.kills_per_round)
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .background(.thinMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 10))
-        .contentShape(.rect)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(stat.accessibilitySummary)
-    }
-
-    private func compactStat(_ label: String, _ value: String) -> some View {
-        VStack {
-            Text(label)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Text(value.isEmpty ? "–" : value)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(.primary)
-        }
+        .buttonStyle(PressableStyle(.row))
+        .accessibilityHint("Shows all their stats")
     }
 }
 
-/// The stats VLR.GG lists for a player, for players without a profile to open.
-struct PlayerStatSheet: View {
+/// Everything VLR.GG lists for a player on the stats board, and the way to their page
+/// when they have one.
+struct PlayerStatTray: View {
     let stat: PlayerStats
+    let openProfile: (PlayerProfileLink) -> Void
+
+    @Environment(\.trayNavigator) private var tray
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                VStack {
-                    HStack {
-                        Text(stat.player)
-                            .font(.title)
-                            .fontWeight(.bold)
-                            .italic()
-                        Text(stat.org)
-                            .font(.headline)
-                            .opacity(0.8)
-                        Spacer()
-                    }
-                    HStack {
-                        Text("Rating")
-                            .fontWeight(.semibold)
-                            .font(.subheadline)
-                        Spacer()
-                            .frame(width: 20)
-                        Text(stat.rating)
-                            .opacity(0.8)
-                            .font(.subheadline)
-                        Spacer()
-                    }
+        VStack(alignment: .leading, spacing: 24) {
+            HStack(spacing: 12) {
+                Text(stat.team ?? String(localized: "No team"))
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(Color.inkSoft)
+                Spacer(minLength: 0)
+                HStack(spacing: 6) {
+                    ForEach(stat.agents, id: \.self) { AgentMark(agent: $0, size: 36) }
                 }
-                Spacer()
-                VStack {
-                    Text("Top Agents")
-                        .font(.subheadline)
-                        .fontWeight(.semibold)
-                        .opacity(0.8)
-                    HStack {
-                        ForEach(stat.agents, id: \.self) { agent in
-                            Image(agent)
-                                .resizable()
-                                .scaledToFit()
-                                .frame(height: 30)
-                        }
-                    }
-                }
+                .accessibilityElement()
+                .accessibilityLabel("Plays \(stat.agents.map(AgentMark.displayName).formatted())")
             }
-            .padding(.vertical)
-            .background(Color(UIColor.systemBackground))
-            
-            Divider()
-            ScrollView {
-                Spacer()
-                HStack {
-                    Text("Rounds played")
-                        .fontWeight(.semibold)
-                    Spacer()
-                    Text(stat.rounds_played)
-                        .fontWeight(.light)
+
+            StatGrid {
+                StatTile(value: value(stat.rating), label: "Rating")
+                StatTile(value: value(stat.kill_deaths), label: "K/D")
+                StatTile(value: value(stat.average_combat_score), label: "Combat score")
+            }
+
+            InfoList {
+                InfoRow(label: "Damage per round", value: value(stat.average_damage_per_round))
+                InfoRow(label: "Headshots", value: value(stat.headshot_percentage))
+                InfoRow(label: "Clutches won", value: value(stat.clutch_success_percentage))
+                InfoRow(label: "KAST", value: value(stat.kill_assists_survived_traded))
+                InfoRow(label: "Kills per round", value: value(stat.kills_per_round))
+                InfoRow(label: "Assists per round", value: value(stat.assists_per_round))
+                InfoRow(label: "First kills per round", value: value(stat.first_kills_per_round))
+                InfoRow(label: "First deaths per round", value: value(stat.first_deaths_per_round))
+                InfoRow(label: "Rounds played", value: value(stat.rounds_played))
+            }
+
+            if let id = stat.player_id.flatMap(Int.init) {
+                Button("See player") {
+                    tray?.dismiss()
+                    openProfile(PlayerProfileLink(id: id, name: stat.player))
                 }
-                HStack {
-                    Text("Average combat score")
-                        .fontWeight(.semibold)
-                    Spacer()
-                    Text(stat.average_combat_score)
-                        .fontWeight(.light)
-                }
-                HStack {
-                    Text("Kills per round")
-                        .fontWeight(.semibold)
-                    Spacer()
-                    Text(stat.kills_per_round)
-                        .fontWeight(.light)
-                }
-                HStack {
-                    Text("Kill/Death ratio")
-                        .fontWeight(.semibold)
-                    Spacer()
-                    Text(stat.kill_deaths)
-                        .fontWeight(.light)
-                }
-                HStack {
-                    Text("KAST")
-                        .fontWeight(.semibold)
-                    Spacer()
-                    Text(stat.kill_assists_survived_traded)
-                        .fontWeight(.light)
-                }
-                HStack {
-                    Text("Average damage per round")
-                        .fontWeight(.semibold)
-                    Spacer()
-                    Text(stat.average_damage_per_round)
-                        .fontWeight(.light)
-                }
-                HStack {
-                    Text("Assists per round")
-                        .fontWeight(.semibold)
-                    Spacer()
-                    Text(stat.assists_per_round)
-                        .fontWeight(.light)
-                }
-                HStack {
-                    Text("First kills per round")
-                        .fontWeight(.semibold)
-                    Spacer()
-                    Text(stat.first_kills_per_round)
-                        .fontWeight(.light)
-                }
-                HStack {
-                    Text("First deaths per round")
-                        .fontWeight(.semibold)
-                    Spacer()
-                    Text(stat.first_deaths_per_round)
-                        .fontWeight(.light)
-                }
-                HStack {
-                    Text("Headshot percentage")
-                        .fontWeight(.semibold)
-                    Spacer()
-                    Text(stat.headshot_percentage)
-                        .fontWeight(.light)
-                }
-                HStack {
-                    Text("Clutch success rate")
-                        .fontWeight(.semibold)
-                    Spacer()
-                    Text(stat.clutch_success_percentage)
-                        .fontWeight(.light)
-                }
+                .buttonStyle(.pill)
             }
         }
-        .padding()
-        .presentationDetents([.medium])
-        .presentationDragIndicator(.visible)
+        .padding(.top, 4)
+    }
+
+    private func value(_ text: String) -> String { text.nilIfBlank ?? "–" }
+}
+
+private extension PlayerStats {
+    /// VLR.GG writes "N/A" for players without a team.
+    var team: String? {
+        org.nilIfBlank.flatMap { $0.caseInsensitiveCompare("N/A") == .orderedSame ? nil : $0 }
     }
 }
 
@@ -238,4 +106,5 @@ struct PlayerStatSheet: View {
         headshot_percentage: "26%",
         clutch_success_percentage: "26%"
     )) {}
+    .padding(.horizontal, Space.gutter)
 }

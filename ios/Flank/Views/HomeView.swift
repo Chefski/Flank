@@ -5,17 +5,31 @@
 
 import SwiftUI
 
+/// The Matches tab: what is on now (or next), then everything coming up or just played.
 struct HomeView: View {
     /// Matches opened from outside the list; see `MatchRouter`.
     @Binding var path: [MatchRoute]
-    @AppStorage("defaultTab") private var defaultTab = "Upcoming"
-    @State private var selectedTab = ""
-    @State private var searchText = ""
+
+    @State private var list: HomeMatchList
     @State private var listRetryToken = 0
     @State private var showingSettings = false
+    @State private var isSearching = false
+    @State private var searchText = ""
+    @State private var searchOpenings = 0
     @AppStorage("matchesFavoritesOnly") private var favoritesOnly = false
     @Environment(\.scenePhase) private var scenePhase
-    @ScaledMetric(relativeTo: .title2) private var tabTitleSize: CGFloat = 24
+    @Environment(\.scrollToTopTrigger) private var scrollToTopTrigger
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @StateObject private var pastResults = ShowResults()
+    @StateObject private var upcomingMatches = ShowUpcoming()
+    @StateObject private var liveMatches = ShowLive()
+
+    init(path: Binding<[MatchRoute]>) {
+        _path = path
+        // Settled before the first frame, so the lists don't slide in from a blank tab.
+        _list = State(initialValue: .preferred)
+    }
 
     private var favorites: FavoriteTeamsStore { .shared }
 
@@ -24,9 +38,10 @@ struct HomeView: View {
         favoritesOnly && !favorites.ids.isEmpty
     }
 
-    @StateObject private var pastResults = ShowResults()
-    @StateObject private var upcomingMatches = ShowUpcoming()
-    @StateObject private var liveMatches = ShowLive()
+    /// Whether search or the favourites filter hides some of the loaded matches.
+    private var isFilteringMatches: Bool {
+        isFilteringFavorites || !searchText.isEmpty
+    }
 
     private var livePolling: LiveScorePolling {
         LiveScorePolling(
@@ -36,267 +51,241 @@ struct HomeView: View {
         )
     }
 
-    private var filteredUpcomingMatches: [V3Match] {
-        filtered(upcomingMatches.matches)
-    }
-
-    private var filteredPastResults: [V3Match] {
-        filtered(pastResults.matches)
-    }
-
     var body: some View {
         NavigationStack(path: $path) {
-            ZStack {
-                VStack {
-                    LinearGradient(
-                        colors: [.primary.opacity(0.08), .clear],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .frame(height: 120)
-                    Spacer()
-                }
-                .ignoresSafeArea()
-
-                ScrollView(showsIndicators: false) {
-                    LazyVStack(spacing: 14) {
-                        liveSection
-                        tabSelector
-
-                        if selectedTab == "Upcoming" {
-                            matchList(
-                                matches: filteredUpcomingMatches,
-                                state: upcomingMatches.state,
-                                emptyTitle: isFilteringFavorites
-                                    ? "No upcoming matches for your teams"
-                                    : searchText.isEmpty
-                                    ? "No upcoming matches"
-                                    : "No upcoming matches found",
-                                card: { UpcomingMatchTab(match: $0) }
-                            )
-                        } else {
-                            matchList(
-                                matches: filteredPastResults,
-                                state: pastResults.state,
-                                emptyTitle: isFilteringFavorites
-                                    ? "No recent results for your teams"
-                                    : searchText.isEmpty
-                                    ? "No completed matches"
-                                    : "No match results found",
-                                card: { match in
-                                    MatchResultsTab(match: match)
-                                        .onAppear {
-                                            if !isFilteringMatches, pastResults.matches.isNearEnd(match) {
-                                                Task { await pastResults.loadMore(automatic: true) }
-                                            }
-                                        }
-                                }
-                            )
-                            olderResultsFooter
+            ScreenScaffold("Matches", resetID: list) {
+                DirectionalSwitcher(selection: list, order: HomeMatchList.allCases) { list in
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        switch list {
+                        case .upcoming: upcomingList
+                        case .results: resultsList
                         }
                     }
-                    .padding(.bottom, 24)
+                    .padding(.horizontal, Space.gutter)
                 }
-                .refreshable {
-                    async let live: Void = liveMatches.fetch()
-                    async let upcoming: Void = upcomingMatches.fetch()
-                    async let results: Void = pastResults.fetch()
-                    _ = await (live, upcoming, results)
+            } trailing: {
+                if !favorites.ids.isEmpty {
+                    CircleIconButton(
+                        systemImage: favoritesOnly ? "star.fill" : "star",
+                        label: "Show only favourite teams",
+                        isOn: favoritesOnly,
+                        tint: .brand
+                    ) {
+                        withAnimation(Motion.unless(reduceMotion, Motion.move)) { favoritesOnly.toggle() }
+                    }
                 }
-                .task {
-                    if selectedTab.isEmpty {
-                        selectedTab = defaultTab == "Results" ? "Results" : "Upcoming"
+                CircleIconButton(systemImage: "gearshape.fill", label: "Settings") {
+                    showingSettings = true
+                }
+                .accessibilityHint("Opens app settings")
+            } lead: {
+                if !isSearching {
+                    HomeLead(
+                        content: leadContent,
+                        savedNotice: liveSavedNotice,
+                        unavailableMessage: liveUnavailableMessage,
+                        retry: { Task { await liveMatches.fetch() } }
+                    )
+                    .transition(.clearingOut(scale: 0.94, anchor: .top, reduceMotion: reduceMotion))
+                }
+            } pinned: {
+                HomeListHeader(list: $list, isSearching: $isSearching, searchText: $searchText)
+            }
+            .entranceScope()
+            // Searching starts at the top of the list, wherever the button was pressed.
+            .environment(\.scrollToTopTrigger, scrollToTopTrigger + searchOpenings)
+            .onChange(of: isSearching) {
+                if isSearching { searchOpenings += 1 }
+            }
+            .scrollDismissesKeyboard(.immediately)
+            .refreshable {
+                async let live: Void = liveMatches.fetch()
+                async let upcoming: Void = upcomingMatches.fetch()
+                async let results: Void = pastResults.fetch()
+                _ = await (live, upcoming, results)
+            }
+            .task {
+                await liveMatches.fetch()
+            }
+            .task(id: "\(list)-\(listRetryToken)") {
+                switch list {
+                case .upcoming:
+                    await upcomingMatches.fetch()
+                case .results:
+                    // The card above the results shows the next match.
+                    async let next: Void = fetchNextMatchIfNeeded()
+                    // Runs again on the way back from a match, so keep the pages loaded.
+                    async let results: Void = pastResults.fetch(keepingOlderPages: true)
+                    _ = await (next, results)
+                }
+            }
+            .task(id: livePolling) {
+                // Refresh live scores while Matches is on screen and the app is in
+                // the foreground. Coming back to the foreground after the interval
+                // refreshes straight away. Restarts when the interval changes, so
+                // finding live matches ends a long idle wait.
+                guard livePolling.isActive else { return }
+                while !Task.isCancelled {
+                    let interval = livePolling.interval
+                    let elapsed = liveMatches.lastFetchFinishedAt.map { Date().timeIntervalSince($0) } ?? 0
+                    if elapsed < interval {
+                        do {
+                            try await Task.sleep(for: .seconds(interval - elapsed))
+                        } catch {
+                            return
+                        }
+                        continue
                     }
                     await liveMatches.fetch()
                 }
-                .task(id: "\(selectedTab)-\(listRetryToken)") {
-                    if selectedTab == "Upcoming" {
-                        await upcomingMatches.fetch()
-                    } else if selectedTab == "Results" {
-                        // Runs again on the way back from a match, so keep the pages loaded.
-                        await pastResults.fetch(keepingOlderPages: true)
-                    }
-                }
-                .task(id: livePolling) {
-                    // Refresh live scores while Matches is on screen and the app is in
-                    // the foreground. Coming back to the foreground after the interval
-                    // refreshes straight away. Restarts when the interval changes, so
-                    // finding live matches ends a long idle wait.
-                    guard livePolling.isActive else { return }
-                    while !Task.isCancelled {
-                        let interval = livePolling.interval
-                        let elapsed = liveMatches.lastFetchFinishedAt.map { Date().timeIntervalSince($0) } ?? 0
-                        if elapsed < interval {
-                            do {
-                                try await Task.sleep(for: .seconds(interval - elapsed))
-                            } catch {
-                                return
-                            }
-                            continue
-                        }
-                        await liveMatches.fetch()
-                    }
-                }
-                .navigationDestination(for: MatchRoute.self) { route in
-                    MatchDetailView(matchID: route.matchID)
-                        .id(route)
-                }
-                .sheet(isPresented: $showingSettings) {
-                    SettingsView()
-                }
-                .navigationTitle("Matches")
-                .searchable(text: $searchText, prompt: "Search matches…")
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button {
-                            showingSettings = true
-                        } label: {
-                            Label("Settings", systemImage: "gearshape")
-                                .labelStyle(.iconOnly)
-                        }
-                        .frame(minWidth: 44, minHeight: 44)
-                        .accessibilityHint("Opens app settings")
-                    }
-                }
             }
+            .navigationDestination(for: MatchRoute.self) { route in
+                MatchDetailView(matchID: route.matchID)
+                    .id(route)
+            }
+            .sheet(isPresented: $showingSettings) {
+                SettingsView()
+            }
+        }
+    }
+
+    private func fetchNextMatchIfNeeded() async {
+        guard upcomingMatches.lastFetchFinishedAt == nil else { return }
+        await upcomingMatches.fetch()
+    }
+
+    // MARK: Lead
+
+    private var leadContent: HomeLead.Content {
+        if !liveMatches.matches.isEmpty { return .live(liveMatches.matches) }
+        if let nextMatch { return .next(nextMatch) }
+        // Only a first load that can still end in a card holds a place for one.
+        let isWaiting = liveMatches.state.isFirstLoad
+            || (upcomingMatches.matches.isEmpty && upcomingMatches.state.isFirstLoad)
+        return isWaiting ? .loading : .nothing
+    }
+
+    /// The match to look forward to: a favourite team's next one, or else the first of all.
+    private var nextMatch: V3Match? {
+        // A match that should have begun stays a while, until the live list picks it up.
+        let earliest = Date.now.addingTimeInterval(-15 * 60)
+        let ahead = upcomingMatches.matches.filter { match in
+            match.status == .scheduled && match.startsAt.map { $0 > earliest } == true
+        }
+        let matcher = FavoriteTeamMatcher(favorites.teams)
+        let favorite = ahead.first { matcher.matches($0) }
+        return isFilteringFavorites ? favorite : favorite ?? ahead.first
+    }
+
+    private var liveSavedNotice: RefreshFailure? {
+        guard !liveMatches.matches.isEmpty,
+              case .showingSaved(let message, let isOffline) = liveMatches.state else { return nil }
+        return RefreshFailure(message: message, isOffline: isOffline)
+    }
+
+    /// Left out while the list below failed too: it says the same, and its retry covers both.
+    private var liveUnavailableMessage: String? {
+        guard case .failed(let message, _) = liveMatches.state, liveMatches.matches.isEmpty else { return nil }
+        let below = list == .upcoming ? upcomingMatches.state : pastResults.state
+        return below.isFailed ? nil : message
+    }
+
+    // MARK: Lists
+
+    @ViewBuilder
+    private var upcomingList: some View {
+        let matches = filtered(upcomingMatches.matches)
+        // The card above already shows it, so the list goes on from there. Further down
+        // it stays: that is where someone reading day by day looks for it.
+        let isFirstInLead = !isSearching && matches.first.map { leadContent == .next($0) } == true
+        let rows = isFirstInLead ? Array(matches.dropFirst()) : matches
+        if isFirstInLead, rows.isEmpty {
+            savedNotice(for: upcomingMatches.state)
+            Text(isFilteringFavorites ? "Nothing else coming up for your teams" : "Nothing else coming up")
+                .font(.callout)
+                .foregroundStyle(Color.inkSoft)
+                .padding(.vertical, Space.row)
+        } else {
+            matchList(
+                rows,
+                state: upcomingMatches.state,
+                emptyTitle: isFilteringFavorites
+                    ? "No upcoming matches for your teams"
+                    : searchText.isEmpty ? "No upcoming matches" : "No upcoming matches found",
+                emptyIllustration: .calendar
+            )
         }
     }
 
     @ViewBuilder
-    private var liveSection: some View {
-        switch liveMatches.state {
-        case .loading where liveMatches.matches.isEmpty:
-            ProgressView("Checking live matches…")
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal)
-        case .failed(let message, let retryable) where liveMatches.matches.isEmpty:
-            compactStatus(message: message, retryable: retryable) {
-                Task { await liveMatches.fetch() }
-            }
-        default:
-            if !liveMatches.matches.isEmpty {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Live")
-                        .font(.title2.weight(.semibold))
-                        .padding(.horizontal)
-                        .accessibilityAddTraits(.isHeader)
-
-                    ScrollView(.horizontal) {
-                        LazyHStack(spacing: 10) {
-                            ForEach(liveMatches.matches) { match in
-                                LiveMatchTab(match: match)
-                                    .containerRelativeFrame(.horizontal) { length, _ in
-                                        max(0, length - 32)
-                                    }
-                            }
-                        }
-                        .scrollTargetLayout()
-                        .padding(.horizontal)
-                    }
-                    .scrollIndicators(.hidden)
-                    .scrollTargetBehavior(.viewAligned)
-                }
-                if case .showingSaved(let message, let isOffline) = liveMatches.state {
-                    cachedBanner(message, isOffline: isOffline)
-                }
+    private var resultsList: some View {
+        matchList(
+            filtered(pastResults.matches),
+            state: pastResults.state,
+            emptyTitle: isFilteringFavorites
+                ? "No recent results for your teams"
+                : searchText.isEmpty ? "No results yet" : "No results found",
+            emptyIllustration: .trophy
+        ) { match in
+            if !isFilteringMatches, pastResults.matches.isNearEnd(match) {
+                Task { await pastResults.loadMore(automatic: true) }
             }
         }
-    }
-
-    private var tabSelector: some View {
-        HStack(spacing: 15) {
-            // Stacked once larger text no longer fits side by side.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 15) {
-                    tabButton("Upcoming")
-                    tabButton("Results")
-                }
-                VStack(alignment: .leading, spacing: 0) {
-                    tabButton("Upcoming")
-                    tabButton("Results")
-                }
-            }
-            Spacer()
-            if !favorites.ids.isEmpty {
-                favoritesFilterButton
-            }
-        }
-        .padding(.horizontal)
-        .padding(.top, 4)
-    }
-
-    private func tabButton(_ title: String) -> some View {
-        Button {
-            guard selectedTab != title else { return }
-            selectedTab = title
-        } label: {
-            Text(title)
-                .font(.allo(fixedSize: tabTitleSize).weight(.semibold))
-                .lineLimit(1)
-                .foregroundStyle(selectedTab == title ? .primary : .secondary)
-                .frame(minHeight: 44)
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selectedTab == title ? .isSelected : [])
-    }
-
-    private var favoritesFilterButton: some View {
-        Button {
-            favoritesOnly.toggle()
-        } label: {
-            Label("Favourite Teams", systemImage: favoritesOnly ? "star.fill" : "star")
-                .labelStyle(.iconOnly)
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(favoritesOnly ? .yellow : .secondary)
-                .contentTransition(.symbolEffect(.replace))
-                .frame(minWidth: 44, minHeight: 44)
-        }
-        .buttonStyle(.plain)
-        .sensoryFeedback(.selection, trigger: favoritesOnly)
-        .accessibilityLabel("Show only favourite teams")
-        .accessibilityAddTraits(favoritesOnly ? .isSelected : [])
+        olderResultsFooter
     }
 
     @ViewBuilder
-    private func matchList<Card: View>(
-        matches: [V3Match],
+    private func matchList(
+        _ matches: [V3Match],
         state: ListLoadState,
-        emptyTitle: String,
-        @ViewBuilder card: @escaping (V3Match) -> Card
+        emptyTitle: LocalizedStringKey,
+        emptyIllustration: Illustration,
+        onRowAppear: @escaping (V3Match) -> Void = { _ in }
     ) -> some View {
-        if case .showingSaved(let message, let isOffline) = state {
-            cachedBanner(message, isOffline: isOffline)
-        }
+        savedNotice(for: state)
 
         if matches.isEmpty {
             switch state {
             case .idle, .loading:
-                ProgressView("Loading matches…")
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 50)
+                MatchListSkeleton()
             case .failed(let message, let retryable):
-                ListFailureView(title: "Matches unavailable", message: message, retryable: retryable) {
+                FailureState(title: "Matches unavailable", message: message, retryable: retryable) {
                     listRetryToken += 1
+                    if liveMatches.state.isFailed {
+                        Task { await liveMatches.fetch() }
+                    }
                 }
             case .empty, .loaded, .showingSaved:
-                ContentUnavailableView(
-                    emptyTitle,
-                    systemImage: isFilteringFavorites
-                        ? "star"
-                        : searchText.isEmpty ? "calendar.badge.exclamationmark" : "magnifyingglass"
+                EmptyState(
+                    !searchText.isEmpty ? .magnifier : isFilteringFavorites ? .star : emptyIllustration,
+                    title: emptyTitle
                 )
             }
         } else {
-            ForEach(matches) { match in
-                card(match)
-                    .padding(.horizontal)
+            let entranceOrder = Dictionary(
+                matches.prefix(8).enumerated().map { ($1.id, $0) },
+                uniquingKeysWith: { first, _ in first }
+            )
+            ForEach(Array(MatchDay.grouping(matches).enumerated()), id: \.element.id) { index, day in
+                MatchDayHeader(date: day.date)
+                    .padding(.top, index == 0 ? 8 : 24)
+                    .padding(.bottom, 4)
+                    .appearIn(index: day.matches.first.flatMap { entranceOrder[$0.id] } ?? .max, list: "\(list)")
+                ForEach(day.matches) { match in
+                    MatchRow(match: match)
+                        .appearIn(index: entranceOrder[match.id] ?? .max, list: "\(list)")
+                        .onAppear { onRowAppear(match) }
+                }
             }
         }
     }
 
-    /// Whether search or the favourites filter hides some of the loaded matches.
-    private var isFilteringMatches: Bool {
-        isFilteringFavorites || !searchText.isEmpty
+    @ViewBuilder
+    private func savedNotice(for state: ListLoadState) -> some View {
+        if case .showingSaved(let message, let isOffline) = state {
+            SavedMatchesNotice(failure: RefreshFailure(message: message, isOffline: isOffline))
+                .padding(.vertical, 8)
+        }
     }
 
     @ViewBuilder
@@ -305,57 +294,28 @@ struct HomeView: View {
             if isFilteringMatches, pastResults.paging.canLoadMore {
                 // A page can hold no match for the filter; say the tap did something.
                 Text("Looked through the latest \(pastResults.matches.count) results")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(Color.inkSoft)
+                    .contentTransition(.numericText())
+                    .animation(Motion.unless(reduceMotion, Motion.move), value: pastResults.matches.count)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 20)
             }
-            LoadMoreFooter(
+            PagingFooter(
                 paging: pastResults.paging,
-                title: "Load Older Results",
-                loadingTitle: "Loading older results…",
+                title: "Load older results",
                 loadsAutomatically: !isFilteringMatches
             ) { automatic in
                 Task { await pastResults.loadMore(automatic: automatic) }
             }
-            .padding(.horizontal)
         }
-    }
-
-    private func cachedBanner(_ message: String, isOffline: Bool) -> some View {
-        SavedDataBanner(
-            offlineText: "Offline — showing saved matches",
-            failedText: "Couldn’t refresh — showing saved matches",
-            message: message,
-            isOffline: isOffline
-        )
-        .padding(.horizontal)
-    }
-
-    private func compactStatus(
-        message: String,
-        retryable: Bool,
-        retry: @escaping () -> Void
-    ) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: "wifi.exclamationmark")
-            Text("Live scores unavailable")
-                .font(.subheadline)
-            Spacer()
-            if retryable {
-                Button("Retry", action: retry)
-                    .buttonStyle(.bordered)
-            }
-        }
-        .padding(.horizontal)
-        .accessibilityHint(message)
     }
 
     private func filtered(_ matches: [V3Match]) -> [V3Match] {
         var matches = matches
         if isFilteringFavorites {
             let matcher = FavoriteTeamMatcher(favorites.teams)
-            matches = matches.filter { match in
-                match.teams.contains { matcher.matches(id: $0.id, name: $0.name) }
-            }
+            matches = matches.filter { matcher.matches($0) }
         }
         guard !searchText.isEmpty else { return matches }
         return matches.filter { match in
@@ -365,6 +325,27 @@ struct HomeView: View {
                 || match.event.series?.localizedCaseInsensitiveContains(searchText) == true
         }
     }
+}
+
+/// The two lists of the Matches tab.
+enum HomeMatchList: Hashable, CaseIterable {
+    case upcoming
+    case results
+
+    /// The one picked in Settings.
+    static var preferred: Self {
+        UserDefaults.standard.string(forKey: "defaultTab") == "Results" ? .results : .upcoming
+    }
+}
+
+private extension FavoriteTeamMatcher {
+    func matches(_ match: V3Match) -> Bool {
+        match.teams.contains { matches(id: $0.id, name: $0.name) }
+    }
+}
+
+private extension ListLoadState {
+    var isFirstLoad: Bool { self == .idle || self == .loading }
 }
 
 /// How often the Matches tab refreshes live scores, counted from when the last fetch
@@ -390,55 +371,5 @@ struct LiveScorePolling: Equatable {
             return idleInterval
         }
         return liveInterval
-    }
-}
-
-/// Notice for list screens showing their saved copy after a refresh failed. It only
-/// says "Offline" when the connection was the problem; otherwise it shows the reason,
-/// such as a server error, so a broken data service isn't mistaken for no signal.
-struct SavedDataBanner: View {
-    let offlineText: LocalizedStringKey
-    let failedText: LocalizedStringKey
-    let message: String
-    let isOffline: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Label(
-                isOffline ? offlineText : failedText,
-                systemImage: isOffline ? "icloud.slash" : "exclamationmark.icloud"
-            )
-            if !isOffline {
-                Text(message)
-                    .font(.caption)
-            }
-        }
-        .font(.footnote)
-        .foregroundStyle(.secondary)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14))
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// Error state for list screens with nothing cached to show.
-struct ListFailureView: View {
-    let title: String
-    let message: String
-    let retryable: Bool
-    let retry: () -> Void
-
-    var body: some View {
-        ContentUnavailableView {
-            Label(title, systemImage: "wifi.exclamationmark")
-        } description: {
-            Text(message)
-        } actions: {
-            if retryable {
-                Button("Try Again", action: retry)
-                    .buttonStyle(.borderedProminent)
-            }
-        }
     }
 }

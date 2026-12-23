@@ -29,7 +29,7 @@ final class EventListStore: ObservableObject {
     private var generation = 0
     /// True while a first-page fetch is in flight. "Load more" waits for it: until it
     /// lands, `nextPage` still points into the old list.
-    private var isRefreshing = false
+    @Published private(set) var isRefreshing = false
 
     private var cacheKey: String { "v3.events.\(query.rawValue)" }
 

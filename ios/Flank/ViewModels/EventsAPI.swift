@@ -284,7 +284,9 @@ struct V3EventDetail: Codable, Hashable, Identifiable, Sendable {
 
     /// Whether the stage-specific sections (groups, tables, brackets) have anything to show.
     var hasStageContent: Bool {
-        !groups.isEmpty || standings.contains { !$0.rows.isEmpty } || brackets.contains { !$0.rounds.isEmpty }
+        groups.contains { !$0.teams.isEmpty }
+            || standings.contains { !$0.rows.isEmpty }
+            || brackets.contains { $0.rounds.contains { !$0.matches.isEmpty } }
     }
 }
 
