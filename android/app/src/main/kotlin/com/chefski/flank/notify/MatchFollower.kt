@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
 /** A match whose score is kept in a notification. */
@@ -42,8 +43,8 @@ class MatchFollower(private val context: Context, private val graph: AppGraph) {
     private val saved = context.getSharedPreferences("follows", Context.MODE_PRIVATE)
     private val notices = MatchNotices(context, graph)
     private val follows = MutableStateFlow(load())
-    /** Matches no longer followed whose last notification stays. */
-    private val finished = mutableSetOf<Int>()
+    /** The last word on matches no longer followed, which stays for a while. */
+    private val lastNotices = HashMap<Int, Notification>()
 
     val followed: StateFlow<Set<Int>> =
         follows.map { it.keys }.stateIn(graph.scope, SharingStarted.Eagerly, follows.value.keys)
@@ -62,9 +63,12 @@ class MatchFollower(private val context: Context, private val graph: AppGraph) {
     fun follow(detail: V3MatchDetail) {
         val now = Instant.now()
         val logos = detail.teams.map { it.image.preferred(isDark = false) }
-        finished -= detail.id
-        put(Follow(MatchActivityPlanner.attributes(detail), MatchActivityPlanner.state(detail, now = now), logos))
+        lastNotices -= detail.id
+        val follow = Follow(MatchActivityPlanner.attributes(detail), MatchActivityPlanner.state(detail, now = now), logos)
+        put(follow)
         FollowService.start(context)
+        // The service shows only one itself, and the others when it has asked for their scores.
+        graph.scope.launch { show(follow) }
     }
 
     fun unfollow(matchId: Int) {
@@ -89,8 +93,7 @@ class MatchFollower(private val context: Context, private val graph: AppGraph) {
         if (fresh.state.knownPhase != MatchActivityPhase.Ended) return show(fresh)
         val last = notices.build(fresh)
         if (follows.value[detail.id] != fresh) return
-        finish(setOf(detail.id))
-        notices.post(detail.id, last)
+        finish(mapOf(detail.id to last))
     }
 
     /** Asks how the followed matches stand. */
@@ -113,15 +116,18 @@ class MatchFollower(private val context: Context, private val graph: AppGraph) {
 
     /** The system doesn't let the service run any longer. The last known scores stay, as such. */
     fun pause() {
-        val paused = current
-        finish(follows.value.keys)
-        for (follow in paused) notices.post(follow.attributes.matchId, notices.buildPaused(follow))
+        finish(current.associate { it.attributes.matchId to notices.buildPaused(it) })
     }
 
     suspend fun notification(follow: Follow): Notification = notices.build(follow)
 
     /** Whether [matchId]'s notification stays: with its score, or as the last word on it. */
-    fun isShown(matchId: Int): Boolean = matchId in follows.value || matchId in finished
+    fun isShown(matchId: Int): Boolean = matchId in follows.value || matchId in lastNotices
+
+    /** Shows it again, now that the service's marks on it are gone and it can be cleared away. */
+    fun repostLastNotice(matchId: Int) {
+        lastNotices[matchId]?.let { notices.post(matchId, it) }
+    }
 
     private suspend fun show(follow: Follow) {
         val matchId = follow.attributes.matchId
@@ -130,9 +136,10 @@ class MatchFollower(private val context: Context, private val graph: AppGraph) {
         if (follows.value[matchId] == follow) notices.post(matchId, notice)
     }
 
-    private fun finish(matchIds: Set<Int>) {
-        finished += matchIds
-        follows.update { it - matchIds }
+    private fun finish(last: Map<Int, Notification>) {
+        lastNotices += last
+        for ((matchId, notice) in last) notices.post(matchId, notice)
+        follows.update { it - last.keys }
         save()
     }
 

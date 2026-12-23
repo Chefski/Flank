@@ -103,8 +103,9 @@ class FollowService : Service() {
     }
 
     private fun leave() {
-        val stays = shownId?.let(graph.follows::isShown) == true
-        ServiceCompat.stopForeground(this, if (stays) ServiceCompat.STOP_FOREGROUND_DETACH else ServiceCompat.STOP_FOREGROUND_REMOVE)
+        val lastId = shownId?.takeIf(graph.follows::isShown)
+        ServiceCompat.stopForeground(this, if (lastId != null) ServiceCompat.STOP_FOREGROUND_DETACH else ServiceCompat.STOP_FOREGROUND_REMOVE)
+        if (lastId != null) graph.follows.repostLastNotice(lastId)
         stopSelf()
     }
 
