@@ -46,6 +46,7 @@
 		A15086802F26082600000205 /* FavoriteTeamsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A15086802F26082600000206 /* FavoriteTeamsTests.swift */; };
 		7EA7A1032F23456789ABC003 /* TeamSectionsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EA7A1042F23456789ABC004 /* TeamSectionsTests.swift */; };
 		9F0705000000000000000001 /* PlayerPhotosTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F0705000000000000000002 /* PlayerPhotosTests.swift */; };
+		9F0707000000000000000001 /* DuoLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F0707000000000000000002 /* DuoLayoutTests.swift */; };
 		471D787D2BDBD5520049641E /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 471D787C2BDBD5520049641E /* AboutView.swift */; };
 		473464342BD7E370003827BB /* RankingsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 473464332BD7E370003827BB /* RankingsViewModel.swift */; };
 		473464362BD7E5E2003827BB /* RankingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 473464352BD7E5E2003827BB /* RankingsView.swift */; };
@@ -149,6 +150,7 @@
 		A15086802F26082600000206 /* FavoriteTeamsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoriteTeamsTests.swift; sourceTree = "<group>"; };
 		7EA7A1042F23456789ABC004 /* TeamSectionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeamSectionsTests.swift; sourceTree = "<group>"; };
 		9F0705000000000000000002 /* PlayerPhotosTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerPhotosTests.swift; sourceTree = "<group>"; };
+		9F0707000000000000000002 /* DuoLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoLayoutTests.swift; sourceTree = "<group>"; };
 		471D787C2BDBD5520049641E /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
 		473464332BD7E370003827BB /* RankingsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RankingsViewModel.swift; sourceTree = "<group>"; };
 		473464352BD7E5E2003827BB /* RankingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RankingsView.swift; sourceTree = "<group>"; };
@@ -363,6 +365,7 @@
 				A15086802F26082600000206 /* FavoriteTeamsTests.swift */,
 				7EA7A1042F23456789ABC004 /* TeamSectionsTests.swift */,
 				9F0705000000000000000002 /* PlayerPhotosTests.swift */,
+				9F0707000000000000000002 /* DuoLayoutTests.swift */,
 				E1E1000000000000000000E2 /* EventsAPITests.swift */,
 				9A6E0000000000000000C002 /* ListPagingTests.swift */,
 				F1A6B1D6E700000000000028 /* MatchWidgetTests.swift */,
@@ -596,6 +599,7 @@
 				A15086802F26082600000205 /* FavoriteTeamsTests.swift in Sources */,
 				7EA7A1032F23456789ABC003 /* TeamSectionsTests.swift in Sources */,
 				9F0705000000000000000001 /* PlayerPhotosTests.swift in Sources */,
+				9F0707000000000000000001 /* DuoLayoutTests.swift in Sources */,
 				E1E1000000000000000000E1 /* EventsAPITests.swift in Sources */,
 				9A6E0000000000000000C001 /* ListPagingTests.swift in Sources */,
 				F1A6B1D6E700000000000058 /* MatchWidgetTests.swift in Sources */,

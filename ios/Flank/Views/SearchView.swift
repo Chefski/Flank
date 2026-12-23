@@ -27,7 +27,7 @@ struct SearchView: View {
     private var trimmedQuery: String { SearchQuery.normalized(query) }
 
     var body: some View {
-        NavigationStack(path: $path) {
+        TabNavigation(.search, path: $path) {
             ScreenScaffold("Search", resetID: trimmedQuery) {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     content
@@ -42,16 +42,6 @@ struct SearchView: View {
             }
             .entranceScope()
             .scrollDismissesKeyboard(.immediately)
-            .navigationDestination(for: SearchDestination.self) { destination in
-                destinationView(destination)
-            }
-            // Rows push values, so the query is saved once the push has happened.
-            .onChange(of: path.count) { oldCount, newCount in
-                if oldCount == 0, newCount > 0 {
-                    isFocused = false
-                    recordCurrentQuery()
-                }
-            }
             .onChange(of: scrollToTopTrigger) {
                 if path.isEmpty { isFocused = true }
             }
@@ -80,6 +70,13 @@ struct SearchView: View {
                 .preferredControlAccentColor(.accentColor)
                 .dismissButtonStyle(.done)
             }
+        } destination: { destination in
+            destinationView(destination)
+                // Rows push values, so the query is saved once the push has happened.
+                .onAppear {
+                    isFocused = false
+                    recordCurrentQuery()
+                }
         }
     }
 

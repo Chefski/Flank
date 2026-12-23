@@ -110,8 +110,24 @@ extension View {
     ///   - inset: How far below the source's own top edge the repeated content starts.
     ///   - margin: The page's side margins around the content, if the source has the same.
     func zoomSource(id: some Hashable, in namespace: Namespace.ID, inset: CGFloat = 0, margin: CGFloat = 0) -> some View {
-        let above = max(DetailPage.contentTop - inset, 0)
-        return padding(.top, above)
+        ZoomSource(id: id, namespace: namespace, inset: inset, margin: margin, content: self)
+    }
+}
+
+/// Not a `ViewModifier`: iOS 27.0 then draws the source at about half its width.
+private struct ZoomSource<ID: Hashable, Content: View>: View {
+    let id: ID
+    let namespace: Namespace.ID
+    let inset: CGFloat
+    let margin: CGFloat
+    let content: Content
+
+    @Environment(\.railEdge) private var railEdge
+
+    var body: some View {
+        let above = max(DetailPage.contentTop(hasBar: railEdge == nil) - inset, 0)
+        content
+            .padding(.top, above)
             .padding(.horizontal, margin)
             .matchedTransitionSource(id: id, in: namespace)
             .padding(.horizontal, -margin)
@@ -121,14 +137,17 @@ extension View {
 
 @MainActor
 private enum DetailPage {
-    /// The navigation bar, and the 8 points pages leave under it.
-    private static let barAndGap: CGFloat = 54 + 8
+    private static let bar: CGFloat = 54
+    /// What pages leave above their content.
+    private static let gap: CGFloat = 8
 
-    /// Where a `detailScreen`'s content starts, from the top of the screen.
-    static var contentTop: CGFloat {
+    /// Where a `detailScreen`'s content starts, from the top of the screen. It has no bar
+    /// where its buttons are in the rail.
+    static func contentTop(hasBar: Bool) -> CGFloat {
+        guard hasBar else { return RailLayout.minimumTop + gap }
         let window = UIApplication.shared.connectedScenes
             .compactMap { ($0 as? UIWindowScene)?.keyWindow }
             .first
-        return (window?.safeAreaInsets.top ?? 59) + barAndGap
+        return (window?.safeAreaInsets.top ?? 59) + bar + gap
     }
 }

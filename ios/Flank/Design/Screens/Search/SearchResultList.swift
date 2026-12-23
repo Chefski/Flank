@@ -94,6 +94,7 @@ struct SearchResultList: View {
                     MatchRowLabel(facts: facts, note: note(facts))
                 }
                 .buttonStyle(PressableStyle(.row))
+                .marksOpenPage(.match(match.id))
                 .accessibilityHint("Opens the match")
                 .transition(.makingWay(reduceMotion: reduceMotion))
             }
@@ -115,6 +116,7 @@ struct SearchResultList: View {
                 SearchEntityRow(entity: entity)
             }
             .buttonStyle(PressableStyle(.row))
+            .marksOpenPage(destination.page)
             .accessibilityHint(accessibilityHint(for: entity.category))
         } else if entity.category == .events {
             // Series have no page in the app; show them on VLR.GG.

@@ -487,7 +487,7 @@ struct TeamProfileView: View {
                 await sectionsViewModel.refresh(selectedSection)
             }
         }
-        .detailScreen(title: displayName) {
+        .detailScreen(title: displayName, page: .team(teamID)) {
             FavoriteTeamButton(teamID: teamID, name: displayName, logo: displayLogo)
             externalLink(path: "/team/\(teamID)", label: "View team on VLR.GG")
         } picture: {
@@ -725,7 +725,7 @@ struct PlayerProfileView: View {
         }
         .scrollIndicators(.hidden)
         .refreshable { await viewModel.load(forceRefresh: true) }
-        .detailScreen(title: displayName) {
+        .detailScreen(title: displayName, page: .player(playerID)) {
             externalLink(path: "/player/\(playerID)", label: "View player on VLR.GG")
         } picture: {
             photo(size: 28)

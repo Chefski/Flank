@@ -17,6 +17,7 @@ struct MatchRow: View {
             MatchRowLabel(facts: MatchFacts(match))
         }
         .buttonStyle(PressableStyle(.row))
+        .marksOpenPage(.match(match.id))
         .accessibilityHint("Opens the match")
     }
 }

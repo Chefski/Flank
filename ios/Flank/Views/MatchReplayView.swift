@@ -16,6 +16,8 @@ struct MatchReplayView: View {
     @State private var reloadToken = 0
     @State private var isShowingBuys = false
     @State private var isShowingLegend = false
+    /// Nil until the screen has been laid out.
+    @State private var pageHeight: CGFloat?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -56,6 +58,7 @@ struct MatchReplayView: View {
                     .padding(.bottom, 32)
             }
             .scrollIndicators(.hidden)
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { pageHeight = $0 }
             .refreshable { await viewModel.load(force: true) }
         }
         .detailScreen(title: title)
@@ -198,12 +201,19 @@ struct MatchReplayView: View {
 
     // MARK: Stage
 
+    /// As wide as the page, unless that would push the timeline off a wide, short display.
+    private var plotSide: CGFloat? {
+        // The score and rounds above the map, and the moment and timeline below it.
+        pageHeight.map { max($0 - 290, 300) }
+    }
+
     /// The map with the moment it shows spelled out under it, and the timeline.
     private func stage(_ round: ReplayRound, frame: ReplayFrame, teamInfo: ReplayTeamInfo) -> some View {
         let current = currentIndex(in: round)
         let event = round.events[current]
         return VStack(spacing: 16) {
             ReplayPlot(round: round, eventIndex: current, frame: frame)
+                .frame(maxWidth: plotSide)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Map positions at \(event.time ?? String(localized: "unknown time"))")
                 .accessibilityValue(ReplayEventText.positions(event, teamInfo: teamInfo))

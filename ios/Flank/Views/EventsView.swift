@@ -39,7 +39,7 @@ struct EventsView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        TabNavigation(.events) {
             ScreenScaffold("Events", resetID: segment) {
                 DirectionalSwitcher(selection: segment, order: EventsSegment.allCases) { segment in
                     EventListContent(store: store(for: segment), liveStore: liveEvents, segment: segment) {
