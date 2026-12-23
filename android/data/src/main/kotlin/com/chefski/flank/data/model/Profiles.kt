@@ -195,6 +195,16 @@ data class V2PlayerTeam(
 )
 
 @Serializable
+data class V2PlayerPastTeam(
+    val name: String,
+    /** What they were there as when it wasn't as a regular player, such as "stand-in". */
+    val tag: String? = null,
+    /** "March 2021 – September 2024", "left in June 2020" or "joined in June 2026". */
+    val dates: String? = null,
+    val logo: String? = null,
+)
+
+@Serializable
 data class V2PlayerAgentStat(
     val agent: String,
     @SerialName("usage_pct") val usagePercent: String? = null,
@@ -214,6 +224,7 @@ data class V2PlayerProfile(
     val avatar: String? = null,
     val country: String? = null,
     @SerialName("current_team") val currentTeam: V2PlayerTeam? = null,
+    @SerialName("past_teams") val pastTeams: List<V2PlayerPastTeam> = emptyList(),
     @SerialName("agent_stats") val agentStats: List<V2PlayerAgentStat> = emptyList(),
     @SerialName("event_placements") val eventPlacements: List<V2EventPlacement> = emptyList(),
     @SerialName("total_winnings") val totalWinnings: String? = null,
