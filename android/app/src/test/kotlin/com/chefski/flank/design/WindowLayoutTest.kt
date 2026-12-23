@@ -35,7 +35,7 @@ class WindowLayoutTest {
     }
 
     @Test
-    fun `a hinge far to one side never runs through a list or its page`() {
+    fun `a hinge far to one side leaves a single page`() {
         val layout = WindowLayout.of(800.dp, 720.dp, fold(290, 0, 324, 720, isVertical = true))
         assertFalse(layout.isSplit)
         assertTrue("A flat fold without a gap hides nothing", WindowLayout.of(800.dp, 720.dp, fold(290, 0, 290, 720, isVertical = true)).isSplit)

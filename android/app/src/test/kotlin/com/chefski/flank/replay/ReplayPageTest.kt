@@ -78,7 +78,7 @@ class ReplayPageTest {
         },
     ) {
         val graph = LocalGraph.current
-        remember { graph.spoilers.setOn(true) }
+        remember { graph.spoilers.apply { setOn(true) } }
         ReplayScreen(1, 2, initialRound = null)
     }
 

@@ -43,8 +43,8 @@ class MatchFollower(private val context: Context, private val graph: AppGraph) {
     private val saved = context.getSharedPreferences("follows", Context.MODE_PRIVATE)
     private val notices = MatchNotices(context, graph)
     private val follows = MutableStateFlow(load())
-    /** The last word on matches no longer followed, which stays for a while. */
-    private val lastNotices = HashMap<Int, Notification>()
+    /** Matches no longer followed, whose notification stays for a while with the last word on them. */
+    private val finished = HashMap<Int, Finished>()
 
     val followed: StateFlow<Set<Int>> =
         follows.map { it.keys }.stateIn(graph.scope, SharingStarted.Eagerly, follows.value.keys)
@@ -52,7 +52,10 @@ class MatchFollower(private val context: Context, private val graph: AppGraph) {
 
     /** Draws the notifications again when spoiler-free mode shows or hides their score. */
     fun start() {
-        graph.spoilers.state.drop(1).onEach { current.forEach { show(it) } }.launchIn(graph.scope)
+        graph.spoilers.state.drop(1).onEach {
+            finished.keys.forEach(::repostLastNotice)
+            current.forEach { show(it) }
+        }.launchIn(graph.scope)
     }
 
     fun isAllowed(): Boolean = NotificationManagerCompat.from(context).areNotificationsEnabled()
@@ -63,7 +66,7 @@ class MatchFollower(private val context: Context, private val graph: AppGraph) {
     fun follow(detail: V3MatchDetail) {
         val now = Instant.now()
         val logos = detail.teams.map { it.image.preferred(isDark = false) }
-        lastNotices -= detail.id
+        finished -= detail.id
         val follow = Follow(MatchActivityPlanner.attributes(detail), MatchActivityPlanner.state(detail, now = now), logos)
         put(follow)
         FollowService.start(context)
@@ -91,9 +94,9 @@ class MatchFollower(private val context: Context, private val graph: AppGraph) {
         val fresh = follow.copy(state = MatchActivityPlanner.state(detail, follow.state, askedAt))
         put(fresh)
         if (fresh.state.knownPhase != MatchActivityPhase.Ended) return show(fresh)
-        val last = notices.build(fresh)
-        if (follows.value[detail.id] != fresh) return
-        finish(mapOf(detail.id to last))
+        // Loads its logos, if need be.
+        notices.build(fresh)
+        if (follows.value[detail.id] == fresh) finish(listOf(fresh), isPaused = false)
     }
 
     /** Asks how the followed matches stand. */
@@ -115,18 +118,25 @@ class MatchFollower(private val context: Context, private val graph: AppGraph) {
     }
 
     /** The system doesn't let the service run any longer. The last known scores stay, as such. */
-    fun pause() {
-        finish(current.associate { it.attributes.matchId to notices.buildPaused(it) })
-    }
+    fun pause() = finish(current, isPaused = true)
 
     suspend fun notification(follow: Follow): Notification = notices.build(follow)
 
     /** Whether [matchId]'s notification stays: with its score, or as the last word on it. */
-    fun isShown(matchId: Int): Boolean = matchId in follows.value || matchId in lastNotices
+    fun isShown(matchId: Int): Boolean = matchId in follows.value || matchId in finished
 
-    /** Shows it again, now that the service's marks on it are gone and it can be cleared away. */
+    /**
+     * Draws the last word on a match again: when the service has let go of it, so that it can be
+     * cleared away, and when its score is to be hidden or shown.
+     */
     fun repostLastNotice(matchId: Int) {
-        lastNotices[matchId]?.let { notices.post(matchId, it) }
+        val last = finished[matchId] ?: return
+        val left = MatchActivityPlanner.lingersFor - Duration.between(last.at, Instant.now())
+        when {
+            left <= Duration.ZERO -> notices.remove(matchId)
+            // Not if someone has already swiped it away.
+            notices.isShowing(matchId) -> notices.post(matchId, notices.buildLast(last.follow, last.isPaused, left))
+        }
     }
 
     private suspend fun show(follow: Follow) {
@@ -136,12 +146,18 @@ class MatchFollower(private val context: Context, private val graph: AppGraph) {
         if (follows.value[matchId] == follow) notices.post(matchId, notice)
     }
 
-    private fun finish(last: Map<Int, Notification>) {
-        lastNotices += last
-        for ((matchId, notice) in last) notices.post(matchId, notice)
-        follows.update { it - last.keys }
+    private fun finish(done: List<Follow>, isPaused: Boolean) {
+        val now = Instant.now()
+        for (follow in done) {
+            val matchId = follow.attributes.matchId
+            finished[matchId] = Finished(follow, isPaused, now)
+            notices.post(matchId, notices.buildLast(follow, isPaused, MatchActivityPlanner.lingersFor))
+        }
+        follows.update { all -> all - done.map { it.attributes.matchId }.toSet() }
         save()
     }
+
+    private class Finished(val follow: Follow, val isPaused: Boolean, val at: Instant)
 
     private fun put(follow: Follow) {
         follows.update { it + (follow.attributes.matchId to follow) }

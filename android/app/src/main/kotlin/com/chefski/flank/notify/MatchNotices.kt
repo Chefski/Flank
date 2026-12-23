@@ -24,6 +24,7 @@ import com.chefski.flank.data.widget.MatchActivityPhase
 import com.chefski.flank.data.widget.MatchActivityPlanner
 import com.chefski.flank.graph
 import com.chefski.flank.platform.loadLogo
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 
@@ -42,21 +43,27 @@ class MatchNotices(private val context: Context, private val graph: AppGraph) {
         }
     }
 
-    /** Says that a match isn't followed any longer. Doesn't wait for logos: they are there or not. */
-    fun buildPaused(follow: Follow): Notification = build(follow, pictures[follow.attributes.matchId], isPaused = true)
-
     fun remove(matchId: Int) = manager.cancel(matchId)
 
-    suspend fun build(follow: Follow): Notification = build(follow, picture(follow), isPaused = false)
+    fun isShowing(matchId: Int): Boolean = manager.activeNotifications.any { it.id == matchId && it.tag == null }
 
-    private fun build(follow: Follow, picture: Bitmap?, isPaused: Boolean): Notification {
+    suspend fun build(follow: Follow): Notification = build(follow, picture(follow))
+
+    /**
+     * For a match that isn't followed any longer. Doesn't wait for logos: they are there or not.
+     *
+     * @param left How long it stays.
+     */
+    fun buildLast(follow: Follow, isPaused: Boolean, left: Duration): Notification =
+        build(follow, pictures[follow.attributes.matchId], isPaused, left)
+
+    private fun build(follow: Follow, picture: Bitmap?, isPaused: Boolean = false, left: Duration? = null): Notification {
         val matchId = follow.attributes.matchId
         val match = FollowedMatch.of(
             follow.attributes, follow.state,
             hidesScore = graph.spoilers.state.value.hidesResult(matchId),
             now = Instant.now(), ZoneId.systemDefault(), context.resources.configuration.locales[0], DateFormat.is24HourFormat(context),
         )
-        val isOver = isPaused || match.phase == MatchActivityPhase.Ended
         val teams = match.attributes.teams
         val score = match.score
         val status = listOfNotNull(
@@ -81,9 +88,7 @@ class MatchNotices(private val context: Context, private val graph: AppGraph) {
             .setSilent(true)
             .setShowWhen(false)
             .setLocalOnly(false)
-        if (isOver) {
-            return builder.setAutoCancel(true).setTimeoutAfter(MatchActivityPlanner.lingersFor.toMillis()).build()
-        }
+        if (left != null) return builder.setAutoCancel(true).setTimeoutAfter(left.toMillis()).build()
         builder
             .setOngoing(true)
             .setRequestPromotedOngoing(true)
