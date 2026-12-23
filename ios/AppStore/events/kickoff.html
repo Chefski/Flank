@@ -1,0 +1,29 @@
+<!doctype html><meta charset="utf-8"><style>*{margin:0}html,body{width:100%;height:100%;overflow:hidden;background:#1a1714}svg{display:block;width:100vw;height:100vh}</style><body><script>
+// Two squads of helmets, the shape from Flank's icon, face each other across a slash.
+// ?p=1 draws the tall image for the event's page, otherwise the wide one for its card.
+// The App Store puts the event's words over the bottom, so the helmets stay above it.
+const tall=new URLSearchParams(location.search).has('p'),W=tall?1080:1920,H=tall?1920:1080;
+const O='#f09637',D='#1f1b18',tilt=tall?58:30,T=Math.tan(tilt*Math.PI/180);
+const shell='M214 -22C196 -128 108 -198 -16 -198C-138 -198 -214 -112 -214 -2C-214 66 -190 120 -146 160L-176 218L-20 218L112 236L200 134L204 64Z';
+const visor='M260 -58L-38 -58L-96 -6L-84 236L-26 236L-32 128L120 118L150 66L-34 78L-36 14L260 0Z';
+const helmet=(x,y,s,flip,fill,line,shade)=>`<g transform="translate(${x} ${y}) scale(${flip?-s:s} ${s}) skewX(-8) rotate(13)"><path d="${shell}" fill="${fill}" stroke="${line}" stroke-width="${40/Math.sqrt(s)}" paint-order="stroke"/><path d="${visor}" fill="${line}"/>${shade?`<path d="${shell}" fill="${flip?'#1a1714':'#e58a2b'}" opacity="${shade}"/>`:''}</g>`;
+// The left squad, back to front: x and y from the middle of the face-off, size, and how far
+// it fades into the background. The right squad mirrors it, across the slash when tall.
+const squad=tall
+ ?[[-455,-440,.62,.5],[-400,-95,.8,.25],[-130,-285,1.12,0]]
+ :[[-800,-60,.62,.5],[-610,75,.86,.25],[-338,0,1.16,0]];
+const cx=W/2,cy=tall?740:430,mid=y=>cx+(cy-y)*T;
+const para=(x,w,f,o)=>`<polygon points="${x+H*T},0 ${x+w+H*T},0 ${x+w},${H} ${x},${H}" fill="${f}" opacity="${o}"/>`;
+const base=mid(H);
+let g=`<defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7ab55"/><stop offset="1" stop-color="#dd7a17"/></linearGradient>
+<linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d2723"/><stop offset="1" stop-color="#14110f"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#fff3df" stop-opacity=".95"/><stop offset=".25" stop-color="#ffc27a" stop-opacity=".5"/><stop offset="1" stop-color="#f09637" stop-opacity="0"/></radialGradient></defs>
+<rect width="${W}" height="${H}" fill="url(#b)"/>
+<polygon points="0,0 ${mid(0)},0 ${base},${H} 0,${H}" fill="url(#a)"/>`;
+g+=para(base-420,150,'#fff',.1)+para(base-760,70,'#fff',.1)+para(base-1180,240,'#fff',.08);
+g+=para(base+250,150,O,.13)+para(base+520,60,O,.2)+para(base+860,260,O,.09);
+g+=`<ellipse cx="${cx}" cy="${cy}" rx="${tall?300:380}" ry="${tall?520:480}" fill="url(#glow)" transform="rotate(${tilt} ${cx} ${cy})"/>`;
+g+=`<polygon points="${mid(0)-9},0 ${mid(0)+9},0 ${base+9},${H} ${base-9},${H}" fill="#fff6e8"/>`;
+squad.forEach(([x,y,s,f])=>{g+=helmet(cx+x,cy+y,s,false,D,'#fff1dc',f)+helmet(cx-x,cy+(tall?-y:y),s,true,O,D,f)});
+document.body.innerHTML=`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${g}</svg>`;
+</script>

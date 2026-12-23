@@ -28,4 +28,10 @@ bar), replace the file in `captures/`, and adjust the crop in `S` if the layout 
 Upload the results to App Store Connect → Media Manager → "iPhone with Dynamic Island
 (large display)"; the smaller sizes inherit from it.
 
+## Events
+
+`events/` holds the artwork for in-app events: `render.sh` draws the wide image for the event's
+card and the tall one for its page from `kickoff.html`. The App Store puts the event's words
+over the bottom of both, so keep that part empty.
+
 The headline font is [Archivo](https://github.com/Omnibus-Type/Archivo), under the SIL Open Font License (`fonts/OFL.txt`).
