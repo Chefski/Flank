@@ -165,6 +165,9 @@ final class MatchActivityController {
 
     /// Matches with an activity that is still going.
     private(set) var followedMatches: Set<Int> = []
+    /// When the last answer passed on was asked for, by match. An activity's own `updatedAt`
+    /// only has whole seconds.
+    @ObservationIgnored private var lastAskedAt: [Int: Date] = [:]
     @ObservationIgnored private var observers: [String: Task<Void, Never>] = [:]
 
     /// Whether Live Activities are allowed for Flank in the system Settings.
@@ -202,7 +205,9 @@ final class MatchActivityController {
     /// - Parameter askedAt: When the match was asked for. An answer that took so long that a
     ///   newer one overtook it is dropped.
     func update(with detail: V3MatchDetail, askedAt: Date) async {
-        guard Self.isAvailable, followedMatches.contains(detail.id) else { return }
+        guard Self.isAvailable, followedMatches.contains(detail.id),
+              askedAt >= lastAskedAt[detail.id] ?? .distantPast else { return }
+        lastAskedAt[detail.id] = askedAt
         await RunningActivities.update(with: detail, now: askedAt)
         refreshFollowed()
     }

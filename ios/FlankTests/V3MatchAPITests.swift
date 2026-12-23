@@ -294,6 +294,40 @@ final class V3MatchAPITests: XCTestCase {
         XCTAssertEqual(calls, 2)
     }
 
+    func testRepeatedAnswerIsThereToFallBackOn() async throws {
+        let counter = CallCounter()
+        let live = try decodeDetail(livePayload).data
+        let repository = V3MatchDetailRepository(loader: { _, _ in
+            if await counter.increment() == 1 { return (live, true) }
+            throw VLRAPIError.transport(.notConnectedToInternet)
+        })
+
+        _ = try await repository.detail(id: live.id)
+        let fallback = try await repository.detail(id: live.id)
+        XCTAssertTrue(fallback.isStale)
+        let calls = await counter.value
+        XCTAssertEqual(calls, 2, "A repeated answer is never fresh enough to skip asking")
+    }
+
+    func testRepeatedAnswerOnlyReplacesAnOldDetail() async throws {
+        let clock = LockedClock(Date(timeIntervalSince1970: 1_785_400_000))
+        let counter = CallCounter()
+        let live = try decodeDetail(livePayload).data
+        let repository = V3MatchDetailRepository(now: { clock.now }, loader: { _, _ in
+            (live, await counter.increment() > 1)
+        })
+
+        let first = try await repository.detail(id: live.id)
+        clock.advance(by: 60)
+        let recent = try await repository.detail(id: live.id)
+        XCTAssertTrue(recent.isStale)
+        XCTAssertEqual(recent.askedAt, first.askedAt)
+        clock.advance(by: 600)
+        let later = try await repository.detail(id: live.id)
+        XCTAssertTrue(later.isStale)
+        XCTAssertEqual(later.askedAt, clock.now)
+    }
+
     func testScheduledDetailPastItsStartUsesTheLiveTTL() throws {
         let scheduled = try decodeDetail(
             scheduledPayload.replacingOccurrences(

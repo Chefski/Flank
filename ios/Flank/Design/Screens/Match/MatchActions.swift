@@ -22,7 +22,9 @@ struct MatchActions: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     static func isEmpty(for detail: V3MatchDetail, isStale: Bool) -> Bool {
-        calendarDate(for: detail, isStale: isStale) == nil && detail.streams.isEmpty && detail.vods.isEmpty && !canFollow(detail, isStale: isStale)
+        calendarDate(for: detail, isStale: isStale) == nil && detail.streams.isEmpty && detail.vods.isEmpty
+            && !canFollow(detail, isStale: isStale)
+            && !MatchActivityController.shared.followedMatches.contains(detail.id)
     }
 
     private static func canFollow(_ detail: V3MatchDetail, isStale: Bool) -> Bool {

@@ -19,7 +19,6 @@ struct ActivityGallery: View {
                 ForEach(DemoMatch.allCases, id: \.self) { option in
                     OptionRow(title: option.rawValue, isSelected: option == step) {
                         step = option
-                        Task { await show(option) }
                     }
                 }
                 Notice(
@@ -31,7 +30,7 @@ struct ActivityGallery: View {
             .padding(.horizontal, Space.gutter)
         }
         // Starts by itself, so opening the app is all it takes.
-        .task { await show(step) }
+        .task(id: step) { await show(step) }
     }
 
     private func show(_ step: DemoMatch) async {
@@ -40,6 +39,8 @@ struct ActivityGallery: View {
             // The demo is about the score, also for someone who hides real ones.
             SpoilerGuard.shared.reveal(matchID: DemoMatch.matchID)
             await controller.unfollow(matchID: DemoMatch.matchID)
+            // Another moment was picked in the meantime.
+            guard !Task.isCancelled else { return }
             // An activity can't start with a match that is over.
             let start = step == .final ? DemoMatch.secondMap : step
             try controller.follow(start.detail())

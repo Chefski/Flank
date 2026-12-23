@@ -81,7 +81,7 @@ struct FollowedMatch {
     ) {
         self.attributes = attributes
         phase = state.knownPhase
-        let hasStarted = ![.scheduled, .delayed, .cancelled].contains(phase)
+        let hasStarted = ![.scheduled, .delayed].contains(phase)
         isScoreHidden = hasStarted && hidesScore
         score = hasStarted && !hidesScore ? state.score : nil
         maps = isScoreHidden ? [] : (state.maps ?? []).filter { $0.name?.isEmpty == false }

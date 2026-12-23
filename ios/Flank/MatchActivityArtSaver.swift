@@ -20,9 +20,12 @@ enum MatchActivityArtSaver {
         var wanted: [(url: URL, file: URL, pixels: Int)] = []
         for team in detail.teams {
             // The dark variant, as the logos sit on a dark circle.
-            if let id = team.id, let file = MatchActivityArt.logoFile(teamID: id),
-               let url = VLRAPI.imageURL(from: team.image.preferred(for: .dark)) {
+            guard let id = team.id, let file = MatchActivityArt.logoFile(teamID: id) else { continue }
+            if let url = VLRAPI.imageURL(from: team.image.preferred(for: .dark)) {
                 wanted.append((url, file, logoPixels))
+            } else {
+                // The team has no logo any more; its initial is better than an old one.
+                try? FileManager.default.removeItem(at: file)
             }
         }
         for name in MapArtwork.names {

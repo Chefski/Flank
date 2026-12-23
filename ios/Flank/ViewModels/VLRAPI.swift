@@ -1015,10 +1015,19 @@ actor V3MatchDetailRepository {
             do {
                 let value = try await task.value
                 try Task.checkCancellation()
-                if !value.isStale {
+                finishWaiter(waiterID, key: taskKey)
+                if value.isStale {
+                    // How old the API's own copy is isn't known, so a recent one of ours wins.
+                    if let staleEntry, now().timeIntervalSince(staleEntry.storedAt) < cacheTTL {
+                        return V3MatchDetailResult(
+                            detail: staleEntry.detail, isStale: true, askedAt: staleEntry.askedAt
+                        )
+                    }
+                    // Never fresh, but there to fall back on if the next request fails.
+                    cache[taskKey] = CacheEntry(detail: value.detail, askedAt: askedAt, storedAt: .distantPast)
+                } else {
                     cache[taskKey] = CacheEntry(detail: value.detail, askedAt: askedAt, storedAt: now())
                 }
-                finishWaiter(waiterID, key: taskKey)
                 return V3MatchDetailResult(detail: value.detail, isStale: value.isStale, askedAt: askedAt)
             } catch is CancellationError {
                 finishWaiter(waiterID, key: taskKey)
