@@ -55,7 +55,7 @@ jobs:
           version="$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' android/app/build.gradle.kts)"
           build="$(git rev-list --count HEAD)"
           {
-            echo "Flank $version for Android 8 and later (build $build, from \`${GITHUB_SHA::7}\`)."
+            echo "Flank $version for Android 9 and later (build $build, from \`${GITHUB_SHA::7}\`)."
             echo
             echo "Download \`flank.apk\` on your phone and open it. Android asks once whether your browser may install apps."
             echo

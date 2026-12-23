@@ -14,7 +14,7 @@ android {
 
     defaultConfig {
         applicationId = "com.chefski.flank"
-        minSdk = 26
+        minSdk = 28
         targetSdk = 37
         // CI numbers builds by commit, so that a newer download installs over an older one.
         versionCode = providers.gradleProperty("flank.versionCode").orNull?.toInt() ?: 1

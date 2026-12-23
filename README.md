@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/iOS-26.0+-blue.svg" alt="iOS 26.0+">
   <img src="https://img.shields.io/badge/swift-%23FA7343.svg?style=flat&logo=swift&logoColor=white" alt="Swift">
   <img src="https://img.shields.io/badge/swiftui-%2302569B.svg?style=flat&logo=swift&logoColor=white" alt="SwiftUI">
-  <img src="https://img.shields.io/badge/Android-8.0+-3DDC84.svg?logo=android&logoColor=white" alt="Android 8.0+">
+  <img src="https://img.shields.io/badge/Android-9+-3DDC84.svg?logo=android&logoColor=white" alt="Android 9+">
   <img src="https://img.shields.io/badge/Jetpack%20Compose-4285F4.svg?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose">
 </p>
 
