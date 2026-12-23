@@ -308,8 +308,16 @@ struct V3TeamRef: Codable, Hashable, Sendable {
     let region: String?
     let url: String?
     let image: V3Image
-    let score: Int?
-    let isWinner: Bool
+    private(set) var score: Int?
+    private(set) var isWinner: Bool
+
+    /// The same team with nothing said about how the match went.
+    var withoutResult: V3TeamRef {
+        var team = self
+        team.score = nil
+        team.isWinner = false
+        return team
+    }
 
     enum CodingKeys: String, CodingKey {
         case id, name, tag, region, url, image, score

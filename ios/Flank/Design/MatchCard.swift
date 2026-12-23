@@ -28,12 +28,17 @@ struct MatchCard: View {
     @ScaledMetric(relativeTo: .largeTitle) private var heroScoreSize: CGFloat = 64
     @State private var fill: Color?
     @State private var leaderLogo: String?
+    /// The colour and logo were picked while the result was showing, so they may be the
+    /// winner's.
+    @State private var isColorSpoiler: Bool
 
     /// - Parameters:
     ///   - linksTeams: Makes each known team a link to its page. Don't use it on a card
     ///     that is itself a link.
     ///   - fillsHeight: Takes all the height offered, so stacked cards match.
     init(_ facts: MatchFacts, style: Style = .compact, linksTeams: Bool = false, fillsHeight: Bool = false) {
+        // Before anything is worked out from it: the card's colour follows whoever is ahead.
+        let facts = SpoilerGuard.shared.facts(facts)
         self.facts = facts
         self.style = style
         self.linksTeams = linksTeams
@@ -42,6 +47,7 @@ struct MatchCard: View {
         // for the match page a card has just grown into.
         let logo = facts.team(at: facts.leader)?.image.preferred(for: .dark)
         _leaderLogo = State(initialValue: logo)
+        _isColorSpoiler = State(initialValue: !facts.isResultHidden)
         _fill = State(initialValue: MatchCardColor.fill(from: LogoColorSampler.cachedColors(for: logo)))
     }
 
@@ -77,7 +83,7 @@ struct MatchCard: View {
         .clipShape(.rect(cornerRadius: Radius.large, style: .continuous))
         .contentShape(.rect(cornerRadius: Radius.large, style: .continuous))
         .modifier(CardAccessibility(facts: facts, isOneElement: !linksTeams))
-        .task(id: leader) { await updateColor() }
+        .task(id: ColorSource(leader: leader, isResultHidden: facts.isResultHidden)) { await updateColor() }
     }
 
     // MARK: Pieces
@@ -194,6 +200,7 @@ struct MatchCard: View {
                     .contentTransition(.numericText())
                     .animation(Motion.unless(reduceMotion, Motion.move), value: facts.statusLine(at: context.date))
                     .multilineTextAlignment(.center)
+                if facts.isResultHidden { HiddenResultMark(color: Self.soft).font(.footnote) }
             }
         }
     }
@@ -227,8 +234,18 @@ struct MatchCard: View {
     /// White at the lowest strength that keeps large digits at 3:1 on any card colour.
     private static let soft = Color.white.opacity(0.72)
 
+    private struct ColorSource: Equatable {
+        let leader: TeamLogoLookup
+        let isResultHidden: Bool
+    }
+
     private var surface: some View {
-        ZStack {
+        // Turning spoiler-free mode on must not leave the winner's colour up until the
+        // other one is found.
+        let isStale = facts.isResultHidden && isColorSpoiler
+        let fill = isStale ? nil : self.fill
+        let leaderLogo = isStale ? nil : self.leaderLogo
+        return ZStack {
             fill ?? MatchCardColor.neutral
             // The team's own logo, far too big, as a watermark. Darker than the card, never
             // lighter, so it can't cost the text any contrast.
@@ -253,10 +270,13 @@ struct MatchCard: View {
             ?? logoDirectory.image(for: leader.team)?.preferred(for: .dark)
         if logo == nil { logo = await leader.fetch()?.preferred(for: .dark) }
         let color = MatchCardColor.fill(from: await LogoColorSampler.colors(for: logo))
-        guard !Task.isCancelled, color != fill || logo != leaderLogo else { return }
+        guard !Task.isCancelled else { return }
+        let isSpoiler = !facts.isResultHidden
+        guard color != fill || logo != leaderLogo || isSpoiler != isColorSpoiler else { return }
         withAnimation(Motion.unless(reduceMotion, Motion.settle)) {
             fill = color
             leaderLogo = logo
+            isColorSpoiler = isSpoiler
         }
     }
 }

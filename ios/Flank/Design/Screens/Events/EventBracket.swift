@@ -182,7 +182,8 @@ private struct EventBracketRow: View {
         NavigationLink {
             MatchDetailView(matchID: match.id, fallbackURL: match.url)
         } label: {
-            MatchRowLabel(facts: facts, note: note(facts))
+            // Brackets are hidden as a whole, so one that is on screen was asked for.
+            MatchRowLabel(facts: facts, note: note(facts), showsResult: true)
         }
         .buttonStyle(PressableStyle(.row))
         .accessibilityHint("Opens the match")

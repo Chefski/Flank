@@ -53,7 +53,12 @@ struct MatchActions: View {
             }
         }
         .flankTray(isPresented: $isWatching, title: "Watch") {
-            WatchTray(streams: detail.streams, vods: detail.vods)
+            let isHidden = SpoilerGuard.shared.hidesResult(matchID: detail.id, status: detail.status)
+            WatchTray(
+                streams: detail.streams,
+                vods: isHidden ? SpoilerFreeVods.safe(in: detail) : detail.vods,
+                mayHideVods: isHidden && !detail.vods.isEmpty && SpoilerFreeVods.mayHideSome(format: detail.format)
+            )
         }
         .alert("Calendar", isPresented: $isShowingCalendarAlert) {
             Button("OK", role: .cancel) {}
@@ -125,6 +130,8 @@ private struct WatchTray: View {
 
     let streams: [V3Stream]
     let vods: [V3Vod]
+    /// Videos of later maps are left out, as they would say how long the series went.
+    let mayHideVods: Bool
 
     @State private var path: [Provider] = []
     @Environment(\.trayNavigator) private var navigator
@@ -144,7 +151,13 @@ private struct WatchTray: View {
                     ForEach(Array(vods.enumerated()), id: \.offset) { _, vod in
                         link(to: vod.url, title: vod.name, subtitle: subtitle(vod), platform: vod.platform)
                     }
-                    if !streams.isEmpty { heading("Streams").padding(.top, 12) }
+                }
+                if mayHideVods {
+                    Notice("Later maps are listed once you show the result.", systemImage: "eye.slash")
+                        .padding(.vertical, 10)
+                }
+                if !streams.isEmpty, !vods.isEmpty || mayHideVods {
+                    heading("Streams").padding(.top, 12)
                 }
                 if streams.count <= 6 || groups.count == 1 {
                     ForEach(Array(groups.flatMap(\.streams).enumerated()), id: \.offset) { _, stream in

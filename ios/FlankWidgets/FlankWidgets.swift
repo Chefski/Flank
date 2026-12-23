@@ -86,7 +86,7 @@ struct MatchWidgetView: View {
     private var content: some View {
         if !entry.live.isEmpty {
             if family == .systemSmall || entry.live.count == 1 {
-                MatchTeams(match: entry.live[0], logos: entry.logos, showsScore: true)
+                MatchTeams(match: entry.live[0], logos: entry.logos, showsScore: !entry.hidesScores)
                 EventLine(match: entry.live[0])
             } else {
                 VStack(spacing: family == .systemLarge ? 12 : 8) {
@@ -95,7 +95,7 @@ struct MatchWidgetView: View {
                             Link(destination: url) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     if family == .systemLarge { EventLine(match: match) }
-                                    LiveMatchRow(match: match, logos: entry.logos)
+                                    LiveMatchRow(match: match, logos: entry.logos, showsScore: !entry.hidesScores)
                                 }
                             }
                         }
@@ -186,12 +186,15 @@ private struct MatchTeams: View {
 private struct LiveMatchRow: View {
     let match: WidgetMatch
     let logos: [URL: UIImage]
+    let showsScore: Bool
 
     var body: some View {
         HStack(spacing: 6) {
             TeamLogo(team: match.firstTeam, logos: logos, size: 26)
             name(match.firstTeam, alignment: .leading)
-            Text("\(score(match.firstTeam)) – \(score(match.secondTeam))")
+            Text(showsScore
+                ? "\(score(match.firstTeam)) – \(score(match.secondTeam))"
+                : String(localized: "vs"))
                 .font(.body.weight(.bold))
                 .monospacedDigit()
                 .fixedSize()

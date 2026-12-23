@@ -34,6 +34,9 @@ struct EventDetailView: View {
     @State private var matchFilter: EventMatchesTab.Filter = .upcoming
     @State private var statSort: EventStatSort = .rating
     @State private var tray: EventTray?
+    /// Placements, standings and brackets were asked for. Only for this visit: next time
+    /// there may be new results in them.
+    @State private var showsResults = false
     /// Where a tray's button leads, once the tray is out of the way.
     @State private var route: EventRoute?
 
@@ -166,6 +169,7 @@ struct EventDetailView: View {
                 EventOverviewTab(
                     detail: detail,
                     matches: viewModel.matches,
+                    showPlacements: hidesResults ? { showsResults = true } : nil,
                     showAllMatches: { selectedSection = .matches },
                     showQualification: { tray = .qualification }
                 )
@@ -226,6 +230,8 @@ struct EventDetailView: View {
             .padding(.horizontal, Space.gutter)
         }
     }
+
+    private var hidesResults: Bool { SpoilerGuard.shared.isOn && !showsResults }
 
     private var currentStageSlug: String? {
         selectedStage ?? viewModel.defaultStageSlug
@@ -292,10 +298,21 @@ struct EventDetailView: View {
             .foregroundStyle(Color.inkSoft)
     }
 
+    @ViewBuilder
     private func stageContent(_ detail: V3EventDetail) -> some View {
-        EventStageContent(detail: detail) { tray = .standing($0) }
-            // Another stage is another set of brackets, each starting on its own round.
-            .id(currentStageSlug)
+        if hidesResults, detail.hasStageContent {
+            HiddenResults(
+                title: "No spoilers",
+                message: "Standings and brackets show who won and who is out.",
+                actionTitle: "Show results"
+            ) {
+                showsResults = true
+            }
+        } else {
+            EventStageContent(detail: detail) { tray = .standing($0) }
+                // Another stage is another set of brackets, each starting on its own round.
+                .id(currentStageSlug)
+        }
     }
 
     // MARK: Trays
