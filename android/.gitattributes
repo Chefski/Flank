@@ -1,0 +1,2 @@
+# Recorded by `./gradlew :app:generateReleaseBaselineProfile`.
+/app/src/release/generated/** linguist-generated=true
