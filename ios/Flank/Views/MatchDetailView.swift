@@ -199,7 +199,7 @@ struct MatchDetailView: View {
             scroll.offset = offset
         }
         .entranceScope()
-        .detailScreen(title: barTitle) {
+        .detailScreen(title: barTitle, page: .match(viewModel.matchID)) {
             if let url = VLRAPI.pageURL(from: currentVLRURL) {
                 CircleIconLink(systemImage: "arrow.up.right", label: "View on VLR.GG", destination: url)
                     .accessibilityHint("Opens the match on VLR.GG")

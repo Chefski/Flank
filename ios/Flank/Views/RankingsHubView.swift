@@ -49,7 +49,7 @@ struct RankingsHubView: View {
     private var shownRegion: String { region ?? defaultRegion }
 
     var body: some View {
-        NavigationStack {
+        TabNavigation(.rankings) {
             ScreenScaffold("Rankings", resetID: board) {
                 DirectionalSwitcher(selection: board, order: RankingsBoard.allCases) { board in
                     switch board {

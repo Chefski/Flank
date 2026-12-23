@@ -36,6 +36,7 @@ struct RankingsTab: View {
             .accessibilityLabel(team.accessibilitySummary)
         }
         .buttonStyle(PressableStyle(.row))
+        .marksOpenPage(team.team_id.map(FlankPage.team))
         .accessibilityHint("Opens the team")
     }
 }

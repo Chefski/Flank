@@ -121,6 +121,37 @@ UIKit turns off swiping back on screens without the system's back button.
 screen still goes back with a swipe from the edge and from the middle of the page, and that a
 row of chips still scrolls.
 
+## iPhone Duo
+
+The closed phone is short and wide, and the open one fits a list and a page. Screens get
+both from `TabNavigation`, `ScreenScaffold` and `detailScreen`; they don't check for the
+device, its orientation or `UIScreen`.
+
+| | Closed | Open, sideways | Open, upright | Half-open, sideways |
+|---|---|---|---|---|
+| Pages open | On top of the list | Next to the list | On top of the list | Across the fold from the list |
+| Dock and round buttons | In the rail | In the rail | Bottom and top | In the rail |
+
+The **rail** is the strip next to the camera, on the left when Flank is the left app in
+Split View. It lives in [`Rail.swift`](ios/Flank/Design/Rail.swift).
+
+- The root of a tab goes in a `TabNavigation`, never in a `NavigationStack` of its own.
+- `trailing` buttons go to the rail by themselves. In the list next to an open page they stay
+  in the list's bar, because they belong to the list.
+- A page next to the list has no back button until another is opened from it.
+- A row that leads to a page takes `.marksOpenPage(_:)`, and the page passes the same
+  `FlankPage` to `detailScreen(title:page:)`. The row is then marked while the page is open.
+- Left and right safe areas differ. Don't use one for the other.
+- A tab's sheets go on its `TabNavigation`, not on the list inside it: folding moves the list,
+  which would start the sheet over.
+- UIKit brings hidden bars back when the phone folds. `TabNavigation` and `detailScreen` hide
+  them again with `keepsBarHidden(_:)`; a screen that uses neither has to do so itself.
+- Use trays for choices: `Tray.swift` keeps them off the rail and to one side of the fold.
+- What has to be seen together, such as the replay's map and its timeline, has to fit in the
+  635 pt of the open display.
+- Check changes closed, open both ways and half-open, and fold with a page open: it has to
+  stay where it was.
+
 ## Coming and going
 
 Nothing is cut off, or drawn over something else, while it moves. SwiftUI drops a leaving

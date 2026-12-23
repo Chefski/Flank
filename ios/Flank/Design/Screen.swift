@@ -31,7 +31,8 @@ import SwiftUI
 ///   `Space.gutter` themselves and horizontal scrollers can reach the edges.
 /// - The stack isn't lazy, so a long list brings one `LazyVStack` of its own. Never nest
 ///   two: SwiftUI then redraws every row on screen on every frame of a scroll.
-/// - `trailing` and `pinned` are optional. `pinned` scrolls with the content until it
+/// - `trailing` and `pinned` are optional. `trailing` goes in the rail where there is one;
+///   see `rail(buttons:)`. `pinned` scrolls with the content until it
 ///   meets the bar, then sticks below it. It gets the gutter and a canvas background.
 /// - `lead` goes above `pinned`, for a hero that scrolls away first. Like `content` it
 ///   spans the full width and adds its own gutter.
@@ -51,6 +52,8 @@ struct ScreenScaffold<Content: View, Trailing: View, Lead: View, Pinned: View>: 
     @State private var position = ScrollPosition(edge: .top)
     @Environment(\.scrollToTopTrigger) private var scrollToTopTrigger
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.railEdge) private var railEdge
+    @Environment(\.isDockInRail) private var isDockInRail
 
     /// - Parameters:
     ///   - spacing: Between the views in `content`.
@@ -101,7 +104,7 @@ struct ScreenScaffold<Content: View, Trailing: View, Lead: View, Pinned: View>: 
         .scrollIndicators(.hidden)
         .scrollPosition($position)
         .scrollEdgeEffectHidden(true, for: .all)
-        .contentMargins(.bottom, FlankDock.clearance, for: .scrollContent)
+        .contentMargins(.bottom, isDockInRail ? 24 : FlankDock.clearance, for: .scrollContent)
         .onScrollGeometryChange(for: CGFloat.self) { geometry in
             // Past this nothing in the bar changes, so stop updating it.
             min(max(geometry.contentOffset.y + geometry.contentInsets.top, 0), 1500)
@@ -109,11 +112,18 @@ struct ScreenScaffold<Content: View, Trailing: View, Lead: View, Pinned: View>: 
             scroll.offset = offset
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            ScaffoldBar(title: title, trailing: trailing, hasPinned: hasPinned, scroll: scroll)
+            ScaffoldBar(
+                title: title,
+                trailing: railEdge == nil ? trailing : nil,
+                hasPinned: hasPinned,
+                scroll: scroll
+            )
         }
         .overlay(alignment: .bottom) {
-            DockFade()
+            if !isDockInRail { DockFade() }
         }
+        .keepsOffTopEdge()
+        .rail { trailing }
         .background(Color.canvas.ignoresSafeArea())
         .onChange(of: scrollToTopTrigger) {
             withAnimation(Motion.unless(reduceMotion, Motion.move)) {
@@ -204,7 +214,8 @@ private final class ScaffoldScroll {
 
 private struct ScaffoldBar<Trailing: View>: View {
     let title: LocalizedStringKey
-    let trailing: Trailing
+    /// Nil while the buttons are in the rail.
+    let trailing: Trailing?
     let hasPinned: Bool
     let scroll: ScaffoldScroll
 
@@ -322,7 +333,8 @@ private struct CanvasEdge: View {
 
     var body: some View {
         Color.canvas
-            .ignoresSafeArea(edges: .top)
+            // Sideways too: content that scrolls reaches a little into the rail.
+            .ignoresSafeArea(edges: [.top, .horizontal])
             .overlay(alignment: .bottom) {
                 Self.fade
                     .frame(height: Self.standardTail)
@@ -356,12 +368,17 @@ extension View {
     ///
     /// `picture` comes and goes with the title, just before it. Make it a small copy
     /// of the page's own, a `RoundThumb` or `TeamMark` of about 28 points.
+    ///
+    /// `page` is what rows call this screen in `marksOpenPage(_:)`.
+    ///
+    /// Where there is a rail, the buttons go in there and the bar goes away, title and all.
     func detailScreen<Trailing: View, Picture: View>(
         title: String?,
+        page: FlankPage? = nil,
         @ViewBuilder trailing: () -> Trailing = { EmptyView() },
         @ViewBuilder picture: () -> Picture = { EmptyView() }
     ) -> some View {
-        modifier(DetailScreenModifier(title: title, trailing: trailing(), picture: picture()))
+        modifier(DetailScreenModifier(title: title, page: page, trailing: trailing(), picture: picture()))
     }
 
     /// Marks the heading that the bar's small title takes over from; see
@@ -404,9 +421,12 @@ private struct DetailScreenModifier<Trailing: View, Picture: View>: ViewModifier
     private var fallbackDistance: CGFloat { 56 }
 
     let title: String?
+    let page: FlankPage?
     let trailing: Trailing
     let picture: Picture
     @State private var scroll = DetailScroll()
+    @State private var canGoBack = true
+    @Environment(\.railEdge) private var railEdge
 
     func body(content: Content) -> some View {
         content
@@ -427,19 +447,28 @@ private struct DetailScreenModifier<Trailing: View, Picture: View>: ViewModifier
             .overlay(alignment: .top) {
                 DetailEdge(scroll: scroll)
             }
+            .keepsOffTopEdge()
+            .rail {
+                if canGoBack { DetailBackButton() }
+                trailing
+            }
+            .tracksPlace(as: page, canGoBack: $canGoBack)
             .background(Color.canvas.ignoresSafeArea())
             .navigationTitle(title ?? "")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarVisibility(.visible, for: .navigationBar)
+            .toolbarVisibility(railEdge == nil ? .visible : .hidden, for: .navigationBar)
+            .keepsBarHidden(railEdge != nil)
             .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
             .navigationBarBackButtonHidden()
             .keepsBackSwipe()
             .toolbar {
                 // Our buttons draw their own circles, so the system's glass stays off.
-                ToolbarItem(placement: .topBarLeading) {
-                    DetailBackButton()
+                if canGoBack {
+                    ToolbarItem(placement: .topBarLeading) {
+                        DetailBackButton()
+                    }
+                    .sharedBackgroundVisibility(.hidden)
                 }
-                .sharedBackgroundVisibility(.hidden)
                 ToolbarItem(placement: .principal) {
                     DetailBarTitle(title: title, picture: picture, scroll: scroll)
                 }

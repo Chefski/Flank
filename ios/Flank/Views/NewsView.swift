@@ -13,7 +13,7 @@ struct NewsView: View {
     @StateObject private var news = ShowNews()
 
     var body: some View {
-        NavigationStack {
+        TabNavigation(.news) {
             ScreenScaffold("News") {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     content

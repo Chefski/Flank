@@ -83,7 +83,7 @@ struct EventDetailView: View {
             scroll.offset = offset
         }
         .refreshable { await refresh() }
-        .detailScreen(title: viewModel.detail?.name ?? fallbackName) {
+        .detailScreen(title: viewModel.detail?.name ?? fallbackName, page: .event(eventID)) {
             if let url = VLRAPI.pageURL(from: viewModel.detail?.url ?? "/event/\(eventID)") {
                 CircleIconLink(systemImage: "arrow.up.right", label: "View on VLR.GG", destination: url)
             }
