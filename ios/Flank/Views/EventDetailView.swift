@@ -40,6 +40,7 @@ struct EventDetailView: View {
     /// Where a tray's button leads, once the tray is out of the way.
     @State private var route: EventRoute?
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var position = ScrollPosition(edge: .top)
     @State private var scroll = EventScroll()
 
@@ -312,6 +313,7 @@ struct EventDetailView: View {
             EventStageContent(detail: detail) { tray = .standing($0) }
                 // Another stage is another set of brackets, each starting on its own round.
                 .id(currentStageSlug)
+                .transition(.makingWay(reduceMotion: reduceMotion))
         }
     }
 

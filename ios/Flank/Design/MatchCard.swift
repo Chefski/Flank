@@ -184,9 +184,11 @@ struct MatchCard: View {
             )
             .font(.allo(fixedSize: min(style == .hero ? heroScoreSize : compactScoreSize, 84)).weight(.bold))
             .fixedSize()
+            .transition(.makingWay(reduceMotion: reduceMotion))
         } else {
             Text("vs")
                 .font(.title2.weight(.semibold))
+                .transition(.makingWay(reduceMotion: reduceMotion))
         }
     }
 

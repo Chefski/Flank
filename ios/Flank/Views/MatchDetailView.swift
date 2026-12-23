@@ -335,7 +335,8 @@ struct MatchDetailView: View {
             }
             .appearIn(index: 1)
         } else {
-            sections(board)
+            Group { sections(board) }
+                .transition(.makingWay(reduceMotion: reduceMotion))
         }
     }
 
@@ -391,6 +392,7 @@ struct MatchDetailView: View {
                     }
                 } else {
                     MatchHistorySection(board: board)
+                        .transition(.makingWay(reduceMotion: reduceMotion))
                 }
             }
         }
