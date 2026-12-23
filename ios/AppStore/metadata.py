@@ -7,6 +7,9 @@
 Search only reads the name, subtitle and keywords, and already combines their words. So a
 word appears once across the three, and keywords are separated by commas without spaces.
 The description and promotional text are for people, not for search.
+
+Riot's fan project policy bars its trademarks without a licence, so keep Valorant out of the name.
+The subtitle only says which game the app covers.
 """
 import json
 import re
@@ -28,8 +31,8 @@ RIOT = (
 )
 
 ENGLISH = {
-    "name": "Flank: Valorant Esports",
-    "subtitle": "Live Scores, Stats & Schedule",
+    "name": "Flank: Esports Live Scores",
+    "subtitle": "Valorant Stats & Schedule",
     "promo": "VCT 2027 Kickoff starts in January. Add your favourite teams to get a reminder before they play, "
     "then follow every map with live scores, stats and round replays.",
     "description": """Follow pro Valorant from the first pick to the last round. Flank brings live scores, schedules, results, stats and brackets for VCT, Challengers, Game Changers and more into one fast iPhone app.
@@ -91,8 +94,8 @@ LOCALES = {
     "English (U.S.)": {k: american(v) for k, v in ENGLISH.items()}
     | {"keywords": "vct,vlr,gg,matches,bracket,tracker,news,ranking,team,player,widget,masters,champions,kickoff,pro,map"},
     "Portuguese (Brazil)": {
-        "name": "Flank: Valorant Esports",
-        "subtitle": "Placar ao vivo, jogos e stats",
+        "name": "Flank: Esports ao vivo",
+        "subtitle": "Valorant: placar, jogos, stats",
         "keywords": "vct,vlr,gg,partidas,resultados,agenda,ranking,times,campeonato,notícias,tracker,chaves,vava,hoje",
         "promo": "O VCT 2027 Kickoff começa em janeiro. Adicione seus times favoritos para receber um lembrete antes "
         "dos jogos e acompanhe cada mapa com placar ao vivo e stats.",
@@ -142,8 +145,8 @@ Está gostando do Flank? Uma avaliação na App Store ajuda outros fãs de Valor
         "privacy": "Política de privacidade",
     },
     "Turkish": {
-        "name": "Flank: Valorant Esports",
-        "subtitle": "Canlı skor, maçlar ve fikstür",
+        "name": "Flank: Esports Canlı Skor",
+        "subtitle": "Valorant maçları ve fikstür",
         "keywords": "vct,vlr,gg,maç,sonuç,istatistik,turnuva,takım,sıralama,haber,espor,oyuncu,takvim,tracker,valo,bugün",
         "promo": "VCT 2027 Kickoff ocak ayında başlıyor. Favori takımlarını ekle, maçlarından önce hatırlatma al ve her "
         "haritayı canlı skor ve istatistiklerle takip et.",
@@ -193,8 +196,8 @@ Flank'i beğendin mi? App Store'da vereceğin bir puan, diğer Valorant hayranla
         "privacy": "Gizlilik Politikası",
     },
     "Chinese (Simplified)": {
-        "name": "Flank: 无畏契约电竞 Valorant",
-        "subtitle": "VCT 实时比分、赛程、数据与排名",
+        "name": "Flank: 电竞实时比分",
+        "subtitle": "无畏契约 Valorant VCT 赛程、数据与排名",
         "keywords": "瓦罗兰特,瓦,vlr,gg,esports,赛事,战队,选手,比赛,赛果,积分榜,新闻,冠军赛,大师赛,对阵图,小组件,电子竞技,提醒,职业联赛,战绩",
         "promo": "VCT 2027 Kickoff 将于一月开赛。收藏你喜欢的战队，开赛前收到提醒，并通过实时比分、数据和回合回放关注每一张地图。",
         "description": """从第一张地图到最后一回合，全程关注《无畏契约》（Valorant）职业赛事。Flank 将 VCT、Challengers、Game Changers 等赛事的实时比分、赛程、赛果、数据和对阵图汇集在一个 iPhone 应用中。
@@ -243,8 +246,8 @@ Flank'i beğendin mi? App Store'da vereceğin bir puan, diğer Valorant hayranla
         "privacy": "隐私政策",
     },
     "Chinese (Traditional)": {
-        "name": "Flank: 特戰英豪電競 Valorant",
-        "subtitle": "VCT 即時比分、賽程、數據與排名",
+        "name": "Flank: 電競即時比分",
+        "subtitle": "特戰英豪 Valorant VCT 賽程、數據與排名",
         "keywords": "瓦羅蘭,vlr,gg,esports,賽事,戰隊,選手,比賽,賽果,積分榜,新聞,冠軍賽,大師賽,對戰表,小工具,電子競技,提醒,職業聯賽,戰績",
         "promo": "VCT 2027 Kickoff 將於一月開賽。收藏你喜歡的戰隊，開賽前收到提醒，並透過即時比分、數據和回合重播關注每一張地圖。",
         "description": """從第一張地圖到最後一回合，全程關注《特戰英豪》（Valorant）職業賽事。Flank 將 VCT、Challengers、Game Changers 等賽事的即時比分、賽程、賽果、數據和對戰表集中在一個 iPhone App 中。
@@ -293,8 +296,8 @@ App 介面為英文。比賽資料來自 VLR.GG。
         "privacy": "隱私權政策",
     },
     "Korean": {
-        "name": "Flank: 발로란트 e스포츠 Valorant",
-        "subtitle": "VCT 실시간 스코어, 일정, 통계",
+        "name": "Flank: e스포츠 실시간 스코어",
+        "subtitle": "발로란트 Valorant VCT 일정, 통계",
         "keywords": "vlr,gg,경기,결과,순위,랭킹,팀,선수,대진표,뉴스,퍼시픽,챔피언스,마스터스,위젯,알림,발로,이스포츠,esports,중계,대회,프로",
         "promo": "VCT 2027 킥오프가 1월에 시작됩니다. 좋아하는 팀을 추가해 경기 전에 알림을 받고, 실시간 스코어와 통계, 라운드 리플레이로 모든 맵을 따라가세요.",
         "description": """첫 맵 선택부터 마지막 라운드까지, 프로 발로란트를 따라가세요. Flank는 VCT, 챌린저스, 게임 체인저스 등 대회의 실시간 스코어, 일정, 결과, 통계, 대진표를 하나의 iPhone 앱에 담았습니다.
@@ -343,8 +346,8 @@ Flank가 마음에 드시나요? App Store 평가는 다른 발로란트 팬이 
         "privacy": "개인정보 처리방침",
     },
     "Japanese": {
-        "name": "Flank: Valorant eスポーツ速報",
-        "subtitle": "VCTのライブスコア・日程・成績",
+        "name": "Flank: eスポーツのライブスコア",
+        "subtitle": "Valorant VCTの日程・成績・速報",
         "keywords": "vlr,gg,ヴァロラント,ヴァロ,試合,結果,順位,ランキング,チーム,選手,トーナメント,ニュース,通知,ウィジェット,大会,esports,プロ,統計,対戦表",
         "promo": "VCT 2027 Kickoffは1月開幕。好きなチームを登録して試合前にリマインダーを受け取り、ライブスコア、スタッツ、ラウンドリプレイですべてのマップを追いかけよう。",
         "description": """最初のマップピックから最後のラウンドまで、プロのValorantを追いかけよう。FlankはVCT、Challengers、Game Changersなどの大会のライブスコア、日程、結果、スタッツ、トーナメント表をひとつのiPhoneアプリにまとめました。
@@ -393,9 +396,9 @@ Flankを気に入っていただけましたか？App Storeでの評価は、ほ
         "privacy": "プライバシーポリシー",
     },
     "Vietnamese": {
-        "name": "Flank: Valorant Esports",
-        "subtitle": "Tỷ số, lịch đấu, thống kê VCT",
-        "keywords": "vlr,gg,trực tiếp,kết quả,trận,đội,tuyển thủ,bảng xếp hạng,giải,tin tức,esport,nhánh,hôm nay,valo",
+        "name": "Flank: Tỷ số Esports",
+        "subtitle": "Lịch đấu & thống kê Valorant",
+        "keywords": "vct,vlr,gg,trực tiếp,kết quả,trận,đội,tuyển thủ,bảng xếp hạng,giải,tin tức,esport,nhánh,hôm nay,valo",
         "promo": "VCT 2027 Kickoff khởi tranh vào tháng 1. Thêm đội yêu thích để được nhắc trước trận đấu và theo dõi từng "
         "bản đồ với tỷ số trực tiếp và thống kê.",
         "description": """Theo dõi Valorant chuyên nghiệp từ lượt chọn bản đồ đầu tiên đến vòng đấu cuối cùng. Flank gom tỷ số trực tiếp, lịch đấu, kết quả, thống kê và nhánh đấu của VCT, Challengers, Game Changers và nhiều giải khác vào một ứng dụng iPhone.
@@ -444,8 +447,8 @@ Bạn thích Flank? Một đánh giá trên App Store sẽ giúp những ngườ
         "privacy": "Chính sách quyền riêng tư",
     },
     "French": {
-        "name": "Flank: Valorant Esports",
-        "subtitle": "Scores en direct et calendrier",
+        "name": "Flank: Esports en direct",
+        "subtitle": "Scores et calendrier Valorant",
         "keywords": "vct,vlr,gg,match,résultats,stats,classement,équipe,joueurs,tournoi,actu,esport,arbre,widget,tracker",
         "promo": "Le VCT 2027 Kickoff commence en janvier. Ajoutez vos équipes favorites pour recevoir un rappel avant "
         "leurs matchs et suivez chaque carte en direct.",
@@ -495,9 +498,9 @@ Vous aimez Flank ? Une note sur l'App Store aide d'autres fans de Valorant à le
         "privacy": "Politique de confidentialité",
     },
     "German": {
-        "name": "Flank: Valorant Esports",
-        "subtitle": "Live-Ergebnisse, Stats & Plan",
-        "keywords": "vct,vlr,gg,spiele,spielplan,rangliste,team,spieler,turnier,news,esport,bracket,tracker,widget",
+        "name": "Flank: Esports-Ergebnisse live",
+        "subtitle": "Valorant-Stats & Spielplan",
+        "keywords": "vct,vlr,gg,spiele,plan,rangliste,team,spieler,turnier,news,esport,bracket,tracker,widget",
         "promo": "VCT 2027 Kickoff startet im Januar. Füge deine Lieblingsteams hinzu, lass dich vor ihren Spielen "
         "erinnern und verfolge jede Map mit Live-Ergebnissen und Stats.",
         "description": """Verfolge professionelles Valorant vom ersten Map-Pick bis zur letzten Runde. Flank vereint Live-Ergebnisse, Spielplan, Resultate, Statistiken und Turnierbäume von VCT, Challengers, Game Changers und mehr in einer iPhone-App.
@@ -546,8 +549,8 @@ Gefällt dir Flank? Eine Bewertung im App Store hilft anderen Valorant-Fans, die
         "privacy": "Datenschutzerklärung",
     },
     "Spanish (Mexico)": {
-        "name": "Flank: Valorant Esports",
-        "subtitle": "Marcador en vivo y calendario",
+        "name": "Flank: Esports en vivo",
+        "subtitle": "Marcador y calendario Valorant",
         "keywords": "vct,vlr,gg,partidos,resultados,stats,ranking,equipos,jugadores,torneo,noticias,esport,llaves,tracker",
         "promo": "El VCT 2027 Kickoff empieza en enero. Agrega tus equipos favoritos para recibir un recordatorio antes de "
         "que jueguen y sigue cada mapa en vivo.",
