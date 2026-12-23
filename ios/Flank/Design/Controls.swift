@@ -162,8 +162,6 @@ struct CircleIconButton: View {
     private let action: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.controlFill) private var controlFill
-    @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 16
     @State private var bounce = 0
 
     /// - Parameters:
@@ -185,21 +183,7 @@ struct CircleIconButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: min(iconSize, 22), weight: .bold))
-                .contentTransition(reduceMotion ? .opacity : .symbolEffect(.replace))
-                .foregroundStyle(isOn ? (tint ?? .ink) : .ink)
-                .keyframeAnimator(initialValue: 1.0, trigger: bounce) { icon, scale in
-                    icon.scaleEffect(scale)
-                } keyframes: { _ in
-                    SpringKeyframe(1.32, duration: 0.14)
-                    SpringKeyframe(1, duration: 0.5, spring: Spring(duration: 0.5, bounce: 0.42))
-                }
-                .animation(Motion.unless(reduceMotion, Motion.pop), value: systemImage)
-                .animation(Motion.unless(reduceMotion, Motion.select), value: isOn)
-                .frame(width: 40, height: 40)
-                .background(controlFill, in: .circle)
-                .padding(2)
+            CircleIcon(systemImage: systemImage, color: isOn ? (tint ?? .ink) : .ink, bounce: bounce)
         }
         .buttonStyle(PressableStyle(.card))
         .accessibilityLabel(Text(label))
@@ -208,6 +192,54 @@ struct CircleIconButton: View {
         .onChange(of: isOn) { _, isOn in
             if isOn, !reduceMotion { bounce += 1 }
         }
+    }
+}
+
+/// `CircleIconButton` for a page outside the app.
+struct CircleIconLink: View {
+    let systemImage: String
+    /// What VoiceOver reads; the link shows no text.
+    let label: LocalizedStringKey
+    let destination: URL
+
+    var body: some View {
+        Link(destination: destination) {
+            CircleIcon(systemImage: systemImage)
+        }
+        .buttonStyle(PressableStyle(.card))
+        .accessibilityLabel(Text(label))
+    }
+}
+
+/// The face of a round icon button: 40pt drawn, 44pt to tap. Use `CircleIconButton` or
+/// `CircleIconLink` where they fit; this is for controls that bring their own button,
+/// such as `ShareLink`. Those need `.buttonStyle(PressableStyle(.card))` as well.
+struct CircleIcon: View {
+    let systemImage: String
+    var color: Color = .ink
+    /// Each new value makes the icon jump once.
+    var bounce = 0
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.controlFill) private var controlFill
+    @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 16
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.system(size: min(iconSize, 22), weight: .bold))
+            .contentTransition(reduceMotion ? .opacity : .symbolEffect(.replace))
+            .foregroundStyle(color)
+            .keyframeAnimator(initialValue: 1.0, trigger: bounce) { icon, scale in
+                icon.scaleEffect(scale)
+            } keyframes: { _ in
+                SpringKeyframe(1.32, duration: 0.14)
+                SpringKeyframe(1, duration: 0.5, spring: Spring(duration: 0.5, bounce: 0.42))
+            }
+            .animation(Motion.unless(reduceMotion, Motion.pop), value: systemImage)
+            .animation(Motion.unless(reduceMotion, Motion.select), value: color)
+            .frame(width: 40, height: 40)
+            .background(controlFill, in: .circle)
+            .padding(2)
     }
 }
 

@@ -134,7 +134,7 @@ struct ScreenScaffold<Content: View, Trailing: View, Lead: View, Pinned: View>: 
                 }
             }
         }
-        // Names this screen in the back button's long-press menu.
+        // Hidden, but still what the system calls this screen.
         .navigationTitle(title)
         // With a large title UIKit puts the refresh spinner in the bar, hidden or not,
         // and pulling to refresh does nothing.
@@ -336,15 +336,19 @@ private struct CanvasEdge: View {
 // MARK: - Pushed screens
 
 extension View {
-    /// Makes this the content of a pushed screen: canvas background, a quiet system
-    /// navigation bar with its round back button, and no dock.
+    /// Makes this the content of a pushed screen: canvas background, a quiet navigation
+    /// bar with our own round back button, and no dock.
     ///
     ///     ScrollView {
     ///         Text(event.name).font(.title.bold()).detailHeading()
     ///         …
     ///     }
-    ///     .detailScreen(title: event.name)
-    ///     .toolbar { ToolbarItem(placement: .topBarTrailing) { … } }
+    ///     .detailScreen(title: event.name) {
+    ///         CircleIconLink(systemImage: "arrow.up.right", label: "View on VLR.GG", destination: url)
+    ///     }
+    ///
+    /// `trailing` holds the bar's buttons, made of `CircleIconButton` and its relatives.
+    /// Don't add a `.toolbar` for them: the system puts glass around whatever is in it.
     ///
     /// `title` shows small in the bar only after the content's own heading has scrolled
     /// away: once the view marked with `detailHeading()` is under the bar, or after a
@@ -352,11 +356,12 @@ extension View {
     ///
     /// `picture` comes and goes with the title, just before it. Make it a small copy
     /// of the page's own, a `RoundThumb` or `TeamMark` of about 28 points.
-    func detailScreen<Picture: View>(
+    func detailScreen<Trailing: View, Picture: View>(
         title: String?,
+        @ViewBuilder trailing: () -> Trailing = { EmptyView() },
         @ViewBuilder picture: () -> Picture = { EmptyView() }
     ) -> some View {
-        modifier(DetailScreenModifier(title: title, picture: picture()))
+        modifier(DetailScreenModifier(title: title, trailing: trailing(), picture: picture()))
     }
 
     /// Marks the heading that the bar's small title takes over from; see
@@ -394,11 +399,12 @@ private extension EnvironmentValues {
     @Entry var detailScroll: DetailScroll?
 }
 
-private struct DetailScreenModifier<Picture: View>: ViewModifier {
+private struct DetailScreenModifier<Trailing: View, Picture: View>: ViewModifier {
     /// Roughly a one-line heading, for screens that don't mark theirs.
     private var fallbackDistance: CGFloat { 56 }
 
     let title: String?
+    let trailing: Trailing
     let picture: Picture
     @State private var scroll = DetailScroll()
 
@@ -426,13 +432,34 @@ private struct DetailScreenModifier<Picture: View>: ViewModifier {
             .navigationBarTitleDisplayMode(.inline)
             .toolbarVisibility(.visible, for: .navigationBar)
             .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
+            .navigationBarBackButtonHidden()
+            .keepsBackSwipe()
             .toolbar {
+                // Our buttons draw their own circles, so the system's glass stays off.
+                ToolbarItem(placement: .topBarLeading) {
+                    DetailBackButton()
+                }
+                .sharedBackgroundVisibility(.hidden)
                 ToolbarItem(placement: .principal) {
                     DetailBarTitle(title: title, picture: picture, scroll: scroll)
+                }
+                if Trailing.self != EmptyView.self {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        HStack(spacing: 8) { trailing }
+                    }
+                    .sharedBackgroundVisibility(.hidden)
                 }
             }
             .tint(Color.ink)
             .hidesDock()
+    }
+}
+
+private struct DetailBackButton: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        CircleIconButton(systemImage: "chevron.backward", label: "Back") { dismiss() }
     }
 }
 

@@ -62,3 +62,60 @@ These values live in `ChipPicker`. Change them there so that every picker stays 
   state, tasks or animations inside it.
 - Leave the main text's colour unset so that it can invert. `.secondary` works for a second
   line of text.
+
+## Toolbar buttons
+
+**Every button in a screen's top bar is a round icon button of ours, back and close
+included.** Don't use the system's: it puts glass around anything in a `.toolbar`, and the
+bar then looks different from one screen to the next.
+
+The components are in [`ios/Flank/Design/Controls.swift`](ios/Flank/Design/Controls.swift),
+and the bars that hold them in [`ios/Flank/Design/Screen.swift`](ios/Flank/Design/Screen.swift).
+
+```swift
+// The root of a tab, or of a sheet
+ScreenScaffold("Matches") { … } trailing: {
+    CircleIconButton(systemImage: "gearshape.fill", label: "Settings") { … }
+}
+
+// A pushed screen
+ScrollView { … }
+    .detailScreen(title: event.name) {
+        CircleIconLink(systemImage: "arrow.up.right", label: "View on VLR.GG", destination: url)
+    }
+```
+
+### Which one to use
+
+| The button | Use |
+|---|---|
+| Does something in the app | `CircleIconButton` |
+| Turns something on or off, such as a favourite | `CircleIconButton` with `isOn`, and a filled symbol while on |
+| Opens a page outside the app | `CircleIconLink` with `arrow.up.right` |
+| Has to be a control of its own, such as `ShareLink` | That control with a `CircleIcon` label and `.buttonStyle(PressableStyle(.card))` |
+| Goes back | Nothing to add; `detailScreen` brings it |
+| Closes a sheet | `CircleIconButton` with `xmark`, in `trailing` |
+
+### Rules
+
+- Buttons go in the `trailing` slot of `ScreenScaffold` or `detailScreen`. Screens don't add
+  a `.toolbar`, `ToolbarItem` or `navigationBarBackButtonHidden` themselves.
+- Two buttons at most, with the one that leaves the app last.
+- Icons only. `label` says what the button does, for VoiceOver.
+- A button that can't work yet, such as a link without its URL, is left out, not disabled.
+
+### How they look
+
+- A 40 pt circle with a 44 pt tap area, 8 pt between tap areas.
+- The circle is the `controlFill` from the environment: no glass, border or shadow.
+- The icon is a bold 16 pt SF Symbol in `Color.ink`. It grows with Dynamic Type up to 22 pt.
+- Only a button that is on may have a tint, such as `Color.brand` for a favourite.
+- A press shrinks the button to 96.5%. With Reduce Motion on, it dims instead.
+
+### Swiping back
+
+UIKit turns off swiping back on screens without the system's back button.
+[`BackSwipe.swift`](ios/Flank/Design/BackSwipe.swift) turns it on again, as part of
+`detailScreen`. After changing the bar, or with a new major iOS version, check that a pushed
+screen still goes back with a swipe from the edge and from the middle of the page, and that a
+row of chips still scrolls.

@@ -487,16 +487,11 @@ struct TeamProfileView: View {
                 await sectionsViewModel.refresh(selectedSection)
             }
         }
-        .detailScreen(title: displayName, picture: {
-            TeamMark(image: image, name: displayName, size: 28)
-        })
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                FavoriteTeamButton(teamID: teamID, name: displayName, logo: displayLogo)
-            }
-            // The star draws its own circle; the system's glass around it would double up.
-            .sharedBackgroundVisibility(.hidden)
+        .detailScreen(title: displayName) {
+            FavoriteTeamButton(teamID: teamID, name: displayName, logo: displayLogo)
             externalLink(path: "/team/\(teamID)", label: "View team on VLR.GG")
+        } picture: {
+            TeamMark(image: image, name: displayName, size: 28)
         }
         .task(id: reloadToken) { await viewModel.load() }
         .task(id: image) {
@@ -730,11 +725,10 @@ struct PlayerProfileView: View {
         }
         .scrollIndicators(.hidden)
         .refreshable { await viewModel.load(forceRefresh: true) }
-        .detailScreen(title: displayName, picture: {
-            photo(size: 28)
-        })
-        .toolbar {
+        .detailScreen(title: displayName) {
             externalLink(path: "/player/\(playerID)", label: "View player on VLR.GG")
+        } picture: {
+            photo(size: 28)
         }
         .task(id: reloadToken) { await viewModel.load() }
     }
@@ -823,13 +817,11 @@ struct PlayerProfileView: View {
     }
 }
 
-@ToolbarContentBuilder
+@ViewBuilder
 @MainActor
-private func externalLink(path: String, label: LocalizedStringKey) -> some ToolbarContent {
-    ToolbarItem(placement: .topBarTrailing) {
-        if let url = VLRAPI.pageURL(from: path) {
-            Link(destination: url) { Label(label, systemImage: "arrow.up.right") }
-                .accessibilityHint("Opens VLR.GG")
-        }
+private func externalLink(path: String, label: LocalizedStringKey) -> some View {
+    if let url = VLRAPI.pageURL(from: path) {
+        CircleIconLink(systemImage: "arrow.up.right", label: label, destination: url)
+            .accessibilityHint("Opens VLR.GG")
     }
 }

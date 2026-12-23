@@ -197,15 +197,10 @@ struct MatchDetailView: View {
             scroll.offset = offset
         }
         .entranceScope()
-        .detailScreen(title: barTitle)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                if let url = VLRAPI.pageURL(from: currentVLRURL) {
-                    Link(destination: url) {
-                        Label("View on VLR.GG", systemImage: "arrow.up.right")
-                    }
+        .detailScreen(title: barTitle) {
+            if let url = VLRAPI.pageURL(from: currentVLRURL) {
+                CircleIconLink(systemImage: "arrow.up.right", label: "View on VLR.GG", destination: url)
                     .accessibilityHint("Opens the match on VLR.GG")
-                }
             }
         }
         .navigationDestination(item: $destination) { destination in

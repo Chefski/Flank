@@ -80,17 +80,12 @@ struct EventDetailView: View {
             scroll.offset = offset
         }
         .refreshable { await refresh() }
-        .detailScreen(title: viewModel.detail?.name ?? fallbackName, picture: {
-            RoundThumb(.event, image: viewModel.detail?.image ?? .emptyValue, fallbackURL: fallbackLogo, size: 28)
-        })
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                if let url = VLRAPI.pageURL(from: viewModel.detail?.url ?? "/event/\(eventID)") {
-                    Link(destination: url) {
-                        Label("View on VLR.GG", systemImage: "arrow.up.right")
-                    }
-                }
+        .detailScreen(title: viewModel.detail?.name ?? fallbackName) {
+            if let url = VLRAPI.pageURL(from: viewModel.detail?.url ?? "/event/\(eventID)") {
+                CircleIconLink(systemImage: "arrow.up.right", label: "View on VLR.GG", destination: url)
             }
+        } picture: {
+            RoundThumb(.event, image: viewModel.detail?.image ?? .emptyValue, fallbackURL: fallbackLogo, size: 28)
         }
         .flankTray(item: $tray, title: \.title) { tray in
             trayContent(tray)
