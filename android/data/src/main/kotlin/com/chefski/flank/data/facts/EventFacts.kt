@@ -245,7 +245,7 @@ data class EventStandings(
         }
 
         /** Table columns that repeat what a group row already says. */
-        private val groupColumns = setOf("team", "w", "l", "map", "rnd", "δ", "#")
+        private val groupColumns = setOf("team", "w", "l", "rec", "map", "rnd", "δ", "#")
 
         private fun stateName(state: V3EventGroupTeamState): String? = when (state) {
             V3EventGroupTeamState.Advanced -> "Advanced"
