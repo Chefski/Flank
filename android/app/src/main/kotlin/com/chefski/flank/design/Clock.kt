@@ -16,6 +16,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.chefski.flank.data.facts.FlankDates
+import com.chefski.flank.data.facts.inEnglish
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -26,7 +27,7 @@ import kotlinx.coroutines.delay
 @Immutable
 data class DateReading(val locale: Locale, val zone: ZoneId, val is24Hour: Boolean)
 
-val LocalDateReading = compositionLocalOf { DateReading(Locale.getDefault(), ZoneId.systemDefault(), true) }
+val LocalDateReading = compositionLocalOf { DateReading(Locale.getDefault().inEnglish, ZoneId.systemDefault(), true) }
 
 /** The time, changing with every minute. Shared, so that a list of matches wakes up once. */
 val LocalNow = staticCompositionLocalOf<State<Instant>> { mutableStateOf(Instant.now()) }
@@ -39,7 +40,7 @@ private fun readsHow24() = DateFormat.is24HourFormat(LocalContext.current)
 fun rememberDateReading(): DateReading {
     // Read again whenever the app comes back, as both can be changed in the system's settings.
     val configuration = LocalConfiguration.current
-    val locale = configuration.locales[0]
+    val locale = configuration.locales[0].inEnglish
     val is24Hour = readsHow24()
     val zone = LocalNow.current.value.let { ZoneId.systemDefault() }
     return remember(locale, is24Hour, zone) { DateReading(locale, zone, is24Hour) }

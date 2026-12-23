@@ -13,7 +13,21 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 
 /**
- * Dates in the user's language. Everything that shows a time also takes whether they use the
+ * How someone with this locale reads the app: in English, like all of its texts, with the order
+ * and signs of their own region.
+ */
+val Locale.inEnglish: Locale
+    get() {
+        if (language == "en") return this
+        val own = Locale.Builder().setLanguage("en").setRegion(country).build()
+        // Where nobody has written down how English is used, which would then be read as American.
+        return if (own in writtenEnglish) own else Locale.forLanguageTag("en-001")
+    }
+
+private val writtenEnglish by lazy { Locale.getAvailableLocales().filterTo(HashSet()) { it.language == "en" } }
+
+/**
+ * Dates the way the user's region writes them. Everything that shows a time also takes whether they use the
  * 24-hour clock, which is a system setting of its own.
  */
 object FlankDates {

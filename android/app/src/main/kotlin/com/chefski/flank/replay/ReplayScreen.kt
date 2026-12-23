@@ -53,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.chefski.flank.AppGraph
 import com.chefski.flank.LocalGraph
+import com.chefski.flank.data.facts.FlankNumbers
 import com.chefski.flank.data.facts.MatchBoard
 import com.chefski.flank.data.facts.ReplayAliveCount
 import com.chefski.flank.data.facts.ReplayEventText
@@ -72,6 +73,7 @@ import com.chefski.flank.design.Flank
 import com.chefski.flank.design.HiddenResults
 import com.chefski.flank.design.Illustration
 import com.chefski.flank.design.ListRow
+import com.chefski.flank.design.LocalDateReading
 import com.chefski.flank.design.LocalReduceMotion
 import com.chefski.flank.design.LocalWindowLayout
 import com.chefski.flank.design.Radius
@@ -89,7 +91,6 @@ import com.chefski.flank.design.medium
 import com.chefski.flank.design.tabular
 import com.chefski.flank.match.AgentIcon
 import com.chefski.flank.match.MatchTint
-import java.text.NumberFormat
 import kotlinx.coroutines.launch
 
 /** What the replay page keeps while it is open. */
@@ -337,10 +338,11 @@ private fun ReplayBuys(round: ReplayRound, teams: ReplayTeamInfo) {
     var picked by remember { mutableStateOf(ReplayTeamSlot.Team1) }
     val slot = if (picked in slots) picked else slots.firstOrNull() ?: return
     val buys = round.buys(slot)
-    val number = remember { NumberFormat.getIntegerInstance() }
+    val locale = LocalDateReading.current.locale
+    fun number(value: Int) = FlankNumbers.whole(value, locale)
     TextTabs(slot, slots.map { it to teams.name(it) }) { picked = it }
     Text(
-        "Spent ${number.format(buys.sumOf { it.spent ?: 0 })}, ${number.format(buys.sumOf { it.credits ?: 0 })} left",
+        "Spent ${number(buys.sumOf { it.spent ?: 0 })}, ${number(buys.sumOf { it.credits ?: 0 })} left",
         Modifier.padding(bottom = 6.dp), style = Type.subheadline.tabular, color = Flank.colors.inkSoft,
     )
     for (buy in buys) {
@@ -350,8 +352,8 @@ private fun ReplayBuys(round: ReplayRound, teams: ReplayTeamInfo) {
             leading = { AgentIcon(buy.agent) },
             trailing = {
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(buy.spent?.let(number::format) ?: "–")
-                    buy.credits?.let { Text("${number.format(it)} left", style = Type.footnote.tabular, color = Flank.colors.inkSoft) }
+                    Text(buy.spent?.let(::number) ?: "–")
+                    buy.credits?.let { Text("${number(it)} left", style = Type.footnote.tabular, color = Flank.colors.inkSoft) }
                 }
             },
         )

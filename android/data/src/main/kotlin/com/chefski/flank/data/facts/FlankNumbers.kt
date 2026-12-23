@@ -4,7 +4,7 @@ import android.icu.text.CompactDecimalFormat
 import java.text.NumberFormat
 import java.util.Locale
 
-/** Numbers in the user's language. */
+/** Numbers the way the user's region writes them. */
 object FlankNumbers {
     fun decimal(value: Double, fractionDigits: Int, locale: Locale): String =
         NumberFormat.getNumberInstance(locale).apply {

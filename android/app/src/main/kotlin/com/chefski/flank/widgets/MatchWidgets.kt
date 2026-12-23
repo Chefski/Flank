@@ -50,6 +50,7 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.chefski.flank.BuildConfig
 import com.chefski.flank.MainActivity
+import com.chefski.flank.data.facts.inEnglish
 import com.chefski.flank.data.model.V3Image
 import com.chefski.flank.data.model.WidgetMatch
 import com.chefski.flank.data.model.WidgetMatchList
@@ -277,7 +278,7 @@ private fun EventLine(match: WidgetMatch) {
 @Composable
 private fun Start(entry: MatchWidgetEntry) {
     val context = LocalContext.current
-    val locale = context.resources.configuration.locales[0]
+    val locale = context.resources.configuration.locales[0].inEnglish
     Text(entry.nextStart.text(entry.date, ZoneId.systemDefault(), locale, DateFormat.is24HourFormat(context)), style = text(14, FontWeight.Bold), maxLines = 1)
 }
 
@@ -285,7 +286,7 @@ private fun Start(entry: MatchWidgetEntry) {
 @Composable
 private fun Updated(entry: MatchWidgetEntry) {
     val context = LocalContext.current
-    val locale = context.resources.configuration.locales[0]
+    val locale = context.resources.configuration.locales[0].inEnglish
     val updated = entry.updatedText(ZoneId.systemDefault(), locale, DateFormat.is24HourFormat(context)) ?: return
     Text(updated, style = text(11, color = Ink.soft), maxLines = 1)
 }

@@ -115,7 +115,11 @@ private class SavedAnswers(private val name: (path: String) -> String?) : AutoCl
     init {
         thread(isDaemon = true) {
             try {
-                while (true) answer(socket.accept())
+                while (true) {
+                    val client = socket.accept()
+                    // One that sends nothing for a while must not keep the others waiting.
+                    thread(isDaemon = true) { runCatching { answer(client) } }
+                }
             } catch (_: SocketException) {
                 // The test is over.
             }

@@ -14,6 +14,7 @@ import com.chefski.flank.data.facts.NativeArticleSectionKind.Paragraph
 import com.chefski.flank.data.facts.NativeArticleSectionKind.Quote
 import com.chefski.flank.data.facts.NewsDaySection
 import com.chefski.flank.data.facts.countryName
+import com.chefski.flank.data.facts.inEnglish
 import com.chefski.flank.data.facts.regionFlag
 import com.chefski.flank.data.facts.regionName
 import com.chefski.flank.data.model.PlayerStats
@@ -140,6 +141,17 @@ class CardAndNewsFormattingTest {
         assertEquals("Sunday 27 December", title(LocalDate.of(2026, 12, 27)))
         // Whether there is a comma depends on the Android version.
         assertEquals("Friday 12 September 2025", title(LocalDate.of(2025, 9, 12)).replace(",", ""))
+    }
+
+    @Test
+    fun everyRegionReadsEnglishItsOwnWay() {
+        val day = LocalDate.of(2026, 12, 27)
+        fun title(locale: Locale) = FlankDates.weekdayAndDay(day, locale.inEnglish).replace(",", "")
+        assertEquals("Sunday 27 December", title(Locale.forLanguageTag("pl-PL")))
+        assertEquals("Sunday 27 December", title(Locale.forLanguageTag("ar-EG")))
+        assertEquals("Sunday December 27", title(Locale.forLanguageTag("es-US")))
+        assertEquals("Canada", countryName("ca", Locale.forLanguageTag("de").inEnglish))
+        assertEquals(Locale.UK, Locale.UK.inEnglish)
     }
 
     @Test

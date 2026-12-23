@@ -17,6 +17,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.graphics.createBitmap
 import com.chefski.flank.AppGraph
 import com.chefski.flank.R
+import com.chefski.flank.data.facts.inEnglish
 import com.chefski.flank.data.widget.FollowedMatch
 import com.chefski.flank.data.widget.MatchActivityMap
 import com.chefski.flank.data.widget.MatchActivityMapStatus
@@ -62,7 +63,7 @@ class MatchNotices(private val context: Context, private val graph: AppGraph) {
         val match = FollowedMatch.of(
             follow.attributes, follow.state,
             hidesScore = graph.spoilers.state.value.hidesResult(matchId),
-            now = Instant.now(), ZoneId.systemDefault(), context.resources.configuration.locales[0], DateFormat.is24HourFormat(context),
+            now = Instant.now(), ZoneId.systemDefault(), context.resources.configuration.locales[0].inEnglish, DateFormat.is24HourFormat(context),
         )
         val teams = match.attributes.teams
         val score = match.score
