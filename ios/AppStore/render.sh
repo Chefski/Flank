@@ -8,7 +8,7 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
 i=0
-for name in matches round-replay player-stats round-results brackets team-maps reminders rankings; do
+for name in matches round-replay player-stats schedule tournaments team-maps reminders rankings; do
   "$chrome" --headless=new --user-data-dir="$tmp/profile" --allow-file-access-from-files \
     --hide-scrollbars --force-device-scale-factor=1 --window-size=1320,2868 \
     --virtual-time-budget=4000 --screenshot="$tmp/shot.png" "file://$PWD/index.html?i=$i" 2>/dev/null
