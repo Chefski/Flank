@@ -334,6 +334,7 @@ struct HomeView: View {
                     .animation(Motion.unless(reduceMotion, Motion.move), value: pastResults.matches.count)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 20)
+                    .transition(rowTransition)
             }
             PagingFooter(
                 paging: pastResults.paging,
@@ -342,6 +343,10 @@ struct HomeView: View {
             ) { automatic in
                 Task { await pastResults.loadMore(automatic: automatic) }
             }
+            // A new one for each filter: it comes up from far below the screen, and would
+            // otherwise land on the rows that are still leaving.
+            .id(isFilteringMatches)
+            .transition(rowTransition)
         }
     }
 
