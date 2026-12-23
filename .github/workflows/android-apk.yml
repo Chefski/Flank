@@ -5,6 +5,11 @@ name: Android APK
 
 on:
   workflow_call:
+    inputs:
+      needs-key:
+        description: Fail without the signing key instead of using a throwaway one.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -33,7 +38,13 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       # Without the key, as in a fork, the APK is signed with a throwaway one. It installs, but
-      # not over another build.
+      # not over another build, and no other build installs over it: never publish one.
+      - name: Check that there is a signing key
+        if: inputs.needs-key && env.HAS_KEY != 'true'
+        run: |
+          echo "::error::Set the ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD secrets to publish the app."
+          exit 1
+
       - name: Get the signing key
         if: env.HAS_KEY == 'true'
         env:

@@ -24,6 +24,8 @@ jobs:
   apk:
     name: APK
     uses: ./.github/workflows/android-apk.yml
+    with:
+      needs-key: true
     secrets: inherit
 
   publish:
@@ -60,9 +62,13 @@ jobs:
             echo "SHA-256: \`$(sha256sum flank.apk | cut -d ' ' -f 1)\`"
           } > notes.md
 
+          published="$(git rev-parse --quiet --verify 'refs/tags/android-dev^{commit}' || true)"
           if [ "$GITHUB_REF_NAME" = main ]; then
             gh release create "android-v$version-$build" flank.apk \
               --target "$GITHUB_SHA" --title "Flank $version for Android ($build)" --notes-file notes.md
+          elif [ -n "$published" ] && [ "$published" != "$GITHUB_SHA" ] && git merge-base --is-ancestor "$GITHUB_SHA" "$published"; then
+            # An older run that was started again.
+            echo "::notice::A newer build is already published."
           else
             # The link to this one never changes.
             gh release delete android-dev --cleanup-tag --yes || true
