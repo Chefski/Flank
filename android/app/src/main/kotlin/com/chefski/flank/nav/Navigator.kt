@@ -3,6 +3,7 @@ package com.chefski.flank.nav
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
@@ -28,6 +29,9 @@ class Navigator private constructor(state: SavedState) {
 
     var tab by mutableStateOf(state.tab)
         private set
+    /** Counts the times another tab was picked. See [LocalTabVisit]. */
+    var visit by mutableIntStateOf(state.visit)
+        private set
     private val pages: Map<FlankTab, SnapshotStateList<OpenedPage>> =
         FlankTab.entries.associateWith { mutableStateListOf(*state.pages[it].orEmpty().toTypedArray()) }
     private var serial = state.serial
@@ -46,6 +50,7 @@ class Navigator private constructor(state: SavedState) {
     fun select(tab: FlankTab, keepsPages: Boolean = false) {
         if (tab != this.tab) {
             this.tab = tab
+            visit++
         } else if (!keepsPages && pages(tab).isNotEmpty()) {
             pages.getValue(tab).clear()
         } else {
@@ -86,11 +91,11 @@ class Navigator private constructor(state: SavedState) {
     }
 
     @Serializable
-    private data class SavedState(val tab: FlankTab, val pages: Map<FlankTab, List<OpenedPage>>, val serial: Int)
+    private data class SavedState(val tab: FlankTab, val pages: Map<FlankTab, List<OpenedPage>>, val serial: Int, val visit: Int = 0)
 
     companion object {
         val Saver = Saver<Navigator, String>(
-            save = { Json.encodeToString(SavedState(it.tab, it.pages.mapValues { (_, stack) -> stack.toList() }, it.serial)) },
+            save = { Json.encodeToString(SavedState(it.tab, it.pages.mapValues { (_, stack) -> stack.toList() }, it.serial, it.visit)) },
             // After an update the saved pages may not be readable any more; start over then.
             restore = { saved -> runCatching { Navigator(Json.decodeFromString<SavedState>(saved)) }.getOrDefault(Navigator()) },
         )
@@ -105,3 +110,6 @@ val LocalOpen = staticCompositionLocalOf<(Page) -> Unit> { {} }
 
 /** The page next to the list, so that the list can mark its row. Null where there is only one pane. */
 val LocalPageBeside = androidx.compose.runtime.compositionLocalOf<Page?> { null }
+
+/** Another number each time a tab is opened from the dock, and the same one when a page in it closes. */
+val LocalTabVisit = androidx.compose.runtime.compositionLocalOf { 0 }

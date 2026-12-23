@@ -79,6 +79,19 @@ class NavigatorTest {
     }
 
     @Test
+    fun `picking another tab is a new visit, closing a page is not`() {
+        navigator.select(FlankTab.Rankings)
+        val first = navigator.visit
+        navigator.openFromList(Page.Team(2, "NRG"))
+        navigator.back()
+        navigator.select(FlankTab.Rankings)
+        assertEquals(first, navigator.visit)
+        navigator.select(FlankTab.News)
+        navigator.select(FlankTab.Rankings)
+        assertNotEquals(first, navigator.visit)
+    }
+
+    @Test
     fun `an unreadable saved place starts over`() {
         assertEquals(FlankTab.Matches, Navigator.Saver.restore("{\"tab\":\"Gone\"}")!!.tab)
     }

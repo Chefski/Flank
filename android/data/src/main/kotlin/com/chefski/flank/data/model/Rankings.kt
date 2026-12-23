@@ -1,6 +1,7 @@
 package com.chefski.flank.data.model
 
 import com.chefski.flank.data.facts.ProfilePicture
+import com.chefski.flank.data.folded
 import com.chefski.flank.data.nilIfBlank
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -40,6 +41,9 @@ data class Rankings(
         )
 
     val accessibilitySummary: String get() = "Rank $rank, $team, record $record"
+
+    /** Whether the team is called something with [query] in it, whatever its case and accents. */
+    fun mentions(query: String): Boolean = query.trim().folded() in team.folded()
 }
 
 @Serializable

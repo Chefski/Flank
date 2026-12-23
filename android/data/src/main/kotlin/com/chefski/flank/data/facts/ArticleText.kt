@@ -8,6 +8,7 @@ import com.chefski.flank.data.nilIfBlank
 sealed interface NativeArticleSectionKind {
     data object Paragraph : NativeArticleSectionKind
     data object Heading : NativeArticleSectionKind
+    data object Quote : NativeArticleSectionKind
 
     data class ListItem(
         /** The bullet or number, or null when this continues the item above. */
@@ -112,6 +113,7 @@ data class NativeArticleBlock(
                     }
                     heading != null ->
                         NativeArticleBlock(NativeArticleSectionKind.Heading, "<$heading>$text</$heading>")
+                    openTags.any { it.name == "blockquote" } -> NativeArticleBlock(NativeArticleSectionKind.Quote, "<p>$text</p>")
                     else -> NativeArticleBlock(NativeArticleSectionKind.Paragraph, "<p>$text</p>")
                 }
             }
