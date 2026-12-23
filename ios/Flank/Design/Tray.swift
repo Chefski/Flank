@@ -173,7 +173,10 @@ private struct TraySurface<Content: View>: View {
         .background { ModalForVoiceOver() }
         .environment(\.trayNavigator, navigator)
         .environment(\.controlFill, .raisedSurface)
-        .onAppear { navigator.close = { isPresented = false } }
+        .onAppear {
+            // Only the binding: capturing the view would have the navigator hold itself.
+            navigator.close = { [$isPresented] in $isPresented.wrappedValue = false }
+        }
         .onChange(of: isPresented) { move() }
         .onChange(of: contentHeight == nil) { move() }
     }

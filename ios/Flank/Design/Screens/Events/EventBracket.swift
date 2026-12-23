@@ -136,7 +136,13 @@ struct EventBracketView: View {
                 .padding(.bottom, 10)
 
             if block.roundTitles.count > 1 {
-                ChipPicker("Round", options: rounds, selection: $round) { Text(verbatim: $0.title) }
+                ChipPicker(
+                    "Round",
+                    options: rounds,
+                    selection: Binding(get: { shownRound }, set: { round = $0 })
+                ) {
+                    Text(verbatim: $0.title)
+                }
                 .padding(.bottom, 6)
             }
 

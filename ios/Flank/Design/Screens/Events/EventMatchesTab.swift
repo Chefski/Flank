@@ -72,27 +72,27 @@ struct EventMatchesTab: View {
     }
 
     private func list(_ filter: Filter) -> some View {
-        LazyVStack(alignment: .leading, spacing: 0) {
+        let hasStages = Set(matches.map(\.event.stage)).count > 1
+        return LazyVStack(alignment: .leading, spacing: 0) {
             switch filter {
             case .upcoming:
                 let live = matches.filter { $0.status == .live }
                 if !live.isEmpty {
                     SectionTitle("Live now")
-                    ForEach(live) { row($0) }
+                    ForEach(live) { row($0, hasStages: hasStages) }
                     Color.clear.frame(height: Space.section - Space.row)
                 }
-                days(matches.filter { $0.status == .scheduled || $0.status == .unknown })
+                days(matches.filter { $0.status == .scheduled || $0.status == .unknown }, hasStages: hasStages)
             case .results:
                 // Listed oldest first by VLR.GG; the latest results matter most.
-                days(matches.filter { $0.status == .completed }.reversed())
+                days(matches.filter { $0.status == .completed }.reversed(), hasStages: hasStages)
             }
         }
     }
 
     /// The round leads the grey line, as it is what tells these matches apart. The stage
     /// follows only when the event has more than one.
-    private func row(_ match: V3Match) -> some View {
-        let hasStages = Set(matches.map(\.event.stage)).count > 1
+    private func row(_ match: V3Match, hasStages: Bool) -> some View {
         let note = [match.event.series.nilIfBlank, hasStages ? match.event.stage.nilIfBlank : nil]
             .compactMap { $0 }
             .joined(separator: " · ")
@@ -105,10 +105,10 @@ struct EventMatchesTab: View {
         .accessibilityHint("Opens the match")
     }
 
-    private func days(_ matches: [V3Match]) -> some View {
+    private func days(_ matches: [V3Match], hasStages: Bool) -> some View {
         ForEach(MatchDay.grouping(matches)) { day in
             MatchDayHeader(date: day.date)
-            ForEach(day.matches) { row($0) }
+            ForEach(day.matches) { row($0, hasStages: hasStages) }
             Color.clear.frame(height: Space.section - Space.row)
         }
     }

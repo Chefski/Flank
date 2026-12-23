@@ -87,7 +87,8 @@ struct TrayStack<Step: TrayStep, Root: View, Content: View>: View {
         .animation(Motion.unless(reduceMotion, Motion.move), value: path)
         .onChange(of: path, initial: true) {
             guard let navigator else { return }
-            navigator.goBack = { _ = path.popLast() }
+            // Only the binding, or the navigator would hold itself through this view.
+            navigator.goBack = { [$path] in _ = $path.wrappedValue.popLast() }
             navigator.stepTitle = path.last?.trayTitle
             navigator.depth = path.count
         }

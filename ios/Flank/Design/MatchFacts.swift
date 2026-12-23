@@ -11,6 +11,8 @@ struct MatchFacts: Equatable, Sendable {
     let matchID: Int
     let status: V3MatchStatus
     let startsAt: Date?
+    /// False when `startsAt` is only good for its day.
+    let hasStartTime: Bool
     let teams: [V3TeamRef]
     let event: V3EventRef
     /// The map being played, "Lotus", or whatever progress the list reports.
@@ -22,6 +24,7 @@ struct MatchFacts: Equatable, Sendable {
         matchID = match.id
         status = match.status
         startsAt = match.scheduledAt
+        hasStartTime = match.hasStartTime
         teams = match.teams
         event = match.event
         // Live lists sometimes say more than "LIVE" here, such as the map.
@@ -34,6 +37,7 @@ struct MatchFacts: Equatable, Sendable {
         matchID = detail.id
         status = detail.status
         startsAt = detail.startsAt
+        hasStartTime = detail.startsAt != nil
         teams = detail.teams
         event = detail.event
         let game = detail.status == .live ? detail.games.first { $0.status == .inProgress } : nil
@@ -48,6 +52,7 @@ struct MatchFacts: Equatable, Sendable {
         self.matchID = matchID
         self.status = status
         self.startsAt = startsAt
+        hasStartTime = startsAt != nil
         self.teams = teams
         self.event = event
         currentMap = nil
@@ -96,7 +101,7 @@ struct MatchFacts: Equatable, Sendable {
 
     /// Whole minutes until the start while it is less than an hour away.
     func minutesToStart(at now: Date) -> Int? {
-        guard status == .scheduled, let startsAt else { return nil }
+        guard status == .scheduled, hasStartTime, let startsAt else { return nil }
         let seconds = startsAt.timeIntervalSince(now)
         guard seconds > 0, seconds < 3600 else { return nil }
         return max(1, Int((seconds / 60).rounded()))
@@ -117,7 +122,16 @@ struct MatchFacts: Equatable, Sendable {
                 return status == .scheduled ? String(localized: "Date to be decided") : status.displayName
             }
             let day = MatchDay.title(for: startsAt, now: now)
-            return "\(day) \(startsAt.formatted(date: .omitted, time: .shortened))"
+            return hasStartTime ? "\(day) \(startsAt.formatted(date: .omitted, time: .shortened))" : day
+        }
+    }
+
+    private var spokenScore: String? {
+        switch (first?.score, second?.score) {
+        case let (score?, otherScore?): String(localized: "score \(score) to \(otherScore)")
+        case let (score?, nil): String(localized: "\(first?.name ?? "") score \(score)")
+        case let (nil, score?): String(localized: "\(second?.name ?? "") score \(score)")
+        case (nil, nil): nil
         }
     }
 
@@ -130,11 +144,7 @@ struct MatchFacts: Equatable, Sendable {
         case .live, .completed:
             parts.append(statusLine(at: now))
             parts.append(String(localized: "\(one) versus \(two)"))
-            if let score = first?.score, let otherScore = second?.score {
-                parts.append(String(localized: "score \(score) to \(otherScore)"))
-            } else {
-                parts.append(String(localized: "score unavailable"))
-            }
+            parts.append(spokenScore ?? String(localized: "score unavailable"))
             if let loser, let winner = team(at: 1 - loser)?.name {
                 parts.append(String(localized: "\(winner) won"))
             }
@@ -143,6 +153,8 @@ struct MatchFacts: Equatable, Sendable {
             }
         case .scheduled, .unknown:
             parts.append(String(localized: "\(one) versus \(two)"))
+            // Scores can arrive before anything says whether the match is on or over.
+            if hasScore, let spokenScore { parts.append(spokenScore) }
             parts.append(statusLine(at: now))
             if minutesToStart(at: now) != nil, let startsAt {
                 parts.append(startsAt.formatted(date: .omitted, time: .shortened))

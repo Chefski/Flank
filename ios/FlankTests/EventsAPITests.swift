@@ -2,6 +2,76 @@ import XCTest
 @testable import Flank
 
 final class EventsAPITests: XCTestCase {
+    func testAnEventMatchWithoutAPrintedTimeOnlyHasADay() throws {
+        for time in ["null", #""TBD""#] {
+            let match = try eventMatch(time: time)
+            let day = try XCTUnwrap(match.scheduledAt)
+            let parts = Calendar.current.dateComponents([.year, .month, .day], from: day)
+
+            XCTAssertEqual([parts.year, parts.month, parts.day], [2026, 12, 21])
+            XCTAssertFalse(match.hasStartTime)
+
+            let facts = MatchFacts(match)
+            let clock = day.formatted(date: .omitted, time: .shortened)
+            let soon = day.addingTimeInterval(-20 * 60)
+            XCTAssertNil(facts.minutesToStart(at: soon))
+            XCTAssertFalse(facts.statusLine(at: soon).contains(clock))
+            XCTAssertFalse(facts.accessibilityLabel(at: soon).contains(clock))
+        }
+    }
+
+    func testAnEventMatchPrefersItsPrintedTimeToItsTimestamp() throws {
+        let match = try eventMatch(time: #""11:30 AM""#)
+
+        XCTAssertEqual(match.scheduledAt, try Date("2026-12-21T16:30:00Z", strategy: .iso8601))
+        XCTAssertTrue(match.hasStartTime)
+    }
+
+    func testScoresAreSpokenBeforeTheResultIsKnown() throws {
+        func label(_ first: Int?, _ second: Int?) throws -> String {
+            try MatchFacts(
+                matchID: 1,
+                status: .unknown,
+                startsAt: nil,
+                teams: [team("Alpha", score: first), team("Beta", score: second)],
+                event: V3EventRef(
+                    id: nil, name: "", stage: nil, stageSlug: nil, series: nil, url: nil, image: .emptyValue
+                ),
+                format: nil
+            ).accessibilityLabel()
+        }
+
+        XCTAssertTrue(try label(1, 0).contains("score 1 to 0"))
+        XCTAssertTrue(try label(nil, 2).contains("Beta score 2"))
+        XCTAssertFalse(try label(nil, nil).contains("score"))
+    }
+
+    func testOneTeamsEconomyIsNotShownForBoth() throws {
+        let board = MatchBoard(detail: try decode(V3MatchDetail.self, """
+        {"id": 1, "url": "", "status": "completed", "event": {"name": "Event"},
+         "teams": [{"id": 1, "name": "Alpha"}, {"id": 2, "name": "Beta"}]}
+        """))
+        let beta = try decode(V3EconomyRow.self, #"{"team_id": 2, "pistol_wins": 1}"#)
+        let unnamed = try decode([V3EconomyRow].self, #"[{"pistol_wins": 0}, {"pistol_wins": 2}]"#)
+
+        XCTAssertNil(board.economyRow(of: 0, in: [beta]))
+        XCTAssertEqual(board.economyRow(of: 1, in: [beta]), beta)
+        XCTAssertEqual(board.economyRow(of: 0, in: unnamed)?.pistolWins, 0)
+        XCTAssertEqual(board.economyRow(of: 1, in: unnamed)?.pistolWins, 2)
+    }
+
+    private func eventMatch(time: String) throws -> V3Match {
+        try decode(V3Match.self, """
+        {"id": 1, "source": "event", "url": "", "status": "scheduled", "starts_at": "2027-02-03T10:00:00Z",
+         "display": {"date": "Mon, December 21, 2026", "time": \(time)}, "event": {"name": "Event"},
+         "teams": [{"name": "Alpha"}, {"name": "Beta"}]}
+        """)
+    }
+
+    private func team(_ name: String, score: Int?) throws -> V3TeamRef {
+        try decode(V3TeamRef.self, #"{"name": "\#(name)", "score": \#(score.map(String.init) ?? "null")}"#)
+    }
+
     @MainActor
     func testSwitchingBackToASegmentKeepsItsLoadedPages() async throws {
         let requests = EventsRequestLog()

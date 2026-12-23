@@ -63,37 +63,54 @@ extension V3Match {
     ///
     /// An event's own match list prints them too, and there they win: its `startsAt` can
     /// be weeks or months off, while the printed time agrees with the event's bracket.
-    var scheduledAt: Date? {
-        if source != .event, let startsAt { return startsAt }
-        return printedDate ?? startsAt
+    var scheduledAt: Date? { schedule?.date }
+
+    /// False when only the day is known. The clock time in `scheduledAt` is then made up
+    /// and must not be shown.
+    var hasStartTime: Bool { schedule?.hasTime ?? false }
+
+    private var schedule: PrintedSchedule? {
+        let exact = startsAt.map { PrintedSchedule(date: $0, hasTime: true) }
+        if source != .event, let exact { return exact }
+        return printedSchedule ?? exact
     }
 
-    private var printedDate: Date? {
+    private var printedSchedule: PrintedSchedule? {
         guard let day = display.date.nilIfBlank else { return nil }
         let printed = "\(day) \(display.time ?? "")"
         if let known = Self.printedDates.withLock({ $0[printed] }) { return known }
-        // Noon when the time is missing or unreadable, to stay on the printed day.
-        let date = Self.printedDateFormat.date(from: printed)
-            ?? Self.printedDateFormat.date(from: "\(day) 12:00 PM")
-        if let date { Self.printedDates.withLock { $0[printed] = date } }
-        return date
+        let schedule = if let date = Self.printedDateFormat.date(from: printed) {
+            PrintedSchedule(date: date, hasTime: true)
+        } else {
+            // Noon where the reader is, so that it stays on the printed day.
+            Self.printedDayFormat.date(from: "\(day) 12:00 PM").map { PrintedSchedule(date: $0, hasTime: false) }
+        }
+        if let schedule { Self.printedDates.withLock { $0[printed] = schedule } }
+        return schedule
     }
 
     /// Dates read before. Lists are grouped by day each time they are drawn, and reading a
     /// few hundred dates takes longer than a frame. A date is a few bytes, and a session
     /// only ever sees so many.
-    private static let printedDates = Mutex<[String: Date]>([:])
+    private static let printedDates = Mutex<[String: PrintedSchedule]>([:])
 
     /// Reads "Mon, December 21, 2026 11:30 AM". Shared, as every row of a list needs it.
-    private static let printedDateFormat: DateFormatter = {
-        let eastern = TimeZone(identifier: "America/New_York") ?? .gmt
+    private static let printedDateFormat = printedFormat(in: TimeZone(identifier: "America/New_York") ?? .gmt)
+    private static let printedDayFormat = printedFormat(in: .current)
+
+    private static func printedFormat(in timeZone: TimeZone) -> DateFormatter {
         let formatter = DateFormatter()
-        formatter.calendar = .apiGregorian(timeZone: eastern)
+        formatter.calendar = .apiGregorian(timeZone: timeZone)
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = eastern
+        formatter.timeZone = timeZone
         formatter.dateFormat = "EEE, MMMM d, yyyy h:mm a"
         return formatter
-    }()
+    }
+}
+
+private struct PrintedSchedule {
+    let date: Date
+    let hasTime: Bool
 }
 
 /// The heading above a day of matches.

@@ -36,14 +36,20 @@ struct MatchEconomySection: View {
             ? [board.detail.economy]
             : games.filter { id == nil || $0.id == id }.map(\.economy)
         return [0, 1].map { position in
-            tables.compactMap { table in
-                table.first { isRow($0, of: position) } ?? table.dropFirst(position).first
-            }
+            tables.compactMap { board.economyRow(of: position, in: $0) }
         }
     }
+}
 
-    private func isRow(_ row: V3EconomyRow, of position: Int) -> Bool {
-        row.teamID != nil && row.teamID == board.team(position)?.id
+extension MatchBoard {
+    /// A team's row, found by its id, or else by its place in the table. A row that is
+    /// known to be the other team's never stands in for a missing one.
+    func economyRow(of position: Int, in table: [V3EconomyRow]) -> V3EconomyRow? {
+        func isRow(_ row: V3EconomyRow, of position: Int) -> Bool {
+            row.teamID != nil && row.teamID == team(position)?.id
+        }
+        return table.first { isRow($0, of: position) }
+            ?? table.dropFirst(position).first.flatMap { isRow($0, of: 1 - position) ? nil : $0 }
     }
 }
 
@@ -119,7 +125,7 @@ private struct EconomyTable: View {
             .font(.subheadline.weight(.medium))
             .foregroundStyle(Color.ink)
         let bar = ProgressBar(
-            value: Double(side.wins ?? 0) / Double(max(side.rounds ?? 0, 1)),
+            value: side.rounds.map { Double(side.wins ?? 0) / Double(max($0, 1)) } ?? 0,
             tint: MatchTint.color(position)
         )
         let value = Text(words(side))
@@ -158,7 +164,10 @@ private struct EconomyTable: View {
     }
 
     private func words(_ side: BuyKind.Side) -> String {
-        guard let rounds = side.rounds, rounds > 0 else { return String(localized: "None") }
+        guard let rounds = side.rounds else {
+            return side.wins.map { String(localized: "\($0) won") } ?? String(localized: "Unknown")
+        }
+        guard rounds > 0 else { return String(localized: "None") }
         return String(localized: "\(side.wins ?? 0) of \(rounds)")
     }
 }

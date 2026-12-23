@@ -32,26 +32,35 @@ struct MatchRowLabel: View {
     @ScaledMetric(relativeTo: .body) private var pairSize: CGFloat = 56
 
     var body: some View {
-        content
-            // On the label, not the link, so the link itself stays what gets activated.
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(facts.accessibilityLabel())
+        if facts.status == .scheduled, facts.hasStartTime {
+            // Counts down the last hour, on screen and for VoiceOver.
+            TimelineView(.everyMinute) { labelled(at: $0.date) }
+        } else {
+            labelled(at: .now)
+        }
     }
 
-    private var content: some View {
+    private func labelled(at now: Date) -> some View {
+        content(at: now)
+            // On the label, not the link, so the link itself stays what gets activated.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(facts.accessibilityLabel(at: now))
+    }
+
+    private func content(at now: Date) -> some View {
         HStack(spacing: ListRowMetrics.gap) {
             TeamPair(first: facts.first, second: facts.second, matchID: facts.matchID, size: min(pairSize, 72))
 
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 6) {
                     matchup
-                    trailing
+                    trailing(at: now)
                 }
                 Spacer(minLength: 0)
             } else {
                 matchup
                 Spacer(minLength: 8)
-                trailing
+                trailing(at: now)
                     .layoutPriority(1)
             }
         }
@@ -83,7 +92,7 @@ struct MatchRowLabel: View {
     }
 
     @ViewBuilder
-    private var trailing: some View {
+    private func trailing(at now: Date) -> some View {
         if facts.status == .live || facts.hasScore {
             HStack(spacing: 8) {
                 if facts.status == .live { LiveDot() }
@@ -91,17 +100,17 @@ struct MatchRowLabel: View {
                     .font(.title3.weight(.bold))
             }
         } else if let startsAt = facts.startsAt, facts.status != .completed {
-            TimelineView(.everyMinute) { context in
-                let minutes = facts.minutesToStart(at: context.date)
-                Text(minutes.map { String(localized: "in \($0) min") }
-                    ?? startsAt.formatted(date: .omitted, time: .shortened))
-                    .font(.body.weight(.semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(minutes == nil ? Color.ink : Color.brandText)
-                    .contentTransition(.numericText())
-                    .animation(Motion.move, value: minutes)
-                    .lineLimit(1)
-            }
+            let minutes = facts.minutesToStart(at: now)
+            let time = facts.hasStartTime
+                ? startsAt.formatted(date: .omitted, time: .shortened)
+                : String(localized: "TBD")
+            Text(minutes.map { String(localized: "in \($0) min") } ?? time)
+                .font(.body.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(minutes != nil ? Color.brandText : facts.hasStartTime ? Color.ink : Color.inkSoft)
+                .contentTransition(.numericText())
+                .animation(Motion.move, value: minutes)
+                .lineLimit(1)
         }
     }
 }
