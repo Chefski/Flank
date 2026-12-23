@@ -149,6 +149,9 @@ struct HomeView: View {
                     await liveMatches.fetch()
                 }
             }
+            .onChange(of: liveMatches.lastFreshAt) {
+                Task { await MatchActivityController.shared.refresh() }
+            }
         } destination: { route in
             MatchDetailView(matchID: route.matchID)
                 .id(route)

@@ -14,6 +14,7 @@ struct FlankApp: App {
     init() {
         AppFont.configureUIKitAppearance()
         MatchReminderScheduler.shared.configure()
+        MatchActivityController.shared.configure()
     }
 
     var body: some Scene {
@@ -35,6 +36,7 @@ struct FlankApp: App {
                 return
             }
             Task { await MatchReminderScheduler.shared.reconcile() }
+            Task { await MatchActivityController.shared.refresh() }
         }
     }
 

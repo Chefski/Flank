@@ -138,7 +138,7 @@ final class V3MatchAPITests: XCTestCase {
             XCTAssertEqual(id, detail.id)
             await counter.increment()
             try await Task.sleep(for: .milliseconds(80))
-            return detail
+            return (detail, false)
         })
 
         async let first = repository.detail(id: detail.id)
@@ -162,7 +162,7 @@ final class V3MatchAPITests: XCTestCase {
         let repository = V3MatchDetailRepository(loader: { _, _ in
             do {
                 try await Task.sleep(for: .seconds(30))
-                return detail
+                return (detail, false)
             } catch is CancellationError {
                 cancellation.fulfill()
                 throw CancellationError()
@@ -191,7 +191,7 @@ final class V3MatchAPITests: XCTestCase {
             now: { clock.now },
             loader: { _, _ in
                 let call = await counter.increment()
-                if call == 1 { return detail }
+                if call == 1 { return (detail, false) }
                 throw VLRAPIError.transport(.notConnectedToInternet)
             }
         )
@@ -212,7 +212,7 @@ final class V3MatchAPITests: XCTestCase {
         let detail = try decodeDetail(completedPayload).data
         let repository = V3MatchDetailRepository(loader: { _, light in
             loads.append(light)
-            return detail
+            return (detail, false)
         })
 
         // A light result never answers a request for the full detail…
@@ -225,7 +225,7 @@ final class V3MatchAPITests: XCTestCase {
         // …while a cached full detail answers a light request.
         let other = V3MatchDetailRepository(loader: { _, light in
             loads.append(light)
-            return detail
+            return (detail, false)
         })
         _ = try await other.detail(id: detail.id)
         _ = try await other.detail(id: detail.id, light: true)
@@ -248,8 +248,29 @@ final class V3MatchAPITests: XCTestCase {
         defer { StubURLProtocol.handler = nil }
 
         let client = VLRAPIClient(configuration: .init(host: "https://example.test"), session: stubSession())
-        let detail = try await client.fetchMatchDetail(id: 712826, light: true)
-        XCTAssertEqual(detail.id, 712826)
+        let answer = try await client.fetchMatchDetail(id: 712826, light: true)
+        XCTAssertEqual(answer.detail.id, 712826)
+        XCTAssertFalse(answer.isStale)
+    }
+
+    func testAnswerTheAPIOnlyRepeatsCountsAsSavedAndIsAskedForAgain() async throws {
+        let clock = LockedClock(Date(timeIntervalSince1970: 1_000))
+        let counter = CallCounter()
+        let live = try decodeDetail(livePayload).data
+        let repository = V3MatchDetailRepository(now: { clock.now }, loader: { _, _ in
+            let call = await counter.increment()
+            return (live, call == 1)
+        })
+
+        let repeated = try await repository.detail(id: live.id)
+        XCTAssertTrue(repeated.isStale)
+        clock.advance(by: 5)
+        let fresh = try await repository.detail(id: live.id)
+        XCTAssertFalse(fresh.isStale)
+        XCTAssertEqual(fresh.askedAt, clock.now)
+        clock.advance(by: 5)
+        let cached = try await repository.detail(id: live.id)
+        XCTAssertEqual(cached.askedAt, fresh.askedAt, "Keeps the time of the answer, not of the question")
     }
 
     func testLiveDetailExpiresAfterThirtySeconds() async throws {
@@ -258,7 +279,7 @@ final class V3MatchAPITests: XCTestCase {
         let live = try decodeDetail(livePayload).data
         let repository = V3MatchDetailRepository(now: { clock.now }, loader: { _, _ in
             await counter.increment()
-            return live
+            return (live, false)
         })
 
         _ = try await repository.detail(id: live.id)
@@ -271,6 +292,40 @@ final class V3MatchAPITests: XCTestCase {
         _ = try await repository.detail(id: live.id)
         calls = await counter.value
         XCTAssertEqual(calls, 2)
+    }
+
+    func testRepeatedAnswerIsThereToFallBackOn() async throws {
+        let counter = CallCounter()
+        let live = try decodeDetail(livePayload).data
+        let repository = V3MatchDetailRepository(loader: { _, _ in
+            if await counter.increment() == 1 { return (live, true) }
+            throw VLRAPIError.transport(.notConnectedToInternet)
+        })
+
+        _ = try await repository.detail(id: live.id)
+        let fallback = try await repository.detail(id: live.id)
+        XCTAssertTrue(fallback.isStale)
+        let calls = await counter.value
+        XCTAssertEqual(calls, 2, "A repeated answer is never fresh enough to skip asking")
+    }
+
+    func testRepeatedAnswerOnlyReplacesAnOldDetail() async throws {
+        let clock = LockedClock(Date(timeIntervalSince1970: 1_785_400_000))
+        let counter = CallCounter()
+        let live = try decodeDetail(livePayload).data
+        let repository = V3MatchDetailRepository(now: { clock.now }, loader: { _, _ in
+            (live, await counter.increment() > 1)
+        })
+
+        let first = try await repository.detail(id: live.id)
+        clock.advance(by: 60)
+        let recent = try await repository.detail(id: live.id)
+        XCTAssertTrue(recent.isStale)
+        XCTAssertEqual(recent.askedAt, first.askedAt)
+        clock.advance(by: 600)
+        let later = try await repository.detail(id: live.id)
+        XCTAssertTrue(later.isStale)
+        XCTAssertEqual(later.askedAt, clock.now)
     }
 
     func testScheduledDetailPastItsStartUsesTheLiveTTL() throws {

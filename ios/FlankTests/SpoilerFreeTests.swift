@@ -70,11 +70,27 @@ final class SpoilerFreeTests: XCTestCase {
 
     func testTheWidgetsHearAboutItAtLaunchAndOnEveryChange() {
         var heard: [Bool] = []
-        let spoilers = SpoilerGuard(defaults: defaults) { heard.append($0) }
+        let spoilers = SpoilerGuard(defaults: defaults) { isOn, _ in heard.append(isOn) }
         spoilers.setOn(true)
         spoilers.setOn(true)
         spoilers.setOn(false)
         XCTAssertEqual(heard, [false, true, false])
+    }
+
+    func testLiveActivitiesHearAboutRevealedMatches() {
+        var revealed: [Int] = []
+        let spoilers = SpoilerGuard(defaults: defaults) { revealed = $1 }
+        spoilers.setOn(true)
+        spoilers.reveal(matchID: 7)
+        XCTAssertEqual(revealed, [7])
+        // The same keys as in the App Group, so these defaults can stand in for it.
+        XCTAssertFalse(SpoilerSetting.hidesScore(ofMatch: 7, in: defaults))
+        XCTAssertTrue(SpoilerSetting.hidesScore(ofMatch: 8, in: defaults))
+        spoilers.setOn(false)
+        XCTAssertFalse(SpoilerSetting.hidesScore(ofMatch: 8, in: defaults))
+        XCTAssertTrue(SpoilerSetting.hidesScore(ofMatch: 7, in: nil), "Hidden when the setting can't be read")
+        defaults.removeObject(forKey: SpoilerSetting.key)
+        XCTAssertTrue(SpoilerSetting.hidesScore(ofMatch: 7, in: defaults), "Or was never saved")
     }
 
     // MARK: What is left of a match

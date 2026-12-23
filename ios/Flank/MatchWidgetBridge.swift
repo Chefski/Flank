@@ -26,11 +26,21 @@ enum MatchWidgetBridge {
         WidgetCenter.shared.reloadAllTimelines()
     }
 
-    /// Called with the setting on every launch and whenever it changes.
-    static func saveSpoilerSetting(_ isOn: Bool) {
-        guard let defaults = FlankAppGroup.defaults, defaults.bool(forKey: SpoilerSetting.key) != isOn else { return }
+    /// Called with the setting on every launch and whenever it changes, or another match's
+    /// result is asked for.
+    @MainActor
+    static func saveSpoilerSetting(_ isOn: Bool, revealedMatches: [Int]) {
+        guard let defaults = FlankAppGroup.defaults else { return }
+        // Also while nothing was saved yet: Live Activities hide the score until they know.
+        let isSwitched = defaults.object(forKey: SpoilerSetting.key) as? Bool != isOn
+        let isRevealed = defaults.array(forKey: SpoilerSetting.revealedKey) as? [Int] ?? [] != revealedMatches
+        guard isSwitched || isRevealed else { return }
+        // The matches first, so nobody reads "on" along with those from the time before.
+        defaults.set(revealedMatches, forKey: SpoilerSetting.revealedKey)
         defaults.set(isOn, forKey: SpoilerSetting.key)
-        WidgetCenter.shared.reloadAllTimelines()
+        // Widgets hide every score or none; only Live Activities go by the match.
+        if isSwitched { WidgetCenter.shared.reloadAllTimelines() }
+        Task { await MatchActivityController.shared.redraw() }
     }
 
     /// Copies the upcoming matches saved before the widgets existed, with the time they were
