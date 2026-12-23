@@ -8,6 +8,7 @@ import SwiftUI
 /// One team at a time, a line per player. Everything else about them is a tap away.
 struct MatchPlayersSection: View {
     let board: MatchBoard
+    let photos: PlayerPhotos
     /// Nil for every map together.
     @Binding var mapID: Int?
     @Binding var team: Int
@@ -41,12 +42,12 @@ struct MatchPlayersSection: View {
                 order: ([nil] + games.map(\.id)).flatMap { id in [0, 1].map { Shown(mapID: id, team: $0) } }
             ) { shown in
                 if games.isEmpty {
-                    lineup(PlayerLine.lineups(in: board)[shown.team])
+                    lineup(of: shown.team)
                 } else {
                     let teams = PlayerLine.teams(on: games.first { $0.id == shown.mapID }, in: board)
                     if teams[shown.team].isEmpty {
                         // The map only has duels, or only the other team's numbers.
-                        lineup(PlayerLine.lineups(in: board)[shown.team])
+                        lineup(of: shown.team)
                     } else {
                         PlayerTable(
                             lines: teams[shown.team],
@@ -68,14 +69,25 @@ struct MatchPlayersSection: View {
         }
     }
 
-    private func lineup(_ lines: [PlayerLine]) -> some View {
-        VStack(spacing: 0) {
+    private func lineup(of team: Int) -> some View {
+        let lines = PlayerLine.lineups(in: board)[team]
+        let isPending = photos.isPending(teamID: board.team(team)?.id)
+        // Both teams at once, so the other one's are there when its tab is tapped.
+        let teamIDs = [0, 1].compactMap { board.team($0)?.id }
+        return VStack(spacing: 0) {
             if lines.isEmpty {
                 EmptyState(.chart, title: "No line-up yet")
             }
             ForEach(lines) { line in
                 let row = ListRow(title: line.player.name) {
-                    RoundThumb(.person, url: nil, name: line.player.name)
+                    if isPending {
+                        // Not the initial, which would flash before every photo.
+                        Circle()
+                            .fill(Color.surface)
+                            .frame(width: 44, height: 44)
+                    } else {
+                        RoundThumb(.person, url: photos.url(for: line.player), name: line.player.name)
+                    }
                 } trailing: {
                     if let flag = countryFlag(line.countryCode) {
                         Text(flag).font(.system(size: 22))
@@ -91,6 +103,7 @@ struct MatchPlayersSection: View {
                 }
             }
         }
+        .task(id: teamIDs) { await photos.load(teamIDs: teamIDs) }
     }
 }
 

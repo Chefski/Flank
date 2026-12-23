@@ -137,6 +137,8 @@ struct MatchDetailView: View {
     /// The map picked in any of the tabs, so it stays picked in the others. Nil is all.
     @State private var mapID: Int?
     @State private var playersTeam = 0
+    /// Kept here so switching sections doesn't load them again.
+    @State private var playerPhotos = PlayerPhotos()
     @State private var destination: Destination?
     @State private var reloadToken = 0
     @State private var scroll = SectionScroll()
@@ -342,7 +344,7 @@ struct MatchDetailView: View {
                     }
                 )
             case .players:
-                MatchPlayersSection(board: board, mapID: $mapID, team: $playersTeam) {
+                MatchPlayersSection(board: board, photos: playerPhotos, mapID: $mapID, team: $playersTeam) {
                     destination = .player($0)
                 }
             case .rounds:
