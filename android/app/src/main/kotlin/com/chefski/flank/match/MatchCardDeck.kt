@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -77,7 +78,7 @@ fun MatchCardDeck(matches: List<V3Match>, modifier: Modifier = Modifier) {
     var tuckingId by remember { mutableStateOf<Int?>(null) }
     /** 1 when that card is out at the side and as large as the front one, 0 once at the back. */
     val tuck = remember { Animatable(0f) }
-    var tuckSide by remember { mutableStateOf(1f) }
+    var tuckSide by remember { mutableFloatStateOf(1f) }
     val behind = (matches.size - 1).coerceAtMost(VisibleBehind)
 
     fun next() {

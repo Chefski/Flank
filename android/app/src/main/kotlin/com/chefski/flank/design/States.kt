@@ -173,7 +173,7 @@ fun SkeletonLine(width: Dp, modifier: Modifier = Modifier, style: TextStyle = Ty
 
 /** A [ListRow] that hasn't loaded, with exactly its geometry. */
 @Composable
-fun SkeletonRow(index: Int = 0, showsLeading: Boolean = true, showsTrailing: Boolean = true, modifier: Modifier = Modifier) {
+fun SkeletonRow(modifier: Modifier = Modifier, index: Int = 0, showsLeading: Boolean = true, showsTrailing: Boolean = true) {
     SkeletonGroup(modifier) {
         ListRowFrame(
             leading = if (showsLeading) {
@@ -199,7 +199,7 @@ fun SkeletonRows(count: Int = 6, showsLeading: Boolean = true, showsTrailing: Bo
     SkeletonGroup(modifier) {
         Column {
             repeat(count) { index ->
-                SkeletonRow(index, showsLeading, showsTrailing, Modifier.graphicsLayer { alpha = 1 - 0.75f * index / count })
+                SkeletonRow(Modifier.graphicsLayer { alpha = 1 - 0.75f * index / count }, index, showsLeading, showsTrailing)
             }
         }
     }

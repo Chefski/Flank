@@ -82,9 +82,11 @@ class WidgetUpdates(private val context: Context, private val graph: AppGraph) {
     suspend fun publishPreviews() {
         if (Build.VERSION.SDK_INT < 35 || graph.values.getInt(PREVIEWS) == BuildConfig.VERSION_CODE) return
         val manager = GlanceAppWidgetManager(context)
-        manager.setWidgetPreviews(NextMatchReceiver::class)
-        manager.setWidgetPreviews(LiveScoresReceiver::class)
-        graph.values.putInt(PREVIEWS, BuildConfig.VERSION_CODE)
+        // The system takes only a few an hour. If it has had enough, the next start tries again.
+        val results = listOf(manager.setWidgetPreviews(NextMatchReceiver::class), manager.setWidgetPreviews(LiveScoresReceiver::class))
+        if (results.all { it == GlanceAppWidgetManager.SET_WIDGET_PREVIEWS_RESULT_SUCCESS }) {
+            graph.values.putInt(PREVIEWS, BuildConfig.VERSION_CODE)
+        }
     }
 
     companion object {

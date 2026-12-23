@@ -2,6 +2,7 @@ package com.chefski.flank.notify
 
 import android.content.Context
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.edit
 import com.chefski.flank.AppGraph
 import com.chefski.flank.data.api.FlankJson
 import com.chefski.flank.data.api.VlrApiException
@@ -128,7 +129,7 @@ class MatchFollower(private val context: Context, private val graph: AppGraph) {
         .filter { it.state.updatedAt > Instant.now().minus(MAXIMUM_AGE).epochSecond }
         .associateBy { it.attributes.matchId }
 
-    private fun save() = saved.edit().putString(KEY, FlankJson.encodeToString(current)).apply()
+    private fun save() = saved.edit { putString(KEY, FlankJson.encodeToString(current)) }
 
     private companion object {
         const val KEY = "matches"

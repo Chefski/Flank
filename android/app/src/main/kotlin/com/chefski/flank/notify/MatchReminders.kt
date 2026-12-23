@@ -8,6 +8,7 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.edit
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 import androidx.work.Constraints
@@ -161,8 +162,7 @@ class MatchReminders(private val context: Context, private val graph: AppGraph) 
     private fun load(): List<MatchReminder> = pending.getString(KEY, null)
         ?.let { runCatching { FlankJson.decodeFromString<List<MatchReminder>>(it) }.getOrNull() }.orEmpty()
 
-    private fun save(reminders: List<MatchReminder>) =
-        pending.edit().putString(KEY, FlankJson.encodeToString(reminders)).apply()
+    private fun save(reminders: List<MatchReminder>) = pending.edit { putString(KEY, FlankJson.encodeToString(reminders)) }
 
     private companion object {
         const val WORK = "upcoming-matches"
