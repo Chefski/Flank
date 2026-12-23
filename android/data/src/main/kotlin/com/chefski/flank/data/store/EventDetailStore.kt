@@ -114,7 +114,7 @@ class EventDetailStore(
                 }
             }
         }
-        attempt { client.fetchEventMatches(eventId) }
+        attempt { client.fetchEventMatches(eventId).distinctBy { it.id } }
             .onSuccess { matches ->
                 _state.update { it.copy(matches = matches, matchesState = ListLoadState.of(matches)) }
                 cache.save(matches, matchesCacheKey)
@@ -138,7 +138,7 @@ class EventDetailStore(
                 }
             }
         }
-        attempt { client.fetchEventStats(eventId) }
+        attempt { client.fetchEventStats(eventId).distinctBy { it.id } }
             .onSuccess { stats ->
                 _state.update { it.copy(stats = stats, statsState = ListLoadState.of(stats)) }
                 cache.save(stats, statsCacheKey)
