@@ -13,12 +13,14 @@ struct MatchFacts: Equatable, Sendable {
     let startsAt: Date?
     /// False when `startsAt` is only good for its day.
     let hasStartTime: Bool
-    let teams: [V3TeamRef]
+    private(set) var teams: [V3TeamRef]
     let event: V3EventRef
     /// The map being played, "Lotus", or whatever progress the list reports.
-    let currentMap: String?
+    private(set) var currentMap: String?
     /// "Bo3" as the API writes it.
     let format: String?
+    /// The result was taken out because it would be a spoiler; see `SpoilerGuard`.
+    private(set) var isResultHidden = false
 
     init(_ match: V3Match) {
         matchID = match.id
@@ -57,6 +59,16 @@ struct MatchFacts: Equatable, Sendable {
         self.event = event
         currentMap = nil
         self.format = format
+    }
+
+    /// Everything but how it went. The map being played goes too: a third map says the
+    /// first two were split.
+    var withoutResult: MatchFacts {
+        var facts = self
+        facts.teams = teams.map(\.withoutResult)
+        facts.currentMap = nil
+        facts.isResultHidden = true
+        return facts
     }
 
     var first: V3TeamRef? { teams.first }
@@ -144,7 +156,8 @@ struct MatchFacts: Equatable, Sendable {
         case .live, .completed:
             parts.append(statusLine(at: now))
             parts.append(String(localized: "\(one) versus \(two)"))
-            parts.append(spokenScore ?? String(localized: "score unavailable"))
+            parts.append(spokenScore
+                ?? (isResultHidden ? String(localized: "result hidden") : String(localized: "score unavailable")))
             if let loser, let winner = team(at: 1 - loser)?.name {
                 parts.append(String(localized: "\(winner) won"))
             }

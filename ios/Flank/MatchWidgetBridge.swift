@@ -26,6 +26,13 @@ enum MatchWidgetBridge {
         WidgetCenter.shared.reloadAllTimelines()
     }
 
+    /// Called with the setting on every launch and whenever it changes.
+    static func saveSpoilerSetting(_ isOn: Bool) {
+        guard let defaults = FlankAppGroup.defaults, defaults.bool(forKey: SpoilerSetting.key) != isOn else { return }
+        defaults.set(isOn, forKey: SpoilerSetting.key)
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
     /// Copies the upcoming matches saved before the widgets existed, with the time they were
     /// saved. Not live scores: older versions didn't record when the API repeated an old
     /// answer, so those could be hours older than their file.

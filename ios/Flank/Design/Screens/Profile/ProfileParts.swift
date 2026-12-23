@@ -84,12 +84,21 @@ struct TeamProfileHeader: View {
 struct ProfileSection<Content: View>: View {
     let title: LocalizedStringKey
     var note: LocalizedStringKey?
+    /// Set while the section's results are hidden.
+    var showResults: (() -> Void)?
     @ViewBuilder let content: Content
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             SectionTitle(title) {
                 if let note { Text(note) }
+                if let showResults {
+                    SectionAction("Show results") {
+                        withAnimation(Motion.unless(reduceMotion, Motion.move), showResults)
+                    }
+                }
             }
             content
         }
@@ -164,10 +173,12 @@ struct EventResultsSection: View {
     let placements: [V2EventPlacement]
 
     @State private var open: V2EventPlacement?
+    @State private var reveal = PageReveal()
     private static let limit = 4
 
     var body: some View {
-        ProfileSection(title: "Events") {
+        let isHidden = reveal.hidesResults && !placements.isEmpty
+        ProfileSection(title: "Events", showResults: isHidden ? { reveal.show() } : nil) {
             if placements.isEmpty {
                 ProfileNothing("No event results yet.")
             } else {
@@ -177,12 +188,15 @@ struct EventResultsSection: View {
                     } label: {
                         ListRow(
                             title: EventNameFormatter.cardName(placement.event),
-                            subtitle: placement.support,
-                            trailing: { Text(placement.shortPlacement ?? "–") }
+                            // The prize gives the place away.
+                            subtitle: isHidden ? placement.year : placement.support,
+                            trailing: {
+                                if isHidden { HiddenResultMark() } else { Text(placement.shortPlacement ?? "–") }
+                            }
                         )
                     }
                     .buttonStyle(PressableStyle(.row))
-                    .accessibilityHint("Shows the details")
+                    .accessibilityHint(isHidden ? "Shows the result" : "Shows the details")
                 }
             }
         }
@@ -213,7 +227,10 @@ private struct EventResultTray: View {
 private extension V2EventPlacement {
     /// The prize, or else the year when the event's own name doesn't say it.
     var support: String? {
-        if let prize = prize.nilIfBlank { return prize }
+        prize.nilIfBlank ?? year
+    }
+
+    var year: String? {
         guard let date = date.nilIfBlank, !EventNameFormatter.cardName(event).contains(date) else { return nil }
         return date
     }
@@ -237,13 +254,16 @@ private extension V2EventPlacement {
 /// Recent matches from the side of the team or player whose page this is.
 struct RecentMatchesSection: View {
     let matches: [V2ProfileMatch]
+    /// Shows every result on the page, whichever match it is from.
+    @Binding var reveal: PageReveal
 
     @State private var showsAll = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private static let limit = 5
 
     var body: some View {
-        ProfileSection(title: "Recent matches") {
+        let isHidden = reveal.hidesAny(of: matches)
+        ProfileSection(title: "Recent matches", showResults: isHidden ? { reveal.show() } : nil) {
             if matches.isEmpty {
                 ProfileNothing("No recent matches.")
             } else {
@@ -251,7 +271,7 @@ struct RecentMatchesSection: View {
                 // that are left when it closes, and there are only ever fifty.
                 VStack(spacing: 0) {
                     ForEach(showsAll ? matches : Array(matches.prefix(Self.limit)), id: \.identityKey) { match in
-                        ProfileMatchRow(match: match)
+                        ProfileMatchRow(match: match, hidesResult: reveal.hidesAny(of: [match]))
                             .transition(.makingWay(reduceMotion: reduceMotion))
                     }
                 }
@@ -269,8 +289,16 @@ struct RecentMatchesSection: View {
     }
 }
 
+extension PageReveal {
+    /// Whether any of `matches` still keeps its result to itself.
+    func hidesAny(of matches: some Collection<V2ProfileMatch>) -> Bool {
+        hidesResults && matches.contains { SpoilerGuard.shared.hidesResult(matchID: $0.numericID) }
+    }
+}
+
 private struct ProfileMatchRow: View {
     let match: V2ProfileMatch
+    let hidesResult: Bool
 
     var body: some View {
         if let matchID = match.numericID {
@@ -294,12 +322,17 @@ private struct ProfileMatchRow: View {
                 size: ListRowMetrics.visual
             )
         } trailing: {
-            Text(result)
-                .foregroundStyle(match.outcome == .lost ? Color.inkSoft : Color.ink)
+            if hidesResult {
+                HiddenResultMark()
+            } else {
+                Text(result)
+                    .foregroundStyle(match.outcome == .lost ? Color.inkSoft : Color.ink)
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            [String(localized: "\(match.team1.name) versus \(opponent)"), result, match.eventLine, day]
+            [String(localized: "\(match.team1.name) versus \(opponent)"),
+             hidesResult ? String(localized: "result hidden") : result, match.eventLine, day]
                 .compactMap(\.nilIfBlank).joined(separator: ", ")
         )
     }

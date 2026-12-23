@@ -32,6 +32,8 @@ enum Illustration: CaseIterable, Sendable {
     case chart
     /// Keep typing.
     case pencil
+    /// Results are hidden.
+    case closedEye
 }
 
 struct IllustrationView: View {
@@ -218,7 +220,26 @@ private struct Drawing: Sendable {
         case .newspaper: newspaper
         case .chart: chart
         case .pencil: pencil
+        case .closedEye: closedEye
         }
+    }
+
+    private static var closedEye: Drawing {
+        let lid = Path { path in
+            path.move(to: CGPoint(x: 24, y: 44))
+            path.addQuadCurve(to: CGPoint(x: 104, y: 44), control: CGPoint(x: 64, y: 88))
+        }
+        return Drawing(
+            strokes: [
+                dashed(lid),
+                solid(line(64, 74, 64, 86), delay: 0.3),
+                solid(line(46, 70, 41, 81), delay: 0.38),
+                solid(line(82, 70, 87, 81), delay: 0.38),
+                solid(line(31, 58, 23, 66), delay: 0.46),
+                solid(line(97, 58, 105, 66), delay: 0.46),
+            ],
+            sparkles: [sparkle(108, 26, 13), sparkle(20, 26, 10), sparkle(64, 26, 7)]
+        )
     }
 
     private static var calendar: Drawing {

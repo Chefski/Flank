@@ -174,3 +174,15 @@ fades. The pieces for this live in
 - Don't clip a view to make it grow or shrink. Change its layout or its scale.
 - After changing the height of the top bar, update `DetailPage` in `Transitions.swift`: the zoom
   lines the card up with its copy by it.
+
+## Results and spoilers
+
+Spoiler-free mode hides results until someone asks for them. **Anything new that shows how a
+match went must respect it.**
+
+- Take match data through `SpoilerGuard.shared.facts(_:)`. `MatchCard` and `MatchRowLabel`
+  already do. It removes the result, so colours, winner styling and VoiceOver can't leak it.
+- For other results, ask `SpoilerGuard.shared.hidesResult(matchID:status:)`.
+- Show `HiddenResultMark` in place of a score, and `HiddenResults` in place of a section.
+- Widgets read `SpoilerSetting.isOnForWidgets`.
+- Watch for indirect spoilers: the number of maps or videos, "Map 3", or prize money.

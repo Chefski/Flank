@@ -118,7 +118,14 @@ struct V3EventTeam: Codable, Hashable, Sendable {
 struct V3EventPrize: Codable, Hashable, Sendable {
     let placement: String
     @DefaultEmpty var prize: V3EventMoney
-    let team: V3TeamRef?
+    private(set) var team: V3TeamRef?
+
+    /// What the place is worth, without who took it.
+    var withoutTeam: V3EventPrize {
+        var prize = self
+        prize.team = nil
+        return prize
+    }
 }
 
 /// A standings table VLR.GG renders as plain columns, e.g. a league's season table.

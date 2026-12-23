@@ -20,6 +20,8 @@ struct MatchWidgetEntry: TimelineEntry {
     /// When the matches shown were fetched, or nil when nothing could be loaded.
     var updatedAt: Date?
     var logos: [URL: UIImage] = [:]
+    /// Spoiler-free mode is on in the app.
+    var hidesScores = false
 }
 
 struct MatchWidgetProvider: TimelineProvider {
@@ -82,7 +84,11 @@ struct MatchWidgetProvider: TimelineProvider {
             )
         }
         let logos = await LogoLoader.load(for: entries)
-        for index in entries.indices { entries[index].logos = logos }
+        let hidesScores = SpoilerSetting.isOnForWidgets
+        for index in entries.indices {
+            entries[index].logos = logos
+            entries[index].hidesScores = hidesScores
+        }
 
         let refresh = MatchWidgetPicker.refreshDate(
             showsLive: showsLive,

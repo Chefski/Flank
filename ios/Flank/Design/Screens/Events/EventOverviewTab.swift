@@ -14,6 +14,8 @@ struct EventOverviewTab: View {
 
     let detail: V3EventDetail
     let matches: [V3Match]
+    /// Set while the teams behind the placements are hidden.
+    let showPlacements: (() -> Void)?
     let showAllMatches: () -> Void
     let showQualification: () -> Void
 
@@ -43,7 +45,8 @@ struct EventOverviewTab: View {
 
     /// Places that say something: an amount, a team, or both.
     private var placements: [V3EventPrize] {
-        detail.prizes.filter { $0.team != nil || $0.prize.displayText != nil }
+        let known = detail.prizes.filter { $0.team != nil || $0.prize.displayText != nil }
+        return showPlacements == nil ? known : known.map(\.withoutTeam)
     }
 
     var body: some View {
@@ -99,8 +102,14 @@ struct EventOverviewTab: View {
         let shown = isCollapsible && !showsAllPlacements ? Array(rest.prefix(Self.collapsedPlacements)) : rest
 
         return VStack(alignment: .leading, spacing: 0) {
-            SectionTitle("Placements")
-                .padding(.bottom, winner == nil ? 4 : 14)
+            SectionTitle("Placements") {
+                if let showPlacements, detail.prizes.contains(where: { $0.team != nil }) {
+                    SectionAction("Show teams") {
+                        withAnimation(Motion.unless(reduceMotion, Motion.move), showPlacements)
+                    }
+                }
+            }
+            .padding(.bottom, winner == nil ? 4 : 14)
             if let winner {
                 EventTeamLink(team: winner.team, style: PressableStyle(.card)) {
                     EventWinnerCard(prize: winner)
