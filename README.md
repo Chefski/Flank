@@ -36,6 +36,12 @@ install over it and keep your favourites. Every build is on the
   <a href="ios/AppStore/screenshots/08-rankings.png"><img src=".github/Images/08-rankings.png" width="24%" alt="Team rankings by region"></a>
 </p>
 
+On an opened Android foldable, a list and its page sit side by side:
+
+<p align="center">
+  <img src=".github/Images/09-android-foldable.png" width="60%" alt="Results on the left half of an open foldable, a match on the right half">
+</p>
+
 ## Features
 
 - 🎮 **Live Matches**: Stay updated with ongoing professional Valorant matches
