@@ -120,7 +120,6 @@ struct ChipPicker<Option: Identifiable, ChipLabel: View>: View {
     private func chipContent(_ option: Option) -> some View {
         label(option)
             .font(.subheadline.weight(.semibold))
-            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             .padding(.horizontal, 16)
             .padding(.vertical, 6)
             .frame(minHeight: 36)

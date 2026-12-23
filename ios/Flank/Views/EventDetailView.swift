@@ -298,7 +298,7 @@ struct EventDetailView: View {
     private func stageContent(_ detail: V3EventDetail) -> some View {
         EventStageContent(detail: detail) { tray = .standing($0) }
             // Another stage is another set of brackets, each starting on its own round.
-            .id(detail.activeStage?.slug)
+            .id(currentStageSlug)
     }
 
     // MARK: Trays

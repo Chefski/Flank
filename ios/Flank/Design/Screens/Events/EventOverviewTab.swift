@@ -27,7 +27,7 @@ struct EventOverviewTab: View {
 
     /// The soonest scheduled matches; ones without a start time keep VLR.GG's order, last.
     private var nextMatches: [V3Match] {
-        let scheduled = matches.enumerated().filter { $0.element.status == .scheduled }
+        let scheduled = matches.enumerated().filter { [.scheduled, .unknown].contains($0.element.status) }
         return scheduled
             .sorted { lhs, rhs in
                 switch (lhs.element.scheduledAt, rhs.element.scheduledAt) {

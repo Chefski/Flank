@@ -86,7 +86,7 @@ struct EventStandings {
     /// more, so the table only fills in the columns the group doesn't have.
     static func tables(in detail: V3EventDetail) -> [EventStandings] {
         var tables = detail.standings.filter { !$0.rows.isEmpty }
-        let groups = detail.groups.map { group in
+        let groups = detail.groups.filter { !$0.teams.isEmpty }.map { group in
             let twin = tables.firstIndex { isSame($0, as: group) }.map { tables.remove(at: $0) }
             return EventStandings(group: group, twin: twin)
         }

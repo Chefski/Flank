@@ -14,6 +14,7 @@ struct MatchActions: View {
     @State private var isWatching = false
     @State private var isShowingCalendarAlert = false
     @State private var calendarMessage = ""
+    @State private var isAddingToCalendar = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     static func isEmpty(for detail: V3MatchDetail) -> Bool {
@@ -35,8 +36,12 @@ struct MatchActions: View {
         layout {
             if let calendarDate {
                 Button("Add to calendar") {
+                    // A second tap before the alert would add the match twice.
+                    guard !isAddingToCalendar else { return }
+                    isAddingToCalendar = true
                     Task {
                         calendarMessage = await MatchCalendar.add(detail, startsAt: calendarDate)
+                        isAddingToCalendar = false
                         isShowingCalendarAlert = true
                     }
                 }

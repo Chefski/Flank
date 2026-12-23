@@ -112,8 +112,11 @@ struct HomeView: View {
                 case .upcoming:
                     await upcomingMatches.fetch()
                 case .results:
+                    // The card above the results shows the next match.
+                    async let next: Void = fetchNextMatchIfNeeded()
                     // Runs again on the way back from a match, so keep the pages loaded.
-                    await pastResults.fetch(keepingOlderPages: true)
+                    async let results: Void = pastResults.fetch(keepingOlderPages: true)
+                    _ = await (next, results)
                 }
             }
             .task(id: livePolling) {
@@ -146,6 +149,11 @@ struct HomeView: View {
         }
     }
 
+    private func fetchNextMatchIfNeeded() async {
+        guard upcomingMatches.lastFetchFinishedAt == nil else { return }
+        await upcomingMatches.fetch()
+    }
+
     // MARK: Lead
 
     private var leadContent: HomeLead.Content {
@@ -153,7 +161,7 @@ struct HomeView: View {
         if let nextMatch { return .next(nextMatch) }
         // Only a first load that can still end in a card holds a place for one.
         let isWaiting = liveMatches.state.isFirstLoad
-            || (list == .upcoming && upcomingMatches.matches.isEmpty && upcomingMatches.state.isFirstLoad)
+            || (upcomingMatches.matches.isEmpty && upcomingMatches.state.isFirstLoad)
         return isWaiting ? .loading : .nothing
     }
 

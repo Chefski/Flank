@@ -29,6 +29,7 @@ struct MatchRowLabel: View {
 
     @Environment(\.matchCardHidesEventName) private var hidesEventName
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .body) private var pairSize: CGFloat = 56
 
     var body: some View {
@@ -109,7 +110,7 @@ struct MatchRowLabel: View {
                 .monospacedDigit()
                 .foregroundStyle(minutes != nil ? Color.brandText : facts.hasStartTime ? Color.ink : Color.inkSoft)
                 .contentTransition(.numericText())
-                .animation(Motion.move, value: minutes)
+                .animation(Motion.unless(reduceMotion, Motion.move), value: minutes)
                 .lineLimit(1)
         }
     }

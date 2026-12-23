@@ -140,7 +140,8 @@ private struct EventListContent: View {
                 }
                 if store.query.supportsPagination {
                     PagingFooter(
-                        isLoading: store.isLoadingMore,
+                        // Also covers a refresh, so the footer loads after it, not during.
+                        isLoading: store.isLoadingMore || (store.isRefreshing && store.canLoadMore),
                         error: store.loadMoreError,
                         canLoadMore: store.canLoadMore,
                         title: "Load more events"

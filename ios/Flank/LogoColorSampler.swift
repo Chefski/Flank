@@ -310,9 +310,12 @@ private struct LogoContrastModifier: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        treated(content)
+        let drawnTone = tone
+        return treated(content)
             .task(id: logo) {
-                guard LogoColorSampler.cachedTone(for: logo) == nil else { return }
+                // What was drawn, not the cache: another view may have filled that since,
+                // and nothing would redraw this one.
+                guard drawnTone == nil else { return }
                 let logo = logo
                 let tone = await LogoColorSampler.tone(for: logo)
                 guard !Task.isCancelled else { return }

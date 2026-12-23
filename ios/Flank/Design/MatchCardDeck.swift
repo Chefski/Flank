@@ -17,8 +17,8 @@ struct MatchCardDeck: View {
     /// By ID, not index: refreshes can add and remove matches at any time.
     @State private var frontID: Int?
     @State private var drag: CGFloat = 0
-    /// The front card on its way out, still on top.
-    @State private var isLeaving = false
+    /// The front card while it is on its way out, still on top.
+    @State private var leavingID: Int?
     /// The card that was just swiped away, sliding in behind the others.
     @State private var tuckingID: Int?
     @State private var tuckOffset: CGFloat = 0
@@ -82,7 +82,8 @@ struct MatchCardDeck: View {
     private func card(_ match: V3Match, index: Int) -> some View {
         let place = (index - frontIndex + matches.count) % matches.count
         let isFront = place == 0
-        let isTucking = match.id == tuckingID
+        // Not once a refresh has brought it to the front again.
+        let isTucking = match.id == tuckingID && !isFront
         // How many cards deep it looks. Between whole numbers while the front one moves.
         let depth: CGFloat = if isFront {
             0
@@ -128,7 +129,7 @@ struct MatchCardDeck: View {
 
     private func dragged(_ translation: CGFloat) {
         // Picked up again before the last card was gone: finish that one first.
-        if isLeaving { tuckAway() }
+        tuckAway()
         var transaction = Transaction()
         // Hands the finger's speed to the spring that takes over on release.
         transaction.tracksVelocity = true
@@ -149,26 +150,31 @@ struct MatchCardDeck: View {
             }
             return
         }
-        isLeaving = true
+        let leaving = currentFrontID
+        leavingID = leaving
         withAnimation(Motion.press) {
             // Clear of the stack, so changing places in it can't be seen.
             drag = (width + Space.gutter * 2) * (translation < 0 ? -1 : 1)
         }
         // Turns around as soon as it is out of sight. Waiting for the spring to finish
         // leaves a beat where the card seems to be gone.
-        let leavingID = currentFrontID
         Task {
             try? await Task.sleep(for: Self.exitTime)
-            if currentFrontID == leavingID { tuckAway() }
+            if leavingID == leaving { tuckAway() }
         }
     }
 
     /// Moves the card that left to the back of the stack and slides it in from the side.
     private func tuckAway() {
-        guard isLeaving else { return }
-        isLeaving = false
+        guard let leaving = leavingID else { return }
+        leavingID = nil
         var instantly = Transaction()
         instantly.disablesAnimations = true
+        guard currentFrontID == leaving else {
+            // A refresh removed the card on its way out, and the next one is in front.
+            withTransaction(instantly) { drag = 0 }
+            return
+        }
         withTransaction(instantly) {
             tuckingID = currentFrontID
             tuckOffset = drag

@@ -44,11 +44,16 @@ struct MatchPlayersSection: View {
                     lineup(PlayerLine.lineups(in: board)[shown.team])
                 } else {
                     let teams = PlayerLine.teams(on: games.first { $0.id == shown.mapID }, in: board)
-                    PlayerTable(
-                        lines: teams[shown.team],
-                        showsRating: teams.joined().contains { $0.rating != nil },
-                        onOpen: { opened = $0 }
-                    )
+                    if teams[shown.team].isEmpty {
+                        // The map only has duels, or only the other team's numbers.
+                        lineup(PlayerLine.lineups(in: board)[shown.team])
+                    } else {
+                        PlayerTable(
+                            lines: teams[shown.team],
+                            showsRating: teams.joined().contains { $0.rating != nil },
+                            onOpen: { opened = $0 }
+                        )
+                    }
                 }
             }
         }

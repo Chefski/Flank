@@ -60,6 +60,18 @@ final class EventsAPITests: XCTestCase {
         XCTAssertEqual(board.economyRow(of: 1, in: unnamed)?.pistolWins, 2)
     }
 
+    func testAStageOfEmptyShellsHasNoContent() throws {
+        let detail = try decode(V3EventDetail.self, """
+        {"id": 1, "name": "Event", "url": "", "status": "ongoing", "prize": {},
+         "groups": [{"name": "Group A", "teams": []}],
+         "brackets": [{"type": "upper", "rounds": [{"name": "Final", "matches": []}]}]}
+        """)
+
+        XCTAssertFalse(detail.hasStageContent)
+        XCTAssertTrue(EventStandings.tables(in: detail).isEmpty)
+        XCTAssertTrue(EventBracketBlock.blocks(of: detail.brackets).isEmpty)
+    }
+
     private func eventMatch(time: String) throws -> V3Match {
         try decode(V3Match.self, """
         {"id": 1, "source": "event", "url": "", "status": "scheduled", "starts_at": "2027-02-03T10:00:00Z",

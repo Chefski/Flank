@@ -84,14 +84,16 @@ struct TeamMark: View {
     }
 
     var body: some View {
+        let drawnTone = tone
         content
             .frame(width: size, height: size)
             .background(isLight ? Color.white : fill, in: .circle)
             .environment(\.colorScheme, isLight ? .light : colorScheme)
             .accessibilityHidden(true)
             .task(id: logo) {
-                // Only a dark plate cares, and a tone measured before is read as it is drawn.
-                guard plate == .surface, colorScheme == .dark, tone == nil else { return }
+                // Only a dark plate cares, and only when it was drawn without a tone. The
+                // cache may have been filled since, but nothing would redraw this view.
+                guard plate == .surface, colorScheme == .dark, drawnTone == nil else { return }
                 let logo = logo
                 let tone = await LogoColorSampler.tone(for: logo)
                 guard !Task.isCancelled else { return }

@@ -103,7 +103,12 @@ private struct ItemTrayPresenter<Item, TrayContent: View>: ViewModifier {
         let shown = item ?? lastItem
         content
             .modifier(TrayPresenter(
-                isPresented: Binding(get: { item != nil }, set: { if !$0 { item = nil } }),
+                isPresented: Binding(get: { item != nil }, set: { isPresented in
+                    guard !isPresented else { return }
+                    // The item may have been swapped for another while the tray was open.
+                    lastItem = item ?? lastItem
+                    item = nil
+                }),
                 title: shown.map(title) ?? ""
             ) {
                 if let shown { trayContent(shown) }

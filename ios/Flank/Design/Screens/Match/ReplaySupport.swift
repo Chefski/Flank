@@ -48,7 +48,7 @@ extension ReplayTeamSlot {
 
 extension ReplayEvent {
     var hasPlotData: Bool {
-        !positions.isEmpty || position?.cgPoint != nil
+        positions.contains { $0.cgPoint != nil } || position?.cgPoint != nil
     }
 }
 

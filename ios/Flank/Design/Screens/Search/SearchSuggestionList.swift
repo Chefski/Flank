@@ -93,7 +93,7 @@ struct SearchSuggestionList: View {
                     value: SearchDestination.event(
                         id: event.id,
                         name: event.name,
-                        logo: event.image.preferred(for: .light)
+                        logo: event.image.preferred(for: colorScheme)
                     )
                 ) {
                     ListRow(title: EventNameFormatter.cardName(event.name), subtitle: eventDates(event.detail)) {

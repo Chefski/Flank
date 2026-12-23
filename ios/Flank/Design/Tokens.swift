@@ -35,7 +35,7 @@ extension Color {
     /// `brand` for small text, dark enough to read on the light canvas.
     static let brandText = Color(light: 0xB85300, dark: 0xFFA552)
     static let live = Color(light: 0xF5303D, dark: 0xFF4D58)
-    static let positive = Color(light: 0x0E8A43, dark: 0x3DD47A)
+    static let positive = Color(light: 0x0C8340, dark: 0x3DD47A)
     static let negative = Color(light: 0xD42A36, dark: 0xFF6B74)
     static let sky = Color(light: 0x0A84FF, dark: 0x3D9BFF)
 
