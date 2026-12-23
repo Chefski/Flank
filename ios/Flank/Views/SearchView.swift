@@ -153,9 +153,9 @@ struct SearchView: View {
             .transition(.asymmetric(
                 // "Keep typing" waits, so it never flashes by between two quick letters.
                 insertion: .opacity.animation(
-                    Motion.unless(reduceMotion, Motion.settle).delay(phase == .keepTyping ? 0.4 : 0.05)
+                    Motion.unless(reduceMotion, Motion.settle).delay(phase == .keepTyping ? 0.4 : 0.1)
                 ),
-                removal: .opacity.animation(Motion.unless(reduceMotion, Motion.press))
+                removal: .opacity.animation(Motion.leave)
             ))
         }
         .animation(Motion.unless(reduceMotion, Motion.settle), value: phase)

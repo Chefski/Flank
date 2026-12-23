@@ -43,14 +43,23 @@ private struct MatchReminderSettings: View {
     @AppStorage(MatchReminderScheduler.enabledKey) private var isEnabled = false
     @AppStorage(MatchReminderScheduler.leadTimeKey) private var leadMinutes = MatchReminderLeadTime.default.rawValue
     @State private var isChoosingLeadTime = false
+    /// What is under the switch. Set in `withAnimation`, unlike the values it follows, so
+    /// that the settings further down move along with it instead of jumping.
+    @State private var detail: Detail?
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private enum Detail {
+        case leadTime
+        case denied
+    }
+
     private var scheduler: MatchReminderScheduler { .shared }
 
-    private var isDenied: Bool {
-        isEnabled && scheduler.authorizationStatus == .denied
+    private var currentDetail: Detail? {
+        guard isEnabled else { return nil }
+        return scheduler.authorizationStatus == .denied ? .denied : .leadTime
     }
 
     private var leadTime: MatchReminderLeadTime {
@@ -67,19 +76,24 @@ private struct MatchReminderSettings: View {
             }
             .toggleStyle(.flank)
 
-            if isDenied {
+            switch detail {
+            case .denied:
                 deniedNotice
                     .padding(.top, 8)
-                    .transition(.opacity)
-            } else if isEnabled {
+                    .transition(.makingWay(reduceMotion: reduceMotion))
+            case .leadTime:
                 SettingRow(title: String(localized: "Remind me"), value: leadTime.title) {
                     isChoosingLeadTime = true
                 }
-                .transition(.opacity)
+                .transition(.makingWay(reduceMotion: reduceMotion))
+            case nil:
+                EmptyView()
             }
         }
-        .animation(Motion.unless(reduceMotion, Motion.move), value: isEnabled)
-        .animation(Motion.unless(reduceMotion, Motion.move), value: isDenied)
+        .onAppear { detail = currentDetail }
+        .onChange(of: currentDetail) { _, currentDetail in
+            withAnimation(Motion.unless(reduceMotion, Motion.move)) { detail = currentDetail }
+        }
         .flankTray(isPresented: $isChoosingLeadTime, title: "Remind me") {
             Choices(options: MatchReminderLeadTime.allCases, selection: leadTime, title: \.title) { choice in
                 leadMinutes = choice.rawValue

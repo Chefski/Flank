@@ -142,6 +142,8 @@ struct ChipPicker<Option: Identifiable, ChipLabel: View>: View {
                     )
 
                 // The same labels in the opposite colour scheme, showing only through the pill.
+                // Never scaled with it: they have to lie exactly over the ones in the row,
+                // or letters are cut in two at the pill's edge.
                 HStack(spacing: 8) {
                     ForEach(options) { option in
                         chipContent(option)
@@ -151,13 +153,6 @@ struct ChipPicker<Option: Identifiable, ChipLabel: View>: View {
                 .foregroundStyle(Color.ink)
                 .environment(\.colorScheme, colorScheme == .dark ? .light : .dark)
                 .frame(width: rowSize.width, height: rowSize.height)
-                .scaleEffect(
-                    1 + 0.07 * lift,
-                    anchor: UnitPoint(
-                        x: rect.midX / max(rowSize.width, 1),
-                        y: rect.midY / max(rowSize.height, 1)
-                    )
-                )
                 .mask { shape }
             }
         } keyframes: { _ in

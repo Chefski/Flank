@@ -44,10 +44,11 @@ It is used for match, event and team profile sections, and for the rounds of a b
 
 There is one pill, and it moves between chips. It never fades out of one and into another.
 
-1. **Lift.** The pill grows 13% of its height, its label grows 7%, and a soft shadow
+1. **Lift.** The pill grows 13% of its height, and a soft shadow
    appears. Spring, 0.2 s.
 2. **Travel.** 0.05 s later it moves to the new chip, above the others. Labels change
-   colour exactly at its edge. Spring, 0.42 s, bounce 0.1.
+   colour exactly at its edge. They never grow with the pill: that would shift them off the
+   labels underneath and cut letters in two. Spring, 0.42 s, bounce 0.1.
 3. **Settle.** It shrinks back into the row and the shadow goes. Spring, 0.38 s,
    bounce 0.2.
 
@@ -119,3 +120,26 @@ UIKit turns off swiping back on screens without the system's back button.
 `detailScreen`. After changing the bar, or with a new major iOS version, check that a pushed
 screen still goes back with a swipe from the edge and from the middle of the page, and that a
 row of chips still scrolls.
+
+## Coming and going
+
+Nothing is cut off, or drawn over something else, while it moves. SwiftUI drops a leaving
+view from layout at once, so its neighbours are already on their way into its place while it
+fades. The pieces for this live in
+[`ios/Flank/Design/Transitions.swift`](ios/Flank/Design/Transitions.swift).
+
+| What happens | Use |
+|---|---|
+| Rows or lines come and go inside a stack | `.transition(.makingWay(reduceMotion:))`, never a plain `.opacity` |
+| A list shows more or fewer rows | The same, changed in `withAnimation(Motion.resize(isExpanding:))` |
+| Something big at the top of a page goes away | `.transition(.foldingUp(reduceMotion:))` |
+| A search field takes the place of a button | `StretchTransition`, with `opensFocused: true` on the field |
+| A card grows into a page that repeats it | `.zoomSource(id:in:inset:margin:)`, not `matchedTransitionSource` |
+| Tabs or steps replace each other | `DirectionalSwitcher` or `TrayStack`, which do it by themselves |
+
+- Animate the change with `withAnimation`, not with `.animation(_:value:)` on the part that
+  changes: that doesn't reach the views below it, which jump.
+- Old content leaves with `Motion.leave`, before the new content is readable.
+- Don't clip a view to make it grow or shrink. Change its layout or its scale.
+- After changing the height of the top bar, update `DetailPage` in `Transitions.swift`: the zoom
+  lines the card up with its copy by it.

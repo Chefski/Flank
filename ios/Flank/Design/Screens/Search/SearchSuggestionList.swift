@@ -55,12 +55,12 @@ struct SearchSuggestionList: View {
                     } remove: {
                         viewModel.removeRecentSearch(recent)
                     }
-                    .transition(reduceMotion ? .opacity : .scale(scale: 0.8).combined(with: .opacity))
+                    .transition(.clearingOut(scale: 0.8, reduceMotion: reduceMotion))
                 }
             }
         }
         .padding(.horizontal, Space.gutter)
-        .transition(.opacity)
+        .transition(.makingWay(reduceMotion: reduceMotion))
     }
 
     private var favouriteTeams: some View {

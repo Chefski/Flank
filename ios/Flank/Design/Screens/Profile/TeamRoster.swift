@@ -155,12 +155,18 @@ struct TeamTransfersView: View {
                         SectionTitle(title)
                             .padding(.top, group.id == "0" ? 0 : Space.section)
                             .padding(.bottom, 4)
+                            .transition(.makingWay(reduceMotion: reduceMotion))
                     }
-                    ForEach(group.entries) { TeamTransferRow(transaction: $0.transaction, day: $0.day) }
+                    ForEach(group.entries) { entry in
+                        TeamTransferRow(transaction: entry.transaction, day: entry.day)
+                            .transition(.makingWay(reduceMotion: reduceMotion))
+                    }
                 }
                 if entries.count > Self.collapsedCount {
                     Button(showsAll ? "Show fewer" : "Show all \(entries.count)") {
-                        withAnimation(Motion.unless(reduceMotion, Motion.move)) { showsAll.toggle() }
+                        withAnimation(Motion.unless(reduceMotion, Motion.resize(isExpanding: !showsAll))) {
+                            showsAll.toggle()
+                        }
                     }
                     .buttonStyle(.pillSmallQuiet)
                     .padding(.top, 8)

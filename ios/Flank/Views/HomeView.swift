@@ -16,6 +16,8 @@ struct HomeView: View {
     @State private var isSearching = false
     @State private var searchText = ""
     @State private var searchOpenings = 0
+    /// What the card above the list shows. Follows `currentLead` with an animation.
+    @State private var lead = Lead()
     @AppStorage("matchesFavoritesOnly") private var favoritesOnly = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.scrollToTopTrigger) private var scrollToTopTrigger
@@ -79,19 +81,27 @@ struct HomeView: View {
                 }
                 .accessibilityHint("Opens app settings")
             } lead: {
-                if !isSearching {
+                if !isSearching, !lead.isEmpty {
                     HomeLead(
-                        content: leadContent,
+                        content: lead.content,
                         savedNotice: liveSavedNotice,
-                        unavailableMessage: liveUnavailableMessage,
+                        unavailableMessage: lead.unavailableMessage,
                         retry: { Task { await liveMatches.fetch() } }
                     )
-                    .transition(.clearingOut(scale: 0.94, anchor: .top, reduceMotion: reduceMotion))
+                    .transition(.foldingUp(reduceMotion: reduceMotion))
                 }
             } pinned: {
                 HomeListHeader(list: $list, isSearching: $isSearching, searchText: $searchText)
             }
             .entranceScope()
+            .onAppear { lead = currentLead }
+            .onChange(of: currentLead) { _, currentLead in
+                if currentLead.takesSameSpace(as: lead) {
+                    lead = currentLead
+                } else {
+                    withAnimation(Motion.unless(reduceMotion, Motion.move)) { lead = currentLead }
+                }
+            }
             // Searching starts at the top of the list, wherever the button was pressed.
             .environment(\.scrollToTopTrigger, scrollToTopTrigger + searchOpenings)
             .onChange(of: isSearching) {
@@ -156,6 +166,21 @@ struct HomeView: View {
 
     // MARK: Lead
 
+    private struct Lead: Equatable {
+        var content = HomeLead.Content.loading
+        var unavailableMessage: String?
+
+        var isEmpty: Bool { content == .nothing && unavailableMessage == nil }
+
+        func takesSameSpace(as other: Lead) -> Bool {
+            content.stage == other.content.stage && unavailableMessage == other.unavailableMessage
+        }
+    }
+
+    private var currentLead: Lead {
+        Lead(content: leadContent, unavailableMessage: liveUnavailableMessage)
+    }
+
     private var leadContent: HomeLead.Content {
         if !liveMatches.matches.isEmpty { return .live(liveMatches.matches) }
         if let nextMatch { return .next(nextMatch) }
@@ -197,7 +222,7 @@ struct HomeView: View {
         let matches = filtered(upcomingMatches.matches)
         // The card above already shows it, so the list goes on from there. Further down
         // it stays: that is where someone reading day by day looks for it.
-        let isFirstInLead = !isSearching && matches.first.map { leadContent == .next($0) } == true
+        let isFirstInLead = !isSearching && matches.first.map { lead.content == .next($0) } == true
         let rows = isFirstInLead ? Array(matches.dropFirst()) : matches
         if isFirstInLead, rows.isEmpty {
             savedNotice(for: upcomingMatches.state)
@@ -205,6 +230,7 @@ struct HomeView: View {
                 .font(.callout)
                 .foregroundStyle(Color.inkSoft)
                 .padding(.vertical, Space.row)
+                .transition(rowTransition)
         } else {
             matchList(
                 rows,
@@ -260,6 +286,7 @@ struct HomeView: View {
                     !searchText.isEmpty ? .magnifier : isFilteringFavorites ? .star : emptyIllustration,
                     title: emptyTitle
                 )
+                .transition(rowTransition)
             }
         } else {
             let entranceOrder = Dictionary(
@@ -271,13 +298,20 @@ struct HomeView: View {
                     .padding(.top, index == 0 ? 8 : 24)
                     .padding(.bottom, 4)
                     .appearIn(index: day.matches.first.flatMap { entranceOrder[$0.id] } ?? .max, list: "\(list)")
+                    .transition(rowTransition)
                 ForEach(day.matches) { match in
                     MatchRow(match: match)
                         .appearIn(index: entranceOrder[match.id] ?? .max, list: "\(list)")
+                        .transition(rowTransition)
                         .onAppear { onRowAppear(match) }
                 }
             }
         }
+    }
+
+    /// Searching and filtering move the whole list, header included, so rows wait for that.
+    private var rowTransition: AnyTransition {
+        .makingWay(delay: 0.24, reduceMotion: reduceMotion)
     }
 
     @ViewBuilder

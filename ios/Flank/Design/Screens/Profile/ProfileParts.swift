@@ -247,14 +247,19 @@ struct RecentMatchesSection: View {
             if matches.isEmpty {
                 ProfileNothing("No recent matches.")
             } else {
-                LazyVStack(spacing: 0) {
+                // Not lazy: with the page scrolled down, a lazy stack doesn't draw the rows
+                // that are left when it closes, and there are only ever fifty.
+                VStack(spacing: 0) {
                     ForEach(showsAll ? matches : Array(matches.prefix(Self.limit)), id: \.identityKey) { match in
                         ProfileMatchRow(match: match)
+                            .transition(.makingWay(reduceMotion: reduceMotion))
                     }
                 }
                 if matches.count > Self.limit {
                     Button(showsAll ? "Show fewer" : "Show all \(matches.count)") {
-                        withAnimation(Motion.unless(reduceMotion, Motion.move)) { showsAll.toggle() }
+                        withAnimation(Motion.unless(reduceMotion, Motion.resize(isExpanding: !showsAll))) {
+                            showsAll.toggle()
+                        }
                     }
                     .buttonStyle(.pillSmallQuiet)
                     .padding(.top, 8)

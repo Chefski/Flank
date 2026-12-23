@@ -22,10 +22,11 @@ struct HomeListHeader: View {
                     text: $searchText,
                     prompt: "Team or event",
                     isFocused: $isFieldFocused,
+                    opensFocused: true,
                     onCancel: close
                 )
                 .onAppear { isFieldFocused = true }
-                .transition(fieldTransition)
+                .transition(StretchTransition(isStill: reduceMotion))
             }
             HStack(alignment: .top, spacing: 12) {
                 TextTabs(selection: $list, items: [
@@ -46,13 +47,6 @@ struct HomeListHeader: View {
         .onChange(of: searchText) { closeIfAbandoned() }
     }
 
-    /// Unrolls from the button's corner, where the finger is.
-    private var fieldTransition: AnyTransition {
-        reduceMotion
-            ? .opacity
-            : .modifier(active: Unrolled(amount: 0), identity: Unrolled(amount: 1))
-    }
-
     private func open() {
         withAnimation(Motion.unless(reduceMotion, Motion.move)) { isSearching = true }
     }
@@ -69,33 +63,6 @@ struct HomeListHeader: View {
     }
 }
 
-/// Clips a field to a capsule that grows from a circle at its trailing edge.
-private struct Unrolled: ViewModifier {
-    let amount: CGFloat
-
-    func body(content: Content) -> some View {
-        content
-            .clipShape(TrailingCapsule(amount: amount))
-            .opacity(min(amount * 3, 1))
-    }
-}
-
-private struct TrailingCapsule: Shape {
-    var amount: CGFloat
-
-    var animatableData: CGFloat {
-        get { amount }
-        set { amount = newValue }
-    }
-
-    func path(in rect: CGRect) -> Path {
-        let width = rect.height + max(rect.width - rect.height, 0) * amount
-        return Capsule(style: .circular).path(
-            in: CGRect(x: rect.maxX - width, y: rect.minY, width: width, height: rect.height)
-        )
-    }
-}
-
 extension AnyTransition {
     /// Shrinks away quickly, so it is gone before other things move into its place, and
     /// comes back once they have left it.
@@ -105,7 +72,7 @@ extension AnyTransition {
             : AnyTransition.scale(scale: scale, anchor: anchor).combined(with: .opacity)
         return .asymmetric(
             insertion: change.animation(Motion.unless(reduceMotion, Motion.settle.delay(0.12))),
-            removal: change.animation(Motion.unless(reduceMotion, Motion.press))
+            removal: change.animation(Motion.leave)
         )
     }
 }

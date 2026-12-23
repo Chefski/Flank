@@ -109,10 +109,13 @@ struct EventOverviewTab: View {
             }
             ForEach(Array(shown.enumerated()), id: \.offset) { _, prize in
                 placementRow(prize)
+                    .transition(.makingWay(reduceMotion: reduceMotion))
             }
             if isCollapsible {
                 Button(showsAllPlacements ? "Show fewer" : "Show all \(rest.count)") {
-                    withAnimation(Motion.unless(reduceMotion, Motion.move)) { showsAllPlacements.toggle() }
+                    withAnimation(Motion.unless(reduceMotion, Motion.resize(isExpanding: !showsAllPlacements))) {
+                        showsAllPlacements.toggle()
+                    }
                 }
                 .buttonStyle(.pillSmallQuiet)
                 .padding(.top, 8)

@@ -5,36 +5,43 @@
 
 import SwiftUI
 
-/// A round search field. While it is focused a Cancel button slides in beside it, which
+/// A round search field. While it is focused a Cancel button comes in beside it, which
 /// clears the text and puts the keyboard away.
 struct SearchField: View {
     @Binding private var text: String
     private let prompt: LocalizedStringKey
     private let isFocused: FocusState<Bool>.Binding
     private let showsCancel: Bool
+    private let opensFocused: Bool
     private let onCancel: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.controlFill) private var controlFill
+    @State private var hasBeenFocused = false
 
+    /// - Parameter opensFocused: Whether the field takes focus as soon as it appears. It
+    ///   then has its Cancel button from the first frame, instead of making room for it
+    ///   while it is still coming in itself.
     init(
         text: Binding<String>,
         prompt: LocalizedStringKey,
         isFocused: FocusState<Bool>.Binding,
         showsCancel: Bool = true,
+        opensFocused: Bool = false,
         onCancel: @escaping () -> Void = {}
     ) {
         _text = text
         self.prompt = prompt
         self.isFocused = isFocused
         self.showsCancel = showsCancel
+        self.opensFocused = opensFocused
         self.onCancel = onCancel
     }
 
     var body: some View {
         HStack(spacing: 14) {
             field
-            if showsCancel, isFocused.wrappedValue {
+            if showsCancel, isFocused.wrappedValue || (opensFocused && !hasBeenFocused) {
                 Button("Cancel") {
                     text = ""
                     isFocused.wrappedValue = false
@@ -45,10 +52,14 @@ struct SearchField: View {
                 .fixedSize()
                 .frame(minHeight: 44)
                 .buttonStyle(PressableStyle())
-                .transition(reduceMotion ? .opacity : .move(edge: .trailing).combined(with: .opacity))
+                // Waits for the field to have made room, or it would be drawn over its end.
+                .transition(.makingWay(delay: 0.24, reduceMotion: reduceMotion))
             }
         }
         .animation(Motion.unless(reduceMotion, Motion.move), value: isFocused.wrappedValue)
+        .onChange(of: isFocused.wrappedValue, initial: true) { _, isFocused in
+            if isFocused { hasBeenFocused = true }
+        }
     }
 
     private var field: some View {

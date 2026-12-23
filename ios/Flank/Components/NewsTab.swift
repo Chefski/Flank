@@ -40,6 +40,8 @@ struct NewsTab: View {
 struct NewsLeadStory: View {
     let news: V3NewsSummary
 
+    private static let padding: CGFloat = 24
+
     @Namespace private var namespace
 
     private var shape: RoundedRectangle {
@@ -70,12 +72,12 @@ struct NewsLeadStory: View {
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(24)
+            .padding(Self.padding)
             .background(Color.surface, in: shape)
             .accessibilityElement(children: .combine)
         }
         .buttonStyle(PressableStyle(.card))
-        .matchedTransitionSource(id: news.id, in: namespace) { $0.clipShape(shape) }
+        .zoomSource(id: news.id, in: namespace, inset: Self.padding)
         .accessibilityHint("Opens the article")
     }
 }

@@ -94,8 +94,18 @@ enum Motion {
     static let pop = Animation.spring(duration: 0.5, bounce: 0.42)
     /// Content fading in once it has loaded. Fast start, long settle.
     static let settle = Animation.timingCurve(0.22, 1, 0.36, 1, duration: 0.42)
+    /// Something fading out of a place that something else is about to take. Shorter than
+    /// the rest, so the two are never readable on top of each other.
+    static let leave = Animation.easeOut(duration: 0.12)
     /// Stand-in for all of the above when Reduce Motion is on.
     static let reduced = Animation.easeOut(duration: 0.18)
+
+    /// A list showing more or fewer of its rows, which use the `makingWay` transition. When
+    /// it closes, the page holds still until the extra rows have gone: what is below can
+    /// be a long way down, and would race up through them.
+    static func resize(isExpanding: Bool) -> Animation {
+        isExpanding ? move : move.delay(0.1)
+    }
 
     /// `animation`, or a plain short fade when Reduce Motion is on.
     static func unless(_ reduceMotion: Bool, _ animation: Animation) -> Animation {

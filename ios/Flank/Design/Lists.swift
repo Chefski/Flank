@@ -435,7 +435,7 @@ private struct EntranceScopeModifier: ViewModifier {
 
 private struct AppearInModifier: ViewModifier {
     /// As many rows as fit on the tallest phone, so none is there before the ones above it.
-    private static let limit = 10
+    private static let limit = 12
 
     let index: Int
     let list: String

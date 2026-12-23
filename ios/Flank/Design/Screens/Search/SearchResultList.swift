@@ -54,7 +54,7 @@ struct SearchResultList: View {
             rows(for: section, limit: isExpanded ? Int.max : Self.collapsedRowLimit)
             if section.count > Self.collapsedRowLimit {
                 Button(isExpanded ? "Show fewer" : "Show all \(section.count)") {
-                    withAnimation(Motion.unless(reduceMotion, Motion.move)) {
+                    withAnimation(Motion.unless(reduceMotion, Motion.resize(isExpanding: !isExpanded))) {
                         if isExpanded {
                             expandedSections.remove(section.category)
                         } else {
@@ -85,7 +85,7 @@ struct SearchResultList: View {
         case .entities(let entities):
             ForEach(entities.prefix(limit)) { entity in
                 entityRow(entity)
-                    .transition(.opacity)
+                    .transition(.makingWay(reduceMotion: reduceMotion))
             }
         case .matches(let matches):
             ForEach(matches.prefix(limit)) { match in
@@ -95,7 +95,7 @@ struct SearchResultList: View {
                 }
                 .buttonStyle(PressableStyle(.row))
                 .accessibilityHint("Opens the match")
-                .transition(.opacity)
+                .transition(.makingWay(reduceMotion: reduceMotion))
             }
         }
     }

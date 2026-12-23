@@ -52,14 +52,20 @@ struct RankingsFilterBar: View {
                 }
             }
             // Out of the way before the field has crossed it.
-            .animation(Motion.unless(reduceMotion, Motion.press)) { bar in
+            .animation(search.isActive ? Motion.leave : Motion.settle.delay(0.1)) { bar in
                 bar.opacity(search.isActive ? 0 : 1)
             }
             .allowsHitTesting(!search.isActive)
             .accessibilityHidden(search.isActive)
 
             if search.isActive {
-                SearchField(text: $search.text, prompt: "Search teams", isFocused: $isFocused, onCancel: close)
+                SearchField(
+                    text: $search.text,
+                    prompt: "Search teams",
+                    isFocused: $isFocused,
+                    opensFocused: true,
+                    onCancel: close
+                )
                     .transition(StretchTransition(isStill: reduceMotion))
             }
         }
@@ -76,38 +82,6 @@ struct RankingsFilterBar: View {
 
     private func close() {
         search = TeamSearch()
-    }
-}
-
-/// Grows a field leftwards out of the round button it replaces.
-private struct StretchTransition: Transition {
-    let isStill: Bool
-
-    func body(content: Content, phase: TransitionPhase) -> some View {
-        content
-            .clipShape(TrailingCapsule(progress: phase.isIdentity || isStill ? 1 : 0))
-            .opacity(phase.isIdentity ? 1 : 0)
-    }
-}
-
-/// A capsule against the trailing edge: a circle at 0, everything at 1.
-private struct TrailingCapsule: Shape {
-    var progress: CGFloat
-
-    var animatableData: CGFloat {
-        get { progress }
-        set { progress = newValue }
-    }
-
-    func path(in rect: CGRect) -> Path {
-        let radius = rect.height / 2
-        let width = rect.height + (rect.width - rect.height) * progress
-        // Ends a little outside once open, so the round end doesn't bite into "Cancel".
-        let overhang = radius * progress
-        return Path(
-            roundedRect: CGRect(x: rect.maxX - width, y: rect.minY, width: width + overhang, height: rect.height),
-            cornerRadius: radius
-        )
     }
 }
 

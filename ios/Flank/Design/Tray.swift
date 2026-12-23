@@ -194,6 +194,9 @@ private struct TraySurface<Content: View>: View {
 
     private var dim: some View {
         Color.black
+            // Covers the page from its first frame. The cover's size only settles as the
+            // tray starts to open, and would otherwise grow up the screen on its spring.
+            .transaction { $0.animation = nil }
             .opacity(colorScheme == .dark ? 0.62 : 0.46)
             .opacity((1 - closed) * (1 - max(0, drag) / max(trayHeight, 1)))
             .contentShape(.rect)

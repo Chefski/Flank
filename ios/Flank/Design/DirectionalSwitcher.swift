@@ -78,7 +78,7 @@ struct DirectionalTransition<Value: Hashable>: Transition {
         .offset(x: offset(for: phase))
         // The old content clears out ahead of the move, so the two are never both
         // readable on top of each other.
-        .animation(phase == .didDisappear ? Motion.press : Motion.move.delay(0.05)) { view in
+        .animation(phase == .didDisappear ? Motion.leave : Motion.move.delay(0.1)) { view in
             view.opacity(phase.isIdentity ? 1 : 0)
         }
         .allowsHitTesting(phase != .didDisappear)

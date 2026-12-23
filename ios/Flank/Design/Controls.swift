@@ -140,6 +140,9 @@ private struct PillLabel<Label: View>: View {
                 isQuiet ? controlFill : Color.ink.opacity(isEnabled ? 1 : 0.28),
                 in: Capsule(style: .circular)
             )
+            // The pill is down to its new width before the last letters of a longer label
+            // have faded, which would leave them hanging in the air beside it.
+            .clipped()
             .opacity(isPressed ? 0.88 : 1)
             .scaleEffect(isPressed && !reduceMotion ? (isSmall ? 0.95 : 0.97) : 1)
             .animation(animation, value: isPressed)
@@ -248,6 +251,8 @@ struct CircleIcon: View {
 /// A small capsule showing the current choice. Pressing it opens a tray of the others.
 struct SelectButton: View {
     private let title: Text
+    /// Tells one choice from another, so that a new one replaces the old.
+    private let titleID: String
     private let label: LocalizedStringKey?
     private let action: () -> Void
 
@@ -257,6 +262,7 @@ struct SelectButton: View {
     ///   the current choice.
     init(title: LocalizedStringKey, label: LocalizedStringKey? = nil, action: @escaping () -> Void) {
         self.title = Text(title)
+        titleID = String(describing: title)
         self.label = label
         self.action = action
     }
@@ -265,6 +271,7 @@ struct SelectButton: View {
     @_disfavoredOverload
     init(title: String, label: LocalizedStringKey? = nil, action: @escaping () -> Void) {
         self.title = Text(verbatim: title)
+        titleID = title
         self.label = label
         self.action = action
     }
@@ -272,7 +279,13 @@ struct SelectButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                title
+                // The old choice is gone before the pill has closed in on it. Rolling its
+                // letters over would leave the end of a longer name outside the pill.
+                ZStack(alignment: .leading) {
+                    title
+                        .id(titleID)
+                        .transition(.makingWay(reduceMotion: reduceMotion))
+                }
                 Image(systemName: "chevron.down")
                     .font(.system(size: 10, weight: .heavy))
                     .foregroundStyle(Color.inkSoft)
@@ -280,7 +293,7 @@ struct SelectButton: View {
             }
         }
         .buttonStyle(.pillSmallQuiet)
-        .animation(Motion.unless(reduceMotion, Motion.select), value: title)
+        .animation(Motion.unless(reduceMotion, Motion.select), value: titleID)
         .accessibilityLabel(label.map { Text($0) } ?? title)
         .accessibilityValue(label == nil ? Text(verbatim: "") : title)
     }

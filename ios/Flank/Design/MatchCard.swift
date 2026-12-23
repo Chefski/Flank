@@ -313,9 +313,7 @@ struct MatchCardLink: View {
 extension View {
     /// Marks a match card as the place its match page grows out of.
     func matchCardSource(id: Int, in namespace: Namespace.ID) -> some View {
-        matchedTransitionSource(id: id, in: namespace) { source in
-            source.clipShape(.rect(cornerRadius: Radius.large, style: .continuous))
-        }
+        zoomSource(id: id, in: namespace, margin: Space.gutter)
     }
 
     /// Put on the pushed page: it grows out of the card marked with the same `id`.

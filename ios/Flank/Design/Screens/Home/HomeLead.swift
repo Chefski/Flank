@@ -7,12 +7,25 @@ import SwiftUI
 
 /// The one bold thing on the Matches tab: the live matches, or the next one to look
 /// forward to when nothing is on.
+///
+/// Change what it shows in `withAnimation`: an animation in here couldn't reach the list
+/// below, which would jump over a card that is still fading.
 struct HomeLead: View {
     enum Content: Equatable {
         case live([V3Match])
         case next(V3Match)
         case loading
         case nothing
+
+        /// What the space is used for, so a new score doesn't count as a new card.
+        var stage: String {
+            switch self {
+            case .live(let matches): matches.count > 1 ? "deck" : "live"
+            case .next(let match): "next \(match.id)"
+            case .loading: "loading"
+            case .nothing: "nothing"
+            }
+        }
     }
 
     let content: Content
@@ -22,23 +35,8 @@ struct HomeLead: View {
     let unavailableMessage: String?
     let retry: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// What the space is used for, so a new score doesn't count as a new card.
-    private var stage: String {
-        switch content {
-        case .live(let matches): matches.count > 1 ? "deck" : "live"
-        case .next(let match): "next \(match.id)"
-        case .loading: "loading"
-        case .nothing: "nothing"
-        }
-    }
-
-    private var isEmpty: Bool {
-        content == .nothing && unavailableMessage == nil
-    }
-
     var body: some View {
+        // Leave it out altogether when there is nothing to show, so it can fold up whole.
         VStack(spacing: 14) {
             card
                 .transition(.opacity)
@@ -50,10 +48,8 @@ struct HomeLead: View {
             }
         }
         .padding(.horizontal, Space.gutter)
-        .padding(.top, isEmpty ? 0 : 6)
-        .padding(.bottom, isEmpty ? 0 : 18)
-        .animation(Motion.unless(reduceMotion, Motion.move), value: stage)
-        .animation(Motion.unless(reduceMotion, Motion.move), value: unavailableMessage)
+        .padding(.top, 6)
+        .padding(.bottom, 18)
     }
 
     @ViewBuilder

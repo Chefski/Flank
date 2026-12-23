@@ -36,7 +36,7 @@ struct ReplayPlot: View {
                         // Another round is another scene: it fades in instead of sending
                         // everybody across the map.
                         .id(round.number)
-                        .transition(.opacity)
+                        .transition(.makingWay(reduceMotion: reduceMotion))
                     }
                     .environment(\.layoutDirection, .leftToRight)
                 }
@@ -63,6 +63,7 @@ struct ReplayPlot: View {
                         isCurrent: isCurrent,
                         isNameAbove: isVictimAbove
                     )
+                    .geometryGroup()
                     .position(place(point))
                     .zIndex(isCurrent ? 2 : 0)
                     .transition(mark)
@@ -92,6 +93,9 @@ struct ReplayPlot: View {
                         isActor: isActor,
                         isNameAbove: isActor && current?.kind == .kill && !isVictimAbove
                     )
+                    // A name that appears on the way walks along, instead of waiting where
+                    // the player is going.
+                    .geometryGroup()
                     .position(place(point))
                     .zIndex(isActor ? 1 : 0)
                     .transition(mark)
