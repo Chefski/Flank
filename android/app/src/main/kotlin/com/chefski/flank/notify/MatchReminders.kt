@@ -33,6 +33,7 @@ import com.chefski.flank.graph
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
@@ -40,6 +41,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Notifies before favourite teams' matches.
@@ -56,6 +58,9 @@ class MatchReminders(private val context: Context, private val graph: AppGraph) 
 
     /** Follows favourites and settings for as long as the app runs. */
     fun start() {
+        // Some alarms go without a word: all of them when the app is force-stopped, the exact ones
+        // when that permission is taken away.
+        graph.scope.launch { reschedule() }
         combine(graph.preferences.remindersEnabled, graph.preferences.reminderLeadTime, graph.favorites.state) { _, _, _ -> }
             .drop(1)
             .onEach { reconcile() }
@@ -103,8 +108,14 @@ class MatchReminders(private val context: Context, private val graph: AppGraph) 
         save(desired)
     }
 
-    /** Alarms are gone after a restart and an update of the app. */
-    suspend fun reschedule() = lock.withLock { load().filter { it.fireDate > Instant.now() }.forEach(::schedule) }
+    /** Sets every alarm again. They are gone after a restart and an update of the app. */
+    suspend fun reschedule() = withContext(Dispatchers.Default) {
+        lock.withLock { load().filter { it.fireDate > Instant.now() }.forEach(::schedule) }
+    }
+
+    /** Whether [reminder] is still asked for, when its alarm comes later than it was set for. */
+    fun isWanted(reminder: MatchReminder): Boolean = graph.preferences.remindersEnabled.value &&
+        MatchReminderPlanner.unfollowed(listOf(reminder), graph.favorites.state.value.teams).isEmpty()
 
     /** Fetches the upcoming matches again, then plans from them. */
     suspend fun refresh() {
@@ -175,28 +186,22 @@ class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val reminder = intent.getStringExtra(REMINDER)
             ?.let { runCatching { FlankJson.decodeFromString<MatchReminder>(it) }.getOrNull() } ?: return
+        if (!context.graph.reminders.isWanted(reminder)) return
         // The system can hold an alarm back. One about a match that is well under way says
-        // nothing any more, and one that is a little late shouldn't get the time wrong.
-        val late = Duration.between(reminder.fireDate, Instant.now()).toMinutes()
-        if (late > 60) return
-        val lead = context.graph.preferences.reminderLeadTime.value
-        val left = lead.minutes - late
-        val title = when {
-            late < 2 -> reminder.title
-            left > 0 -> reminder.title.removeSuffix(lead.startsPhrase) + "starts in $left min"
-            else -> reminder.title.removeSuffix(lead.startsPhrase) + "has started"
-        }
+        // nothing any more.
+        val late = Duration.between(reminder.fireDate, Instant.now())
+        if (late > Duration.ofHours(1)) return
         val notification = NotificationCompat.Builder(context, Channels.reminders(context))
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(context.getColor(R.color.brand))
-            .setContentTitle(title)
+            .setContentTitle(reminder.title(late))
             .setContentText(reminder.body)
             .setCategory(NotificationCompat.CATEGORY_EVENT)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(openMatch(context, reminder.matchId))
             .setAutoCancel(true)
             // Nobody needs it once the match has been on for a while.
-            .setTimeoutAfter(Duration.ofMinutes(lead.minutes + 90L).toMillis())
+            .setTimeoutAfter(Duration.ofMinutes(150).toMillis())
             .build()
         val manager = NotificationManagerCompat.from(context)
         if (manager.areNotificationsEnabled()) {

@@ -303,7 +303,8 @@ class MatchWidgetTest {
             response(body, code, isStale)
         }.use { server ->
             val clock = TestClock(now)
-            val loader = WidgetMatchLoader(server.client, WidgetStore(folder.root), clock)
+            val store = WidgetStore(folder.root)
+            val loader = WidgetMatchLoader(server.client, store, clock)
 
             val results = listOf(async { loader.load(WidgetMatchList.Upcoming) }, async { loader.load(WidgetMatchList.Upcoming) })
             assertEquals(listOf(8, 8), results.map { it.await().snapshot?.matches?.single()?.id })
@@ -311,6 +312,10 @@ class MatchWidgetTest {
 
             assertEquals("Only the longer list has the favourite", 2, loader.loadUpcoming(listOf(sentinels)).snapshot?.matches?.single()?.id)
             assertEquals(2, server.targets.size)
+            suspend fun drawn(vararg favorites: FavoriteTeam) = store.upcoming(favorites.toList(), now)?.matches?.single()?.id
+            assertEquals("What is drawn comes from the same list", 2, drawn(sentinels))
+            assertEquals(8, drawn())
+            assertEquals(8, drawn(FavoriteTeam(99, "Nobody", null)))
 
             clock.advance(300)
             isStale = true

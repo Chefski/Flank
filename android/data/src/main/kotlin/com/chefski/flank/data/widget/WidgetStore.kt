@@ -31,6 +31,13 @@ class WidgetStore(
 
     suspend fun snapshot(list: WidgetMatchList): WidgetSnapshot? = withContext(dispatcher) { read(list) }
 
+    /** The saved upcoming matches, from the longer list when only that has one of a favourite team. */
+    suspend fun upcoming(favorites: List<FavoriteTeam>, now: Instant): WidgetSnapshot? = withContext(dispatcher) {
+        val short = read(WidgetMatchList.Upcoming)
+        if (favorites.isEmpty() || (short != null && MatchWidgetPicker.hasFavorite(short, favorites, now))) return@withContext short
+        read(WidgetMatchList.UpcomingExtended)?.takeIf { MatchWidgetPicker.hasFavorite(it, favorites, now) } ?: short
+    }
+
     /** Returns whether it was saved. Never replaces a newer list. */
     suspend fun save(snapshot: WidgetSnapshot, list: WidgetMatchList): Boolean =
         withContext(dispatcher) { write(snapshot, list) }
@@ -89,13 +96,8 @@ class WidgetMatchLoader(
         }
         // After a failure only look at the saved copy: a second timeout could use up the time
         // the system gives a widget to refresh.
-        val long = if (short.failed) {
-            Result(store.snapshot(WidgetMatchList.UpcomingExtended), failed = true)
-        } else {
-            load(WidgetMatchList.UpcomingExtended)
-        }
-        val hasFavorite = long.snapshot != null && MatchWidgetPicker.hasFavorite(long.snapshot, favorites, now)
-        return if (hasFavorite) long else short
+        val failed = short.failed || load(WidgetMatchList.UpcomingExtended).failed
+        return Result(store.upcoming(favorites, now), failed)
     }
 
     // Whoever comes second finds what the first one has just saved.

@@ -178,6 +178,18 @@ class MatchReminderPlannerTest {
     }
 
     @Test
+    fun lateReminderSaysHowLongIsLeft() {
+        fun title(leadTime: MatchReminderLeadTime, late: Long) =
+            plan(listOf(candidate(1, 120, teams = listOf(Team(2, "Sentinels"), Team(9, "NRG")))), leadTime = leadTime)
+                .single().title(Duration.ofMinutes(late))
+        assertEquals("Sentinels vs NRG starts in 15 min", title(MatchReminderLeadTime.FifteenMinutes, late = 1))
+        assertEquals("Sentinels vs NRG starts in 9 min", title(MatchReminderLeadTime.FifteenMinutes, late = 6))
+        assertEquals("Sentinels vs NRG has started", title(MatchReminderLeadTime.FifteenMinutes, late = 15))
+        assertEquals("Sentinels vs NRG starts in 20 min", title(MatchReminderLeadTime.OneHour, late = 40))
+        assertEquals("Sentinels vs NRG has started", title(MatchReminderLeadTime.AtStart, late = 5))
+    }
+
+    @Test
     fun onlyWhatChangedIsRescheduled() {
         val pending = plan(listOf(candidate(1, 120), candidate(2, 180), candidate(3, 240)))
         val moved = plan(listOf(candidate(1, 120), candidate(2, 200)))

@@ -35,17 +35,21 @@ class MatchNotices(private val context: Context, private val graph: AppGraph) {
     private val manager = NotificationManagerCompat.from(context)
     private val pictures = HashMap<Int, Bitmap?>()
 
-    suspend fun show(follow: Follow, isPaused: Boolean = false) {
-        val notification = build(follow, isPaused)
+    fun post(matchId: Int, notification: Notification) {
         if (manager.areNotificationsEnabled()) {
             @Suppress("MissingPermission")
-            manager.notify(follow.attributes.matchId, notification)
+            manager.notify(matchId, notification)
         }
     }
 
+    /** Says that a match isn't followed any longer. Doesn't wait for logos: they are there or not. */
+    fun buildPaused(follow: Follow): Notification = build(follow, pictures[follow.attributes.matchId], isPaused = true)
+
     fun remove(matchId: Int) = manager.cancel(matchId)
 
-    suspend fun build(follow: Follow, isPaused: Boolean = false): Notification {
+    suspend fun build(follow: Follow): Notification = build(follow, picture(follow), isPaused = false)
+
+    private fun build(follow: Follow, picture: Bitmap?, isPaused: Boolean): Notification {
         val matchId = follow.attributes.matchId
         val match = FollowedMatch.of(
             follow.attributes, follow.state,
@@ -70,7 +74,7 @@ class MatchNotices(private val context: Context, private val graph: AppGraph) {
             )
             .setContentText(listOf(status, maps).filter(String::isNotEmpty).joinToString("  ·  "))
             .setSubText(match.attributes.eventName)
-            .setLargeIcon(picture(follow))
+            .setLargeIcon(picture)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setContentIntent(openMatch(context, matchId))
             .setOnlyAlertOnce(true)

@@ -68,7 +68,15 @@ data class MatchReminder(
      * list.
      */
     val teams: List<MatchReminderCandidate.Team> = emptyList(),
-)
+) {
+    /** The title for when the reminder comes [late], which mustn't get the time wrong. */
+    fun title(late: Duration): String {
+        val lead = MatchReminderLeadTime.entries.firstOrNull { title.endsWith(it.startsPhrase) }
+        if (lead == null || late < Duration.ofMinutes(2)) return title
+        val left = lead.minutes - late.toMinutes()
+        return title.removeSuffix(lead.startsPhrase) + if (left > 0) "starts in $left min" else "has started"
+    }
+}
 
 /** Decides which match reminders should be pending. */
 object MatchReminderPlanner {

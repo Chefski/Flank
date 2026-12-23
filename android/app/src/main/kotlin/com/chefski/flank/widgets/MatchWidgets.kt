@@ -6,6 +6,8 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -61,6 +63,7 @@ import com.chefski.flank.platform.loadLogo
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.coroutines.flow.dropWhile
 
 /** The next match to start, with favourite teams first. */
 class NextMatchWidget : MatchWidget(showsLive = false)
@@ -93,18 +96,33 @@ abstract class MatchWidget(private val showsLive: Boolean) : GlanceAppWidget() {
     override val previewSizeMode = SizeMode.Responsive(setOf(if (showsLive) Wide else Small))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val edition = context.graph.widgets.edition
+        val drawn = edition.value
+        val first = content(context)
+        provideContent {
+            val content by produceState(first) {
+                edition.dropWhile { it == drawn }.collect { value = content(context) }
+            }
+            MatchWidgetContent(content.entry, content.logos, content.hidesScores)
+        }
+    }
+
+    private class Content(val entry: MatchWidgetEntry, val logos: Map<String, Bitmap>, val hidesScores: Boolean)
+
+    private suspend fun content(context: Context): Content {
         val graph = context.graph
+        val now = Instant.now()
+        val favorites = graph.favorites.state.value.teams
         val entry = MatchWidgetEntry.of(
-            Instant.now(),
+            now,
             live = if (showsLive) graph.widgets.store.snapshot(WidgetMatchList.Live) else null,
-            upcoming = graph.widgets.store.snapshot(WidgetMatchList.Upcoming),
-            graph.favorites.state.value.teams,
+            upcoming = graph.widgets.store.upcoming(favorites, now),
+            favorites,
             liveLimit = 5,
         )
         val logos = (entry.live + listOfNotNull(entry.next)).flatMap { it.teams }.mapNotNull { it.logo(isDark = false) }.distinct()
             .mapNotNull { url -> loadLogo(context, graph.images, url)?.let { url to it } }.toMap()
-        val hidesScores = graph.spoilers.state.value.isOn
-        provideContent { MatchWidgetContent(entry, logos, hidesScores) }
+        return Content(entry, logos, graph.spoilers.state.value.isOn)
     }
 
     override suspend fun providePreview(context: Context, widgetCategory: Int) {

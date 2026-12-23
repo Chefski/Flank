@@ -63,12 +63,13 @@ class FollowService : Service() {
         return START_STICKY
     }
 
-    /** After six hours in a day, the longest Android lets this kind of service run. */
+    /**
+     * After six hours in a day, the longest Android lets this kind of service run. It has seconds
+     * to stop, so nothing here may wait.
+     */
     override fun onTimeout(startId: Int, fgsType: Int) {
-        scope.launch {
-            graph.follows.pause()
-            leave()
-        }
+        graph.follows.pause()
+        leave()
     }
 
     override fun onDestroy() {
@@ -87,33 +88,37 @@ class FollowService : Service() {
         }
     }
 
-    /** Stands on the notification of a match that is still followed, or ends without one. */
+    /** Stands on the notification of a followed match, or ends without one. */
     private suspend fun stayOrLeave() {
-        val follows = graph.follows.current
-        if (follows.isEmpty()) return leave()
-        if (follows.any { it.attributes.matchId == shownId }) return
-        val follow = follows.first()
-        stand(follow.attributes.matchId, graph.follows.notification(follow))
+        while (true) {
+            val follows = graph.follows.current
+            if (follows.isEmpty()) return leave()
+            // A match that is over will do too. Letting go of it would take its final score away.
+            if (shownId?.let(graph.follows::isShown) == true) return
+            val follow = follows.first()
+            val notification = graph.follows.notification(follow)
+            // Loading its logos can take long enough for it to be let go of.
+            if (follow in graph.follows.current) return stand(follow.attributes.matchId, notification)
+        }
     }
 
     private fun leave() {
-        // A final score stays behind; the placeholder has nothing to say.
-        ServiceCompat.stopForeground(
-            this, if (shownId == PLACEHOLDER) ServiceCompat.STOP_FOREGROUND_REMOVE else ServiceCompat.STOP_FOREGROUND_DETACH,
-        )
+        val stays = shownId?.let(graph.follows::isShown) == true
+        ServiceCompat.stopForeground(this, if (stays) ServiceCompat.STOP_FOREGROUND_DETACH else ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
+    /** The system takes away the notification the service stood on before. */
     private fun stand(id: Int, notification: Notification) {
-        // Let go of the last one first, or it would be removed instead of keeping its final score.
-        if (shownId != null) {
-            ServiceCompat.stopForeground(
-                this, if (shownId == PLACEHOLDER) ServiceCompat.STOP_FOREGROUND_REMOVE else ServiceCompat.STOP_FOREGROUND_DETACH,
-            )
-        }
-        shownId = id
         val type = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
-        ServiceCompat.startForeground(this, id, notification, type)
+        try {
+            ServiceCompat.startForeground(this, id, notification, type)
+            shownId = id
+        } catch (error: IllegalStateException) {
+            // Started again by the system while the app is closed, which it may not always do.
+            if (!error.isNotAllowedNow) throw error
+            stopSelf()
+        }
     }
 
     private fun placeholder() = NotificationCompat.Builder(this, Channels.live(this))
@@ -131,8 +136,11 @@ class FollowService : Service() {
                 ContextCompat.startForegroundService(context, Intent(context, FollowService::class.java))
             } catch (error: IllegalStateException) {
                 // The app left the screen in the meantime. It starts when it is opened again.
-                if (Build.VERSION.SDK_INT < 31 || error !is ForegroundServiceStartNotAllowedException) throw error
+                if (!error.isNotAllowedNow) throw error
             }
         }
+
+        private val IllegalStateException.isNotAllowedNow: Boolean
+            get() = Build.VERSION.SDK_INT >= 31 && this is ForegroundServiceStartNotAllowedException
     }
 }

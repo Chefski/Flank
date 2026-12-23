@@ -24,17 +24,24 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.update
 
 /** What the widgets show, and when they are drawn again. */
 class WidgetUpdates(private val context: Context, private val graph: AppGraph) {
     val store = WidgetStore(File(context.filesDir, "widgets"))
     private val loader by lazy { WidgetMatchLoader(graph.api, store) }
     private val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    /** Goes up when there is something new to draw. Glance keeps widgets that it has just drawn running. */
+    private val _edition = MutableStateFlow(0)
+    val edition: StateFlow<Int> = _edition.asStateFlow()
 
     /** Draws the widgets again when the app learns something they show. */
     @OptIn(FlowPreview::class)
@@ -69,6 +76,7 @@ class WidgetUpdates(private val context: Context, private val graph: AppGraph) {
     }
 
     private suspend fun redraw() {
+        _edition.update { it + 1 }
         NextMatchWidget().updateAll(context)
         LiveScoresWidget().updateAll(context)
     }
