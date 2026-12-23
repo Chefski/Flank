@@ -8,6 +8,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -39,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -102,6 +104,8 @@ fun SearchField(
             Modifier
                 .weight(1f)
                 .background(Flank.controlFill, CircleShape)
+                // The text line is only as tall as its words; a tap beside it means the field too.
+                .pointerInput(Unit) { detectTapGestures { focusRequester.requestFocus() } }
                 .defaultMinSize(minHeight = 48.dp)
                 .padding(start = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),

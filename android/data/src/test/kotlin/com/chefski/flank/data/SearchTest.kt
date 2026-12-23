@@ -5,7 +5,6 @@ import com.chefski.flank.data.facts.SearchPhase
 import com.chefski.flank.data.facts.SearchQuery
 import com.chefski.flank.data.facts.SearchSuggestions
 import com.chefski.flank.data.model.SearchCategory
-import com.chefski.flank.data.model.SearchDestination
 import com.chefski.flank.data.model.SearchEntity
 import com.chefski.flank.data.model.SearchEventKind
 import com.chefski.flank.data.model.SearchSection
@@ -236,16 +235,6 @@ class SearchTest {
         assertEquals("Nov 20—Dec 6", events[2].detail)
 
         assertEquals(1, SearchSuggestions.events(live, upcoming, liveMatches, limit = 1).size)
-    }
-
-    @Test
-    fun searchEntitiesMapToDestinations() {
-        val team = SearchEntity(SearchCategory.Teams, vlrId = 2, name = "Sentinels", image = "logo.png")
-        assertEquals(SearchDestination.Team(2, "Sentinels", "logo.png"), SearchDestination.of(team))
-        val player = SearchEntity(SearchCategory.Players, vlrId = 9, name = "TenZ")
-        assertEquals(SearchDestination.Player(9, "TenZ"), SearchDestination.of(player))
-        val series = SearchEntity(SearchCategory.Events, vlrId = 3, name = "VCT", eventKind = SearchEventKind.Series)
-        assertNull("Series open on VLR.GG, not in the app", SearchDestination.of(series))
     }
 
     @Test

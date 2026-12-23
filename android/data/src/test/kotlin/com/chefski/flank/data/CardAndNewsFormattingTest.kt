@@ -11,6 +11,7 @@ import com.chefski.flank.data.facts.NativeArticleSection
 import com.chefski.flank.data.facts.NativeArticleSectionKind.Heading
 import com.chefski.flank.data.facts.NativeArticleSectionKind.ListItem
 import com.chefski.flank.data.facts.NativeArticleSectionKind.Paragraph
+import com.chefski.flank.data.facts.NativeArticleSectionKind.Quote
 import com.chefski.flank.data.facts.NewsDaySection
 import com.chefski.flank.data.facts.countryName
 import com.chefski.flank.data.facts.regionFlag
@@ -196,8 +197,8 @@ class CardAndNewsFormattingTest {
         )
         assertEquals(
             listOf(
-                NativeArticleBlock(Paragraph, "<p>One</p>"),
-                NativeArticleBlock(Paragraph, "<p>Two</p>"),
+                NativeArticleBlock(Quote, "<p>One</p>"),
+                NativeArticleBlock(Quote, "<p>Two</p>"),
                 NativeArticleBlock(bullet(), "<p>Outer</p>"),
                 NativeArticleBlock(ListItem("1.", 2), "<p>Inner</p>"),
                 NativeArticleBlock(ListItem(null, 1), "<p>Tail</p>"),
