@@ -811,17 +811,19 @@ struct VLRAPIClient: Sendable {
     /// costs the API about one vlr.gg request instead of up to 11; use it when only the
     /// teams, logos, status or start time are needed. Older servers ignore the flag and
     /// send the full detail.
-    func fetchMatchDetail(id: Int, light: Bool = false) async throws -> V3MatchDetail {
+    ///
+    /// `isStale` is true when the API repeated an older answer; see `FlankAPIHost.isStale`.
+    func fetchMatchDetail(id: Int, light: Bool = false) async throws -> (detail: V3MatchDetail, isStale: Bool) {
         let url = try configuration.url(
             versionPath: configuration.v3Path,
             path: ["matches", String(id)],
             queryItems: light ? [URLQueryItem(name: "light", value: "true")] : []
         )
-        let body: V3Response<V3MatchDetail, V3EntityMeta> = try await request(url)
+        let (body, response): (V3Response<V3MatchDetail, V3EntityMeta>, _) = try await requestWithResponse(url)
         guard body.data.id == id, body.meta.id == id else {
             throw VLRAPIError.invalidResponse
         }
-        return body.data
+        return (body.data, FlankAPIHost.isStale(response))
     }
 
     func fetchNews(page: Int = 1) async throws -> (articles: [V3NewsSummary], meta: V3PageMeta) {
@@ -896,6 +898,8 @@ struct VLRAPIClient: Sendable {
 struct V3MatchDetailResult: Sendable {
     let detail: V3MatchDetail
     let isStale: Bool
+    /// When it was asked for, so of two answers it is clear which one is newer.
+    let askedAt: Date
 }
 
 extension V3MatchDetail {
@@ -919,7 +923,7 @@ extension V3MatchDetail {
 /// economy) is never returned where the full detail was asked for, while a fresh full
 /// one also answers light requests.
 actor V3MatchDetailRepository {
-    typealias Loader = @Sendable (_ id: Int, _ light: Bool) async throws -> V3MatchDetail
+    typealias Loader = @Sendable (_ id: Int, _ light: Bool) async throws -> (detail: V3MatchDetail, isStale: Bool)
 
     private struct Key: Hashable {
         let id: Int
@@ -928,11 +932,13 @@ actor V3MatchDetailRepository {
 
     private struct CacheEntry {
         let detail: V3MatchDetail
+        let askedAt: Date
         let storedAt: Date
     }
 
     private struct InFlight {
-        let task: Task<V3MatchDetail, Error>
+        let task: Task<(detail: V3MatchDetail, isStale: Bool), Error>
+        let askedAt: Date
         var waiters: Set<UUID>
     }
 
@@ -975,29 +981,33 @@ actor V3MatchDetailRepository {
 
         let cachedEntries = candidates.compactMap { cache[$0] }
         if !forceRefresh, let fresh = cachedEntries.first(where: { isFresh($0, at: date) }) {
-            return V3MatchDetailResult(detail: fresh.detail, isStale: false)
+            return V3MatchDetailResult(detail: fresh.detail, isStale: false, askedAt: fresh.askedAt)
         }
         let staleEntry = cachedEntries.max { $0.storedAt < $1.storedAt }
 
         let waiterID = UUID()
-        let task: Task<V3MatchDetail, Error>
+        let task: Task<(detail: V3MatchDetail, isStale: Bool), Error>
+        let askedAt: Date
         let taskKey: Key
         if light, var current = inFlight[fullKey] {
             // A full request already on its way answers this one too.
             current.waiters.insert(waiterID)
             inFlight[fullKey] = current
             task = current.task
+            askedAt = current.askedAt
             taskKey = fullKey
         } else if var current = inFlight[key] {
             current.waiters.insert(waiterID)
             inFlight[key] = current
             task = current.task
+            askedAt = current.askedAt
             taskKey = key
         } else {
             let loader = loader
             let newTask = Task { try await loader(id, light) }
-            inFlight[key] = InFlight(task: newTask, waiters: [waiterID])
+            inFlight[key] = InFlight(task: newTask, askedAt: date, waiters: [waiterID])
             task = newTask
+            askedAt = date
             taskKey = key
         }
 
@@ -1005,16 +1015,18 @@ actor V3MatchDetailRepository {
             do {
                 let value = try await task.value
                 try Task.checkCancellation()
-                cache[taskKey] = CacheEntry(detail: value, storedAt: now())
+                if !value.isStale {
+                    cache[taskKey] = CacheEntry(detail: value.detail, askedAt: askedAt, storedAt: now())
+                }
                 finishWaiter(waiterID, key: taskKey)
-                return V3MatchDetailResult(detail: value, isStale: false)
+                return V3MatchDetailResult(detail: value.detail, isStale: value.isStale, askedAt: askedAt)
             } catch is CancellationError {
                 finishWaiter(waiterID, key: taskKey)
                 throw CancellationError()
             } catch {
                 finishWaiter(waiterID, key: taskKey)
                 if let staleEntry {
-                    return V3MatchDetailResult(detail: staleEntry.detail, isStale: true)
+                    return V3MatchDetailResult(detail: staleEntry.detail, isStale: true, askedAt: staleEntry.askedAt)
                 }
                 throw error
             }

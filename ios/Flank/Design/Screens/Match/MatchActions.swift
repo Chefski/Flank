@@ -7,29 +7,38 @@ import EventKit
 import SwiftUI
 
 /// The one or two things worth doing about a match now, right under its card: watch it,
-/// or put it in the calendar.
+/// follow it on the Lock Screen, or put it in the calendar.
 struct MatchActions: View {
     let detail: V3MatchDetail
+    /// Whether `detail` is a saved copy, which is no start for following a score.
+    let isStale: Bool
 
     @State private var isWatching = false
     @State private var isShowingCalendarAlert = false
     @State private var calendarMessage = ""
     @State private var isAddingToCalendar = false
+    @State private var followProblem: FollowProblem?
+    @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    static func isEmpty(for detail: V3MatchDetail) -> Bool {
-        calendarDate(for: detail) == nil && detail.streams.isEmpty && detail.vods.isEmpty
+    static func isEmpty(for detail: V3MatchDetail, isStale: Bool) -> Bool {
+        calendarDate(for: detail, isStale: isStale) == nil && detail.streams.isEmpty && detail.vods.isEmpty && !canFollow(detail, isStale: isStale)
+    }
+
+    private static func canFollow(_ detail: V3MatchDetail, isStale: Bool) -> Bool {
+        MatchActivityController.isAvailable && !isStale && MatchActivityPlanner.canFollow(detail, now: .now)
     }
 
     /// Only worth adding before the match starts.
-    private static func calendarDate(for detail: V3MatchDetail) -> Date? {
-        guard detail.status != .live, detail.status != .completed,
+    private static func calendarDate(for detail: V3MatchDetail, isStale: Bool) -> Date? {
+        // Following takes its place in the last hour, when a calendar has little to add.
+        guard detail.status != .live, detail.status != .completed, !canFollow(detail, isStale: isStale),
               let startsAt = detail.startsAt, startsAt > .now else { return nil }
         return startsAt
     }
 
     var body: some View {
-        let calendarDate = Self.calendarDate(for: detail)
+        let calendarDate = Self.calendarDate(for: detail, isStale: isStale)
         let layout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(spacing: 10))
             : AnyLayout(HStackLayout(spacing: 10))
@@ -51,6 +60,26 @@ struct MatchActions: View {
             if !detail.streams.isEmpty || !detail.vods.isEmpty {
                 watchButton(isMain: detail.status == .live)
             }
+            if isFollowing || Self.canFollow(detail, isStale: isStale) { followButton }
+        }
+        .alert(
+            "Couldn’t follow the match",
+            isPresented: Binding(get: { followProblem != nil }, set: { if !$0 { followProblem = nil } }),
+            presenting: followProblem
+        ) { problem in
+            if problem == .notAllowed {
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                }
+                Button("Cancel", role: .cancel) {}
+            } else {
+                Button("OK", role: .cancel) {}
+            }
+        } message: { problem in
+            switch problem {
+            case .notAllowed: Text("Allow Live Activities for Flank in Settings to see the score on your Lock Screen.")
+            case .failed(let reason): Text(reason)
+            }
         }
         .flankTray(isPresented: $isWatching, title: "Watch") {
             let isHidden = SpoilerGuard.shared.hidesResult(matchID: detail.id, status: detail.status)
@@ -65,6 +94,35 @@ struct MatchActions: View {
         } message: {
             Text(calendarMessage)
         }
+    }
+
+    private enum FollowProblem: Equatable {
+        case notAllowed
+        case failed(String)
+    }
+
+    private var isFollowing: Bool {
+        MatchActivityController.shared.followedMatches.contains(detail.id)
+    }
+
+    private var followButton: some View {
+        let controller = MatchActivityController.shared
+        return Button(isFollowing ? "Following" : "Follow live") {
+            if isFollowing {
+                Task { await controller.unfollow(matchID: detail.id) }
+            } else if !controller.isAllowed {
+                followProblem = .notAllowed
+            } else {
+                do {
+                    try controller.follow(detail)
+                } catch {
+                    followProblem = .failed(error.localizedDescription)
+                }
+            }
+        }
+        .buttonStyle(.pillQuiet)
+        .sensoryFeedback(.selection, trigger: isFollowing)
+        .accessibilityHint(isFollowing ? "Takes the score off your Lock Screen" : "Puts the score on your Lock Screen")
     }
 
     @ViewBuilder

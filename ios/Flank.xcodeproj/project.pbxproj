@@ -45,6 +45,14 @@
 		5B01E4000000000000000102 /* SpoilerSetting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B01E4000000000000000001 /* SpoilerSetting.swift */; };
 		5B01E4000000000000000103 /* SpoilerGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B01E4000000000000000002 /* SpoilerGuard.swift */; };
 		5B01E4000000000000000104 /* SpoilerFreeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B01E4000000000000000003 /* SpoilerFreeTests.swift */; };
+		5B01E4000000000000000111 /* MatchActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B01E4000000000000000011 /* MatchActivityAttributes.swift */; };
+		5B01E4000000000000000112 /* MatchActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B01E4000000000000000011 /* MatchActivityAttributes.swift */; };
+		5B01E4000000000000000113 /* MatchActivityController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B01E4000000000000000012 /* MatchActivityController.swift */; };
+		5B01E4000000000000000114 /* MatchLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B01E4000000000000000013 /* MatchLiveActivity.swift */; };
+		5B01E4000000000000000115 /* MatchActivityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B01E4000000000000000014 /* MatchActivityTests.swift */; };
+		5B01E4000000000000000121 /* MatchActivityArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B01E4000000000000000021 /* MatchActivityArt.swift */; };
+		5B01E4000000000000000122 /* MatchActivityArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B01E4000000000000000021 /* MatchActivityArt.swift */; };
+		5B01E4000000000000000123 /* MatchActivityArtSaver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B01E4000000000000000022 /* MatchActivityArtSaver.swift */; };
 		A15086802F26082600000301 /* MatchRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = A15086802F26082600000302 /* MatchRoute.swift */; };
 		A15086802F26082600000203 /* FavoriteTeamsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A15086802F26082600000204 /* FavoriteTeamsViews.swift */; };
 		A15086802F26082600000205 /* FavoriteTeamsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A15086802F26082600000206 /* FavoriteTeamsTests.swift */; };
@@ -153,6 +161,12 @@
 		5B01E4000000000000000001 /* SpoilerSetting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpoilerSetting.swift; sourceTree = "<group>"; };
 		5B01E4000000000000000002 /* SpoilerGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpoilerGuard.swift; sourceTree = "<group>"; };
 		5B01E4000000000000000003 /* SpoilerFreeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpoilerFreeTests.swift; sourceTree = "<group>"; };
+		5B01E4000000000000000011 /* MatchActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatchActivityAttributes.swift; sourceTree = "<group>"; };
+		5B01E4000000000000000012 /* MatchActivityController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatchActivityController.swift; sourceTree = "<group>"; };
+		5B01E4000000000000000013 /* MatchLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatchLiveActivity.swift; sourceTree = "<group>"; };
+		5B01E4000000000000000014 /* MatchActivityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatchActivityTests.swift; sourceTree = "<group>"; };
+		5B01E4000000000000000021 /* MatchActivityArt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatchActivityArt.swift; sourceTree = "<group>"; };
+		5B01E4000000000000000022 /* MatchActivityArtSaver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatchActivityArtSaver.swift; sourceTree = "<group>"; };
 		A15086802F26082600000204 /* FavoriteTeamsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoriteTeamsViews.swift; sourceTree = "<group>"; };
 		A15086802F26082600000206 /* FavoriteTeamsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoriteTeamsTests.swift; sourceTree = "<group>"; };
 		7EA7A1042F23456789ABC004 /* TeamSectionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeamSectionsTests.swift; sourceTree = "<group>"; };
@@ -269,6 +283,8 @@
 				D35160000000000000000001 /* Design */,
 				A15086802F26082600000202 /* FavoriteTeams.swift */,
 				5B01E4000000000000000002 /* SpoilerGuard.swift */,
+				5B01E4000000000000000012 /* MatchActivityController.swift */,
+				5B01E4000000000000000022 /* MatchActivityArtSaver.swift */,
 				A15086802F26082600000302 /* MatchRoute.swift */,
 				A15086802F26082600000104 /* ListCache.swift */,
 				A1100000000000000000A002 /* AppFont.swift */,
@@ -372,6 +388,7 @@
 				9EA9A0000000000000000006 /* MatchReplayTests.swift */,
 				A15086802F26082600000206 /* FavoriteTeamsTests.swift */,
 				5B01E4000000000000000003 /* SpoilerFreeTests.swift */,
+				5B01E4000000000000000014 /* MatchActivityTests.swift */,
 				7EA7A1042F23456789ABC004 /* TeamSectionsTests.swift */,
 				9F0705000000000000000002 /* PlayerPhotosTests.swift */,
 				9F0707000000000000000002 /* DuoLayoutTests.swift */,
@@ -389,6 +406,8 @@
 				F1A6B1D6E700000000000026 /* FavoriteTeam.swift */,
 				F1A6B1D6E700000000000025 /* MatchWidgetData.swift */,
 				5B01E4000000000000000001 /* SpoilerSetting.swift */,
+				5B01E4000000000000000011 /* MatchActivityAttributes.swift */,
+				5B01E4000000000000000021 /* MatchActivityArt.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -398,6 +417,7 @@
 			children = (
 				F1A6B1D6E700000000000020 /* FlankWidgets.swift */,
 				F1A6B1D6E700000000000021 /* MatchWidgetProvider.swift */,
+				5B01E4000000000000000013 /* MatchLiveActivity.swift */,
 				F1A6B1D6E700000000000022 /* Info.plist */,
 				F1A6B1D6E700000000000023 /* FlankWidgets.entitlements */,
 				F1A6B1D6E700000000000024 /* PrivacyInfo.xcprivacy */,
@@ -559,11 +579,15 @@
 				F1A6B1D6E700000000000050 /* MatchWidgetData.swift in Sources */,
 				F1A6B1D6E700000000000051 /* FavoriteTeam.swift in Sources */,
 				5B01E4000000000000000101 /* SpoilerSetting.swift in Sources */,
+				5B01E4000000000000000111 /* MatchActivityAttributes.swift in Sources */,
+				5B01E4000000000000000121 /* MatchActivityArt.swift in Sources */,
 				F1A6B1D6E700000000000052 /* MatchWidgetBridge.swift in Sources */,
 				F1F1000000000000000000A1 /* SharedHelpers.swift in Sources */,
 				A15086802F26082600000101 /* LogoColorSampler.swift in Sources */,
 				A15086802F26082600000201 /* FavoriteTeams.swift in Sources */,
 				5B01E4000000000000000103 /* SpoilerGuard.swift in Sources */,
+				5B01E4000000000000000113 /* MatchActivityController.swift in Sources */,
+				5B01E4000000000000000123 /* MatchActivityArtSaver.swift in Sources */,
 				A15086802F26082600000301 /* MatchRoute.swift in Sources */,
 				A15086802F26082600000203 /* FavoriteTeamsViews.swift in Sources */,
 				A10203042F12345678900001 /* VLRAPI.swift in Sources */,
@@ -610,6 +634,7 @@
 				9EA9A0000000000000000005 /* MatchReplayTests.swift in Sources */,
 				A15086802F26082600000205 /* FavoriteTeamsTests.swift in Sources */,
 				5B01E4000000000000000104 /* SpoilerFreeTests.swift in Sources */,
+				5B01E4000000000000000115 /* MatchActivityTests.swift in Sources */,
 				7EA7A1032F23456789ABC003 /* TeamSectionsTests.swift in Sources */,
 				9F0705000000000000000001 /* PlayerPhotosTests.swift in Sources */,
 				9F0707000000000000000001 /* DuoLayoutTests.swift in Sources */,
@@ -627,9 +652,12 @@
 				F1A6B1D6E700000000000060 /* AppFont.swift in Sources */,
 				F1A6B1D6E700000000000040 /* FlankWidgets.swift in Sources */,
 				F1A6B1D6E700000000000041 /* MatchWidgetProvider.swift in Sources */,
+				5B01E4000000000000000114 /* MatchLiveActivity.swift in Sources */,
 				F1A6B1D6E700000000000042 /* MatchWidgetData.swift in Sources */,
 				F1A6B1D6E700000000000043 /* FavoriteTeam.swift in Sources */,
 				5B01E4000000000000000102 /* SpoilerSetting.swift in Sources */,
+				5B01E4000000000000000112 /* MatchActivityAttributes.swift in Sources */,
+				5B01E4000000000000000122 /* MatchActivityArt.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

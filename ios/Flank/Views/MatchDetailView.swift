@@ -51,6 +51,8 @@ final class MatchDetailViewModel: ObservableObject {
     private let repository: V3MatchDetailRepository
     /// When the last load finished, successful or not.
     private(set) var lastFetchFinishedAt: Date?
+    /// When the detail shown was asked for, unless it is only a saved copy.
+    private(set) var lastFreshAt: Date?
     /// Whether the last load failed, so automatic refreshes back off.
     private(set) var isFailing = false
 
@@ -87,6 +89,7 @@ final class MatchDetailViewModel: ObservableObject {
             try Task.checkCancellation()
             lastFetchFinishedAt = Date()
             isFailing = result.isStale
+            if !result.isStale { lastFreshAt = result.askedAt }
             state = .loaded(result.detail, isStale: result.isStale)
         } catch is CancellationError {
             return
@@ -218,6 +221,10 @@ struct MatchDetailView: View {
         .task(id: "\(viewModel.matchID)-\(reloadToken)") {
             await viewModel.load()
         }
+        .onChange(of: viewModel.lastFreshAt) { _, askedAt in
+            guard let askedAt, let detail = viewModel.loadedDetail else { return }
+            Task { await MatchActivityController.shared.update(with: detail, askedAt: askedAt) }
+        }
         .task(id: liveRefreshID) {
             // Live scores refresh on their own while the match is on screen and the app
             // is in the foreground, counting from the last fetch: coming back after 30 s
@@ -311,8 +318,8 @@ struct MatchDetailView: View {
     private func loadedContent(_ board: MatchBoard, isStale: Bool) -> some View {
         let detail = board.detail
         VStack(spacing: 12) {
-            if !MatchActions.isEmpty(for: detail) {
-                MatchActions(detail: detail)
+            if !MatchActions.isEmpty(for: detail, isStale: isStale) {
+                MatchActions(detail: detail, isStale: isStale)
             }
             if isStale {
                 Notice("Showing a saved copy. Pull to try again.", systemImage: "icloud.slash")

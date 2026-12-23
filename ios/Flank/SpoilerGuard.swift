@@ -14,9 +14,10 @@ import Observation
 @MainActor
 @Observable
 final class SpoilerGuard {
-    static let shared = SpoilerGuard(defaults: .standard, onChange: MatchWidgetBridge.saveSpoilerSetting)
+    static let shared = SpoilerGuard(defaults: .standard) { isOn, revealed in
+        MatchWidgetBridge.saveSpoilerSetting(isOn, revealedMatches: revealed)
+    }
 
-    static let revealedKey = "spoilerFree.revealedMatches"
     /// Enough for months of matches without the list growing forever.
     static let revealedLimit = 500
 
@@ -27,15 +28,15 @@ final class SpoilerGuard {
     private(set) var session = 0
 
     @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private let onChange: (Bool) -> Void
+    @ObservationIgnored private let onChange: (_ isOn: Bool, _ revealedMatches: [Int]) -> Void
 
-    /// - Parameter onChange: Gets the setting at launch and after every change.
-    init(defaults: UserDefaults, onChange: @escaping (Bool) -> Void = { _ in }) {
+    /// - Parameter onChange: Gets the setting and the revealed matches at launch and after every change.
+    init(defaults: UserDefaults, onChange: @escaping (Bool, [Int]) -> Void = { _, _ in }) {
         self.defaults = defaults
         self.onChange = onChange
         isOn = defaults.bool(forKey: SpoilerSetting.key)
-        revealedMatches = defaults.array(forKey: Self.revealedKey) as? [Int] ?? []
-        onChange(isOn)
+        revealedMatches = defaults.array(forKey: SpoilerSetting.revealedKey) as? [Int] ?? []
+        onChange(isOn, revealedMatches)
     }
 
     /// Turning it on starts over: everything is hidden, including what was revealed before.
@@ -47,12 +48,13 @@ final class SpoilerGuard {
             session += 1
             save(revealed: [])
         }
-        onChange(isOn)
+        onChange(isOn, revealedMatches)
     }
 
     func reveal(matchID: Int) {
         guard !revealedMatches.contains(matchID) else { return }
         save(revealed: Array((revealedMatches + [matchID]).suffix(Self.revealedLimit)))
+        onChange(isOn, revealedMatches)
     }
 
     /// Whether to hide what happened in a match. One that hasn't started has nothing to hide.
@@ -68,7 +70,7 @@ final class SpoilerGuard {
 
     private func save(revealed: [Int]) {
         revealedMatches = revealed
-        defaults.set(revealed, forKey: Self.revealedKey)
+        defaults.set(revealed, forKey: SpoilerSetting.revealedKey)
     }
 }
 

@@ -11,6 +11,7 @@ struct FlankWidgetBundle: WidgetBundle {
     var body: some Widget {
         NextMatchWidget()
         LiveScoresWidget()
+        MatchLiveActivity()
     }
 }
 

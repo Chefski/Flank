@@ -69,6 +69,9 @@ class V3MatchListStore: ObservableObject {
     /// When the last fetch finished, successful or not; periodic refreshes count their
     /// interval from here, so a slow or timed-out request doesn't shorten the gap.
     private(set) var lastFetchFinishedAt: Date?
+    /// When the matches shown were asked for. Doesn't move while the API is down and only
+    /// repeats an older answer.
+    private(set) var lastFreshAt: Date?
 
     /// - Parameter keepingOlderPages: Add new matches on top of the pages already loaded
     ///   instead of going back to page 1.
@@ -83,6 +86,7 @@ class V3MatchListStore: ObservableObject {
         defer { paging.endRefresh() }
 
         do {
+            let askedAt = Date()
             let (response, isStale) = try await client.fetchMatchList(query: query)
             try Task.checkCancellation()
             guard let updated = paging.applyFirstPage(
@@ -92,6 +96,7 @@ class V3MatchListStore: ObservableObject {
                 keepingOlderPages: keepingOlderPages
             ) else { return }
             matches = updated
+            if !isStale { lastFreshAt = askedAt }
             state = updated.isEmpty ? .empty : .loaded
             // Only the first page is kept offline.
             cache.save(response, forKey: cacheKey, isStale: isStale)
