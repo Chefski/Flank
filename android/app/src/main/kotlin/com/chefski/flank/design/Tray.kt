@@ -387,7 +387,7 @@ private fun TrayCard(
                 dismiss { onDismiss(); true }
             },
     ) {
-        CompositionLocalProvider(LocalControlFill provides colors.raisedSurface, LocalTray provides navigator) {
+        CompositionLocalProvider(LocalControlFill provides colors.raisedSurface, LocalTray provides navigator, LocalReadingMargin provides 0.dp) {
             Row(
                 Modifier.fillMaxWidth().padding(start = Padding, end = Padding - 8.dp, top = Padding - 8.dp, bottom = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),

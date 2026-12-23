@@ -75,7 +75,7 @@ import com.chefski.flank.design.Motion
 import com.chefski.flank.design.Press
 import com.chefski.flank.design.Radius
 import com.chefski.flank.design.ScorePair
-import com.chefski.flank.design.Space
+import com.chefski.flank.design.pageGutter
 import com.chefski.flank.design.Type
 import com.chefski.flank.design.bold
 import com.chefski.flank.design.fixed
@@ -149,7 +149,7 @@ internal fun ReplayRoundStrip(rounds: List<ReplayRound>, selection: Int, teams: 
     LazyRow(
         modifier.fillMaxWidth().semantics { contentDescription = "Rounds" },
         state,
-        contentPadding = PaddingValues(horizontal = Space.gutter),
+        contentPadding = PaddingValues(horizontal = pageGutter),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         itemsIndexed(rounds, { _, round -> round.number }) { at, round ->

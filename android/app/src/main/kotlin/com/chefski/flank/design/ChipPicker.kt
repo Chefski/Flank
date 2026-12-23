@@ -73,7 +73,7 @@ fun <T> ChipPicker(
     selection: T,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
-    margin: Dp = Space.gutter,
+    margin: Dp = pageGutter,
     isEnabled: (T) -> Boolean = { true },
     label: @Composable (T) -> Unit,
 ) {

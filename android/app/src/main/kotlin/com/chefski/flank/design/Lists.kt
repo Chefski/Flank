@@ -18,24 +18,55 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
+import androidx.compose.ui.node.LayoutModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
 
 // Rows and section titles. Nothing here adds the page gutter: rows and headings of a screen
 // take it with `Modifier.gutter()`.
 
+/** What a page has left over at each side when it is wider than text should be. Set by the scaffolds. */
+val LocalReadingMargin = compositionLocalOf { 0.dp }
+
+/** How far the page's content stays from its sides, for rows that scroll sideways and bring their own margins. */
+val pageGutter: Dp
+    @Composable @ReadOnlyComposable get() = Space.gutter + LocalReadingMargin.current
+
 /** The page's side margins. */
-fun Modifier.gutter(): Modifier = padding(horizontal = Space.gutter)
+fun Modifier.gutter(): Modifier = this then GutterElement
+
+private data object GutterElement : ModifierNodeElement<GutterNode>() {
+    override fun create() = GutterNode()
+    override fun update(node: GutterNode) = Unit
+}
+
+private class GutterNode : Modifier.Node(), LayoutModifierNode, CompositionLocalConsumerModifierNode {
+    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+        val margin = (Space.gutter + currentValueOf(LocalReadingMargin)).roundToPx()
+        val placeable = measurable.measure(constraints.offset(horizontal = -margin * 2))
+        return layout(constraints.constrainWidth(placeable.width + margin * 2), placeable.height) { placeable.placeRelative(margin, 0) }
+    }
+}
 
 // MARK: Row
 

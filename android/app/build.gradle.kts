@@ -64,6 +64,11 @@ android {
                 // Screen tests save what they drew, to look at. They don't compare it: text is
                 // drawn a little differently on every system.
                 it.systemProperty("roborazzi.test.record", "true")
+                // Robolectric downloads Android itself, past Gradle and its repositories.
+                if (System.getenv("CI") != null) {
+                    it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+                    it.systemProperty("robolectric.dependency.repo.id", "google-maven-central")
+                }
             }
         }
     }

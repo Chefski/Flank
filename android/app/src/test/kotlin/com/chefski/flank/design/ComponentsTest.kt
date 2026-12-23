@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.chefski.flank.Phone
+import com.chefski.flank.R
 import com.chefski.flank.capture
 import org.junit.Rule
 import org.junit.Test
@@ -50,6 +51,16 @@ class ComponentsTest {
             item { StatGrid(Modifier.gutter()) { StatTile("103–61", "Record"); StatTile("63%", "Win rate") } }
             item { ListRow("Karmine Corp", Modifier.gutter(), subtitle = "France", trailing = { Text("18–17") }) }
             item { EmptyState(Illustration.Pencil, "Keep typing", message = "Two letters are enough to search.", actionTitle = "Try again") {} }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-240dpi")
+    fun `a wide page keeps lines short, and lets chips reach its sides`() = screen.capture("design-wide") {
+        DetailScreen("Team", trailing = { CircleIconButton(R.drawable.ic_open, "Open") {} }) {
+            item { Text("Sentinels", Modifier.gutter(), style = Type.title.bold) }
+            pinnedHeader { ChipPicker("Section", List(16) { "Section $it" }, "Section 6", {}) { Text(it) } }
+            items(8) { ListRow("Row $it", Modifier.gutter(), subtitle = "Subtitle", trailing = { Text("13–7") }) }
         }
     }
 }

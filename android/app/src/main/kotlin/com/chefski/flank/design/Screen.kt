@@ -200,7 +200,7 @@ fun DetailBar(
     val back = LocalBack.current
     // The buttons' own room lines their circles up with the gutter.
     Row(
-        Modifier.fillMaxWidth().heightIn(min = BarHeight).padding(horizontal = Space.gutter - 4.dp),
+        Modifier.fillMaxWidth().heightIn(min = BarHeight).padding(horizontal = pageGutter - 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (back != null) CircleIconButton(R.drawable.ic_back, "Back", onClick = back)
@@ -269,9 +269,14 @@ private fun ScreenFrame(
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             .semantics { isTraversalGroup = true },
     ) {
-        Box(Modifier.padding(horizontal = margin)) { bar() }
+        CompositionLocalProvider(LocalReadingMargin provides margin, content = bar)
         RefreshBox(onRefresh, Modifier.weight(1f)) {
-            CompositionLocalProvider(LocalEntranceLog provides log, LocalListScroll provides scroll, LocalPageHold provides hold) {
+            CompositionLocalProvider(
+                LocalReadingMargin provides margin,
+                LocalEntranceLog provides log,
+                LocalListScroll provides scroll,
+                LocalPageHold provides hold,
+            ) {
                 LazyColumn(
                     state = state,
                     modifier = Modifier
@@ -283,7 +288,7 @@ private fun ScreenFrame(
                             drawTopFade(canvas, scroll.edge(16.dp.toPx()) * if (scroll.isHeaderStuck) 0f else 1f)
                             if (bottomFade) drawBottomFade(canvas, bottomRoom.toPx() + bottomInset.toPx())
                         },
-                    contentPadding = PaddingValues(start = margin, end = margin, bottom = bottomRoom + bottomInset),
+                    contentPadding = PaddingValues(bottom = bottomRoom + bottomInset),
                     content = content,
                 )
             }
