@@ -125,6 +125,7 @@ private fun rememberEntries(
                     LocalOpen provides navigator::openFromList,
                     LocalScrollToTop provides navigator.scrollToTop(tab),
                     LocalPageBeside provides if (current.isSplit) navigator.pages(tab).firstOrNull()?.page else null,
+                    LocalTabVisit provides navigator.visit,
                 ) { list(tab) }
             }
             is Place.Opened -> NavEntry(place, "${place.page.page.id}-${place.page.serial}") {
