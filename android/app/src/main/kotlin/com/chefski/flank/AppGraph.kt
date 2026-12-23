@@ -28,10 +28,12 @@ import com.chefski.flank.data.store.RankedTeamDirectory
 import com.chefski.flank.design.LogoLibrary
 import com.chefski.flank.notify.MatchFollower
 import com.chefski.flank.notify.MatchReminders
+import com.chefski.flank.widgets.WidgetUpdates
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import okhttp3.Cache
 import okhttp3.OkHttpClient
 import okio.Path.Companion.toOkioPath
@@ -53,13 +55,22 @@ class AppGraph(private val context: Context) {
     val api by lazy {
         VlrApiClient(VlrApiConfiguration.current(preferences.apiHostOverride.value), http, isOnline = { isOnline(context) })
     }
-    val cache by lazy { ListCache(File(context.cacheDir, "lists")) }
+    val cache by lazy { ListCache(File(context.cacheDir, "lists"), onSave = widgets::listSaved) }
     val matchDetails by lazy { MatchDetailRepository(api) }
     val rankedTeams by lazy { RankedTeamDirectory(api, values) }
     val router = MatchRouter()
 
     val reminders by lazy { MatchReminders(context, this) }
     val follows by lazy { MatchFollower(context, this) }
+    val widgets by lazy { WidgetUpdates(context, this) }
+
+    /** What goes on for as long as the app runs, whatever it was started for. */
+    fun start() {
+        reminders.start()
+        follows.start()
+        widgets.start()
+        scope.launch { widgets.publishPreviews() }
+    }
 
     /** VLR.GG's logos last between launches, and stay decoded while they are on screens. */
     val images by lazy {
@@ -86,6 +97,11 @@ val Context.graph: AppGraph get() = (applicationContext as FlankApp).graph
 
 class FlankApp : Application(), SingletonImageLoader.Factory {
     val graph by lazy { AppGraph(this) }
+
+    override fun onCreate() {
+        super.onCreate()
+        graph.start()
+    }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader = graph.images
 }

@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.chefski.flank.data.widget.MatchLink
 import com.chefski.flank.design.FlankTheme
 import com.chefski.flank.design.LocalDateReading
 import com.chefski.flank.design.LocalLogos
@@ -30,9 +31,16 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Before anything asks the API; see "Android" in the README.
+        if (BuildConfig.DEBUG) intent.getStringExtra("FLANKAPIHost")?.let(graph.preferences::setApiHostOverride)
         // Once: turning the phone or coming back later starts from the same intent.
         if (savedInstanceState == null) follow(intent)
         setContent { FlankAppContent(graph) { navigator -> FlankShell(navigator, this) } }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        graph.follows.resume()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -42,8 +50,7 @@ class MainActivity : ComponentActivity() {
 
     /** Opens what a widget, a notification or a link asks for. */
     private fun follow(intent: Intent) {
-        val address = intent.data?.takeIf { it.scheme == "flank" && it.host == "match" } ?: return
-        address.pathSegments.singleOrNull()?.toIntOrNull()?.takeIf { it > 0 }?.let(graph.router::open)
+        MatchLink.matchId(intent.dataString)?.let(graph.router::open)
     }
 }
 

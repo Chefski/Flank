@@ -256,7 +256,6 @@ private data class MatchFilter(val favorites: FavoriteTeamMatcher?, val search: 
  */
 @Composable
 private fun KeepsFresh(model: MatchesModel, list: HomeMatchList) {
-    val graph = LocalGraph.current
     val lifecycle = LocalLifecycleOwner.current
     LaunchedEffect(list, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -280,8 +279,6 @@ private fun KeepsFresh(model: MatchesModel, list: HomeMatchList) {
             }
         }
     }
-    val live by model.live.state.collectAsStateWithLifecycle()
-    LaunchedEffect(live.lastFreshAt) { if (live.lastFreshAt != null) graph.follows.refresh() }
 }
 
 @Composable

@@ -49,6 +49,8 @@ class SpoilerGuard(
     val state: StateFlow<SpoilerState> = _state.asStateFlow()
 
     init {
+        // Notifications hide the score until they know the setting, so say that it is off.
+        if (store.getBoolean(SpoilerSetting.KEY) == null) store.putBoolean(SpoilerSetting.KEY, false)
         onChange(state.value)
     }
 

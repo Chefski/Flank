@@ -156,7 +156,10 @@ data class NativeArticleBlock(
 
 /** Reads the text and links of one block, the way a browser would show them. */
 internal object ArticleHtml {
-    private val tag = Regex("""<!--.*?-->|<(/?)([a-zA-Z][a-zA-Z0-9]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>""", RegexOption.DOT_MATCHES_ALL)
+    private val tag = Regex(
+        """<!--.*?-->|<(/?)([a-zA-Z][a-zA-Z0-9]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>""",
+        RegexOption.DOT_MATCHES_ALL,
+    )
     private val href = Regex("""\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""", RegexOption.IGNORE_CASE)
     private val entity = Regex("&(#[xX]?[0-9a-fA-F]+|[a-zA-Z]+);")
     private val hidden = Regex(
@@ -166,7 +169,10 @@ internal object ArticleHtml {
     private val voidTags = setOf("area", "br", "col", "embed", "hr", "img", "input", "link", "source", "track", "wbr")
     private val hiddenTags = setOf("iframe", "noscript", "script", "style", "svg", "video", "audio")
 
-    /** Whether a tag with these attributes is hidden: VLR.GG's hover cards, `hidden`, or an inline `display: none`. */
+    /**
+     * Whether a tag with these attributes is hidden: VLR.GG's hover cards, `hidden`, or an
+     * inline `display: none`.
+     */
     fun hides(attributes: String): Boolean = hidden.containsMatchIn(attributes)
 
     /** Null when there is nothing to read. */

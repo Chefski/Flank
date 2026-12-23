@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -137,9 +138,10 @@ internal fun ReplayRoundStrip(rounds: List<ReplayRound>, selection: Int, teams: 
     val state = rememberLazyListState(index)
     val reduceMotion = LocalReduceMotion.current
     var hasCentred by remember { mutableStateOf(false) }
-    LaunchedEffect(index) {
-        val width = state.layoutInfo.viewportSize.width
-        val size = state.layoutInfo.visibleItemsInfo.firstOrNull()?.size ?: 0
+    // Opening, closing or turning the phone changes where the middle is.
+    val width by remember(state) { derivedStateOf { state.layoutInfo.viewportSize.width } }
+    LaunchedEffect(index, width) {
+        val size = state.layoutInfo.visibleItemsInfo.firstOrNull()?.size ?: return@LaunchedEffect
         val offset = -(width - size) / 2 + state.layoutInfo.beforeContentPadding
         if (hasCentred && !reduceMotion) state.animateScrollToItem(index, offset) else state.scrollToItem(index, offset)
         hasCentred = true

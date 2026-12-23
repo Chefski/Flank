@@ -37,8 +37,11 @@ data class ReplayTeamInfo(val replay: MatchReplay, val teams: List<V3TeamRef>) {
 
     /** "SGN won round 13 · Elimination". */
     fun outcome(round: ReplayRound): String {
-        val winner =
-            if (round.winner == ReplayTeamSlot.Unknown) "Round ${round.number}" else "${tag(round.winner)} won round ${round.number}"
+        val winner = if (round.winner == ReplayTeamSlot.Unknown) {
+            "Round ${round.number}"
+        } else {
+            "${tag(round.winner)} won round ${round.number}"
+        }
         return listOfNotNull(winner, RoundWinMethod.of(round.endReason)?.title).joinToString(" · ")
     }
 

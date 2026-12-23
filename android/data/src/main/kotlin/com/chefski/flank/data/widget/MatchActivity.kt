@@ -31,8 +31,8 @@ data class MatchActivityAttributes(
                 if (!tag.isNullOrEmpty()) return tag
                 val words = name.split(' ').filter { it.isNotEmpty() }
                 // Half the scene is called "Team something".
-                val word = if (words.size > 1 && words[0].equals("team", ignoreCase = true)) words[1] else words.firstOrNull()
-                return word?.take(4)?.uppercase() ?: "TBD"
+                val hasPrefix = words.size > 1 && words[0].equals("team", ignoreCase = true)
+                return words.getOrNull(if (hasPrefix) 1 else 0)?.take(4)?.uppercase() ?: "TBD"
             }
     }
 
@@ -102,7 +102,7 @@ data class MatchActivityState(
 
     val score: Pair<Int, Int>? get() = series.asPair()
 
-    /** Without news for a while the notification says that its updates have paused. A final score doesn't get old. */
+    /** Whether there has been no news for a while. A final score doesn't get old. */
     fun isStale(now: Instant): Boolean = knownPhase != MatchActivityPhase.Ended &&
         Duration.between(Instant.ofEpochSecond(updatedAt), now) >= MatchActivityPlanner.staleAfter
 
@@ -189,7 +189,11 @@ object MatchActivityPlanner {
                 MatchBoard.MapState.Live -> MatchActivityMapStatus.Live
                 MatchBoard.MapState.Played -> MatchActivityMapStatus.Played
                 MatchBoard.MapState.UpNext, MatchBoard.MapState.Unplayed ->
-                    if (detail.status == V3MatchStatus.Completed) MatchActivityMapStatus.Skipped else MatchActivityMapStatus.Next
+                    if (detail.status == V3MatchStatus.Completed) {
+                        MatchActivityMapStatus.Skipped
+                    } else {
+                        MatchActivityMapStatus.Next
+                    }
             }
             val hasStarted = status == MatchActivityMapStatus.Live || status == MatchActivityMapStatus.Played
             val (first, second) = game.score

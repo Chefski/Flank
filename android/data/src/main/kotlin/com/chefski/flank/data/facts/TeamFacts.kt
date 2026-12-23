@@ -289,7 +289,8 @@ data class TeamTransfer(val transaction: V2TeamTransaction) {
     companion object {
         /** Groups consecutive entries by year when they are dated; the feed is newest first. */
         fun years(transfers: List<TeamTransfer>): List<Year> {
-            if (transfers.none { it.day != null }) return listOfNotNull(Year(null, transfers).takeIf { transfers.isNotEmpty() })
+            if (transfers.isEmpty()) return emptyList()
+            if (transfers.all { it.day == null }) return listOf(Year(null, transfers))
             val years = mutableListOf<Year>()
             for (transfer in transfers) {
                 val title = transfer.day?.year?.toString() ?: "Undated"

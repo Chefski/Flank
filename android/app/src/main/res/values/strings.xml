@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only what Android itself reads. The app's own texts are in the code, next to where they are shown. -->
+<resources>
+    <string name="app_name" translatable="false">Flank</string>
+    <string name="widget_next_name">Next match</string>
+    <string name="widget_next_description">The next match to start, with your favourite teams first.</string>
+    <string name="widget_live_name">Live scores</string>
+    <string name="widget_live_description">Scores of live matches, with your favourite teams first. Updates every 15 minutes or so.</string>
+</resources>
