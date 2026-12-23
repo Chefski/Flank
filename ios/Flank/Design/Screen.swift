@@ -349,8 +349,14 @@ extension View {
     /// `title` shows small in the bar only after the content's own heading has scrolled
     /// away: once the view marked with `detailHeading()` is under the bar, or after a
     /// short scroll if nothing is marked. Pass nil for a bar that never has a title.
-    func detailScreen(title: String?) -> some View {
-        modifier(DetailScreenModifier(title: title))
+    ///
+    /// `picture` comes and goes with the title, just before it. Make it a small copy
+    /// of the page's own, a `RoundThumb` or `TeamMark` of about 28 points.
+    func detailScreen<Picture: View>(
+        title: String?,
+        @ViewBuilder picture: () -> Picture = { EmptyView() }
+    ) -> some View {
+        modifier(DetailScreenModifier(title: title, picture: picture()))
     }
 
     /// Marks the heading that the bar's small title takes over from; see
@@ -388,11 +394,12 @@ private extension EnvironmentValues {
     @Entry var detailScroll: DetailScroll?
 }
 
-private struct DetailScreenModifier: ViewModifier {
+private struct DetailScreenModifier<Picture: View>: ViewModifier {
     /// Roughly a one-line heading, for screens that don't mark theirs.
-    private static let fallbackDistance: CGFloat = 56
+    private var fallbackDistance: CGFloat { 56 }
 
     let title: String?
+    let picture: Picture
     @State private var scroll = DetailScroll()
 
     func body(content: Content) -> some View {
@@ -400,10 +407,10 @@ private struct DetailScreenModifier: ViewModifier {
             .environment(\.detailScroll, scroll)
             .scrollEdgeEffectHidden(true, for: .all)
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                min(max(geometry.contentOffset.y + geometry.contentInsets.top, 0), Self.fallbackDistance)
+                min(max(geometry.contentOffset.y + geometry.contentInsets.top, 0), fallbackDistance)
             } action: { _, offset in
                 scroll.edge = min(offset / 16, 1)
-                scroll.isPastFallback = offset >= Self.fallbackDistance
+                scroll.isPastFallback = offset >= fallbackDistance
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .onGeometryChange(for: CGFloat.self) { proxy in
@@ -421,7 +428,7 @@ private struct DetailScreenModifier: ViewModifier {
             .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    DetailBarTitle(title: title, scroll: scroll)
+                    DetailBarTitle(title: title, picture: picture, scroll: scroll)
                 }
             }
             .tint(Color.ink)
@@ -429,22 +436,26 @@ private struct DetailScreenModifier: ViewModifier {
     }
 }
 
-private struct DetailBarTitle: View {
+private struct DetailBarTitle<Picture: View>: View {
     let title: String?
+    let picture: Picture
     let scroll: DetailScroll
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let isShown = scroll.showsTitle
-        Text(verbatim: title ?? "")
-            .font(.headline)
-            .foregroundStyle(Color.ink)
-            .lineLimit(1)
-            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-            .offset(y: isShown || reduceMotion ? 0 : 10)
-            .opacity(isShown ? 1 : 0)
-            .animation(Motion.unless(reduceMotion, Motion.move), value: isShown)
-            .accessibilityHidden(!isShown)
+        HStack(spacing: 8) {
+            picture
+            Text(verbatim: title ?? "")
+                .font(.headline)
+                .foregroundStyle(Color.ink)
+                .lineLimit(1)
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .offset(y: isShown || reduceMotion ? 0 : 10)
+        .opacity(isShown ? 1 : 0)
+        .animation(Motion.unless(reduceMotion, Motion.move), value: isShown)
+        .accessibilityHidden(!isShown)
     }
 }
 

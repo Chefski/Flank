@@ -487,7 +487,9 @@ struct TeamProfileView: View {
                 await sectionsViewModel.refresh(selectedSection)
             }
         }
-        .detailScreen(title: displayName)
+        .detailScreen(title: displayName, picture: {
+            TeamMark(image: image, name: displayName, size: 28)
+        })
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 FavoriteTeamButton(teamID: teamID, name: displayName, logo: displayLogo)
@@ -720,7 +722,7 @@ struct PlayerProfileView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                ProfileHero(name: displayName, line: summary, isLoading: isLoading) { photo }
+                ProfileHero(name: displayName, line: summary, isLoading: isLoading) { photo(size: 104) }
                 VStack(alignment: .leading, spacing: Space.section) { content }
             }
             .padding(.horizontal, Space.gutter)
@@ -728,7 +730,9 @@ struct PlayerProfileView: View {
         }
         .scrollIndicators(.hidden)
         .refreshable { await viewModel.load(forceRefresh: true) }
-        .detailScreen(title: displayName)
+        .detailScreen(title: displayName, picture: {
+            photo(size: 28)
+        })
         .toolbar {
             externalLink(path: "/player/\(playerID)", label: "View player on VLR.GG")
         }
@@ -736,14 +740,14 @@ struct PlayerProfileView: View {
     }
 
     @ViewBuilder
-    private var photo: some View {
+    private func photo(size: CGFloat) -> some View {
         if isLoading {
             // Not the initial, which would flash before every photo.
             Circle()
                 .fill(Color.surface)
-                .frame(width: 104, height: 104)
+                .frame(width: size, height: size)
         } else {
-            RoundThumb(.person, url: ProfilePicture.real(loadedProfile?.avatar), name: displayName, size: 104)
+            RoundThumb(.person, url: ProfilePicture.real(loadedProfile?.avatar), name: displayName, size: size)
         }
     }
 

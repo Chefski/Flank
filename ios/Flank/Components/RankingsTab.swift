@@ -95,7 +95,9 @@ struct RankedTeamProfileView: View {
                     }
                     .padding(.horizontal, Space.gutter)
                 }
-                .detailScreen(title: team.team)
+                .detailScreen(title: team.team, picture: {
+                    TeamMark(image: team.image, name: team.team, size: 28)
+                })
             }
         }
         .task(id: attempt) {

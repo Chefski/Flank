@@ -80,7 +80,9 @@ struct EventDetailView: View {
             scroll.offset = offset
         }
         .refreshable { await refresh() }
-        .detailScreen(title: viewModel.detail?.name ?? fallbackName)
+        .detailScreen(title: viewModel.detail?.name ?? fallbackName, picture: {
+            RoundThumb(.event, image: viewModel.detail?.image ?? .emptyValue, fallbackURL: fallbackLogo, size: 28)
+        })
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 if let url = VLRAPI.pageURL(from: viewModel.detail?.url ?? "/event/\(eventID)") {
