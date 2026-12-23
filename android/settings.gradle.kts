@@ -21,4 +21,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Flank"
-include(":app", ":data")
+include(":app", ":data", ":benchmark")

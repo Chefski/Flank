@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.roborazzi)
+    alias(libs.plugins.baselineprofile)
 }
 
 android {
@@ -83,8 +84,21 @@ kotlin {
     }
 }
 
+composeCompiler {
+    // The data layer doesn't know Compose, so it says here that its values never change.
+    stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("data/compose-stability.conf"))
+}
+
+baselineProfile {
+    // Recorded by hand and kept in `src/release/generated`; see "Android" in the README.
+    automaticGenerationDuringBuild = false
+    saveInSrc = true
+    dexLayoutOptimization = true
+}
+
 dependencies {
     implementation(project(":data"))
+    baselineProfile(project(":benchmark"))
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
