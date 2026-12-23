@@ -300,8 +300,9 @@ private fun ScreenFrame(
 @Composable
 private fun rememberReadingMargin() = ((LocalPane.current.width - ReadingWidth) / 2).coerceAtLeast(0.dp)
 
+/** Runs [onRefresh] when what scrolls inside is pulled down, and shows a spinner until it returns. */
 @Composable
-private fun RefreshBox(onRefresh: (suspend () -> Unit)?, modifier: Modifier, content: @Composable () -> Unit) {
+internal fun RefreshBox(onRefresh: (suspend () -> Unit)?, modifier: Modifier, content: @Composable () -> Unit) {
     if (onRefresh == null) {
         Box(modifier) { content() }
         return

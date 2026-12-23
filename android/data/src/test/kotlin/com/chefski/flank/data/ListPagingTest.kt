@@ -260,6 +260,16 @@ class ListPagingTest {
     }
 
     @Test
+    fun savedListHoldsEachMatchOnce() = test {
+        val server = server(1 to listOf(3, 3, 2))
+        resultsStore(server).fetch()
+
+        val relaunched = resultsStore(server)
+        relaunched.loadSaved()
+        assertEquals(listOf(3, 2), relaunched.ids)
+    }
+
+    @Test
     fun liveMatchesDoNotPage() = test {
         val store = MatchListStore(V3MatchQuery.LiveScore, server(1 to listOf(3), 2 to listOf(2)).client, cache())
         store.fetch()

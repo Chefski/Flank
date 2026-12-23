@@ -70,7 +70,9 @@ fun SearchScreen() {
         store.reloadSaved(graph.preferences.defaultRegion.value)
         hasSuggestions = true
     }
-    LaunchedEffect(store, typed, retries) {
+    LaunchedEffect(store, typed, retries, hasSuggestions) {
+        // The matches it looks through come from there too, and may be newer than last time.
+        if (!hasSuggestions) return@LaunchedEffect
         // Something new waits for a pause in the typing. A retry, or coming back here, doesn't.
         store.search(typed, debounce = typed != store.state.value.resultsQuery)
     }

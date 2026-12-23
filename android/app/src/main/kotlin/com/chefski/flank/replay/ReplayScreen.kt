@@ -69,11 +69,13 @@ import com.chefski.flank.design.DetailScreen
 import com.chefski.flank.design.EmptyState
 import com.chefski.flank.design.FailureState
 import com.chefski.flank.design.Flank
+import com.chefski.flank.design.HiddenResults
 import com.chefski.flank.design.Illustration
 import com.chefski.flank.design.ListRow
 import com.chefski.flank.design.LocalReduceMotion
 import com.chefski.flank.design.LocalWindowLayout
 import com.chefski.flank.design.Radius
+import com.chefski.flank.design.RefreshBox
 import com.chefski.flank.design.SavedDataNotice
 import com.chefski.flank.design.SectionTitle
 import com.chefski.flank.design.SkeletonCard
@@ -121,6 +123,9 @@ fun ReplayScreen(matchId: Int, gameId: Int, initialRound: Int?) {
     val graph = LocalGraph.current
     val model = viewModel { ReplayModel(matchId, gameId, graph) }
     LaunchedEffect(model) { model.load() }
+    val spoilers by graph.spoilers.state.collectAsStateWithLifecycle()
+    // Spoiler-free mode can be turned on while a replay is open in another tab.
+    if (spoilers.hidesResult(matchId)) return HiddenReplay { graph.spoilers.reveal(matchId) }
     val match by model.match.state.collectAsStateWithLifecycle()
     val state = model.replay.value?.state?.collectAsStateWithLifecycle()?.value ?: MatchReplayState.Loading
     ReplayPage(
@@ -130,6 +135,18 @@ fun ReplayScreen(matchId: Int, gameId: Int, initialRound: Int?) {
         initialRound,
         onLoad = { model.load(force = true) },
     )
+}
+
+@Composable
+private fun HiddenReplay(onShow: () -> Unit) {
+    DetailScreen("Round replay") {
+        item {
+            HiddenResults(
+                "No spoilers", "A replay shows the score and who won each round.", "Show replay",
+                Modifier.padding(top = 60.dp), onShow,
+            )
+        }
+    }
 }
 
 @Composable
@@ -170,7 +187,7 @@ fun ReplayPage(state: MatchReplayState, board: MatchBoard?, gameId: Int, initial
 
     // Standing like a laptop: the map on the upper half, everything to touch on the lower.
     val fold = LocalWindowLayout.current.tabletopFold
-    if (fold != null && replay != null && teams != null && round != null && plotFrame != null) {
+    if (fold != null && state is MatchReplayState.Loaded && replay != null && teams != null && round != null && plotFrame != null) {
         Column(Modifier.fillMaxSize().background(Flank.colors.canvas)) {
             Column(Modifier.height(fold.top).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
                 DetailBar(title, isTitleShown = true)
@@ -180,16 +197,21 @@ fun ReplayPage(state: MatchReplayState, board: MatchBoard?, gameId: Int, initial
             }
             Spacer(Modifier.height(fold.bottom - fold.top))
             val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-            LazyColumn(
-                Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
-                contentPadding = PaddingValues(top = 12.dp, bottom = 32.dp + bottom),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                item { ReplayScrubberWithMoment(round, current) { eventIndex = it } }
-                item { ReplayRoundStrip(replay.rounds, round.number, teams, onSelect = ::pickRound) }
-                item { ReplayScoreHeader(round, teams, Modifier.gutter()) }
-                item { extras() }
-                feed(round, teams, current) { eventIndex = it }
+            RefreshBox(onLoad, Modifier.fillMaxSize()) {
+                LazyColumn(
+                    Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                    contentPadding = PaddingValues(top = 12.dp, bottom = 32.dp + bottom),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    state.refreshFailure?.let {
+                        item { SavedDataNotice("replay", it.message, it.isOffline, Modifier.gutter()) }
+                    }
+                    item { ReplayScrubberWithMoment(round, current) { eventIndex = it } }
+                    item { ReplayRoundStrip(replay.rounds, round.number, teams, onSelect = ::pickRound) }
+                    item { ReplayScoreHeader(round, teams, Modifier.gutter()) }
+                    item { extras() }
+                    feed(round, teams, current) { eventIndex = it }
+                }
             }
         }
     } else {

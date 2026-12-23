@@ -320,7 +320,8 @@ internal object ReplayBuysSerializer : LossyListSerializer<ReplayBuy>(ReplayBuy.
 internal object ReplayEventsSerializer : LossyListSerializer<ReplayEvent>(ReplayEvent.serializer())
 
 internal object ReplayRoundsSerializer : LossyListSerializer<ReplayRound>(ReplayRound.serializer()) {
-    override fun deserialize(decoder: Decoder): List<ReplayRound> = super.deserialize(decoder).sortedBy { it.number }
+    override fun deserialize(decoder: Decoder): List<ReplayRound> =
+        super.deserialize(decoder).distinctBy { it.number }.sortedBy { it.number }
 }
 
 internal object ReplayPositionSerializer : KSerializer<ReplayPosition> {

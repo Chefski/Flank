@@ -34,7 +34,7 @@ class NewsStore(
 
     /** Shows the offline copy until something newer arrives. */
     suspend fun loadSaved() = saved.run {
-        val articles = cache.load<List<V3NewsSummary>>(cacheKey) ?: return@run
+        val articles = cache.load<List<V3NewsSummary>>(cacheKey)?.distinctBy { it.id } ?: return@run
         _state.update { it.copy(articles = articles, loadState = ListLoadState.of(articles)) }
     }
 

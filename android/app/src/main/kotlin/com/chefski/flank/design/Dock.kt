@@ -8,7 +8,6 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
@@ -23,8 +22,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -35,11 +37,9 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.DpOffset
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.chefski.flank.R
 import kotlin.math.floor
-import kotlin.math.roundToInt
 
 /** The app's top-level places, in dock order. */
 enum class FlankTab(val title: String, @DrawableRes internal val icon: Int, @DrawableRes internal val selectedIcon: Int) {
@@ -76,7 +76,7 @@ fun FlankDock(selection: FlankTab, isVertical: Boolean, modifier: Modifier = Mod
     var hovered by remember { mutableStateOf<FlankTab?>(null) }
     val bounces = remember { FlankTab.entries.associateWith { mutableIntStateOf(0) } }
     val highlighted = hovered ?: selection
-    val pill by animateFloatAsState(highlighted.ordinal.toFloat(), Motion.select(), label = "pill")
+    val pill = animateFloatAsState(highlighted.ordinal.toFloat(), Motion.select(), label = "pill")
     val currentSelection by rememberUpdatedState(selection)
     val select by rememberUpdatedState(onSelect)
 
@@ -89,9 +89,9 @@ fun FlankDock(selection: FlankTab, isVertical: Boolean, modifier: Modifier = Mod
             .background(colors.raised, CircleShape)
             .padding(DockMetrics.Inset)
             .pointerInput(isVertical) {
-                val length = (if (isVertical) DockMetrics.ItemHeight else DockMetrics.ItemWidth).toPx()
-                val thickness = (if (isVertical) DockMetrics.ItemWidth else DockMetrics.ItemHeight).toPx()
                 fun tabAt(position: Offset): FlankTab? {
+                    val length = (if (isVertical) size.height else size.width) / FlankTab.entries.size.toFloat()
+                    val thickness = if (isVertical) size.width else size.height
                     val along = if (isVertical) position.y else position.x
                     val across = if (isVertical) position.x else position.y
                     // Nil once the finger has clearly left the dock, which calls the slide off.
@@ -120,30 +120,29 @@ fun FlankDock(selection: FlankTab, isVertical: Boolean, modifier: Modifier = Mod
             .selectableGroup(),
     ) {
         Box(
-            Modifier
-                .offset {
-                    val step = if (isVertical) DockMetrics.ItemHeight else DockMetrics.ItemWidth
-                    val moved = (step.toPx() * pill).roundToInt()
-                    if (isVertical) IntOffset(0, moved) else IntOffset(moved, 0)
-                }
-                .size(DockMetrics.ItemWidth, DockMetrics.ItemHeight)
-                .background(colors.surfaceStrong, CircleShape),
+            Modifier.matchParentSize().drawBehind {
+                val count = FlankTab.entries.size
+                val item = if (isVertical) Size(size.width, size.height / count) else Size(size.width / count, size.height)
+                val place = if (isVertical) Offset(0f, item.height * pill.value) else Offset(item.width * pill.value, 0f)
+                drawRoundRect(colors.surfaceStrong, place, item, CornerRadius(item.minDimension / 2))
+            },
         )
-        val items = @Composable {
+        val items = @Composable { fits: Modifier ->
             for (tab in FlankTab.entries) {
-                DockItem(tab, highlighted == tab, selection == tab, bounces.getValue(tab).intValue) {
+                DockItem(tab, highlighted == tab, selection == tab, bounces.getValue(tab).intValue, fits) {
                     bounces.getValue(tab).intValue++
                     if (tab != selection) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                     onSelect(tab)
                 }
             }
         }
-        if (isVertical) Column { items() } else Row { items() }
+        // They shrink together in a window too small for all of them.
+        if (isVertical) Column { items(Modifier.weight(1f, fill = false)) } else Row { items(Modifier.weight(1f, fill = false)) }
     }
 }
 
 @Composable
-private fun DockItem(tab: FlankTab, isHighlighted: Boolean, isSelected: Boolean, bounce: Int, onClick: () -> Unit) {
+private fun DockItem(tab: FlankTab, isHighlighted: Boolean, isSelected: Boolean, bounce: Int, modifier: Modifier, onClick: () -> Unit) {
     val colors = Flank.colors
     val reduceMotion = LocalReduceMotion.current
     val fill by animateFloatAsState(if (isHighlighted) 1f else 0f, Motion.select(), label = "icon")
@@ -154,7 +153,7 @@ private fun DockItem(tab: FlankTab, isHighlighted: Boolean, isSelected: Boolean,
         squash.animateTo(0f, Motion.pop())
     }
     Box(
-        Modifier
+        modifier
             .size(DockMetrics.ItemWidth, DockMetrics.ItemHeight)
             .pressableChoice(isSelected, Press.Icon, onClick = onClick)
             .semantics { contentDescription = tab.title },

@@ -79,6 +79,9 @@ data class WindowLayout(
                 if (left - strip >= HalfWidth && right >= HalfWidth) {
                     return WindowLayout(width, height, left, fold.bounds.right - left, dock, fold)
                 }
+                // Too far to one side. A page across it is better than a list and a page of which
+                // one is cut in two.
+                if (fold.isBent || fold.bounds.right > left) return WindowLayout(width, height, null, 0.dp, dock, fold)
             }
             val list = if (width - strip >= SplitWidth) (width * 0.42f).coerceIn(360.dp + strip, 420.dp + strip) else null
             return WindowLayout(width, height, list, 0.dp, dock, fold)

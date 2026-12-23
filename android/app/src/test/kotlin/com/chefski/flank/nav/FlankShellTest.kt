@@ -114,6 +114,15 @@ class FlankShellTest {
     }
 
     @Test
+    fun `every tab fits beside a very low window`() {
+        layout = WindowLayout.of(700.dp, 200.dp, null)
+        for (tab in FlankTab.entries) {
+            screen.onNodeWithContentDescription(tab.title).performClick()
+            screen.onNodeWithText("$tab row 0").assertIsDisplayed()
+        }
+    }
+
+    @Test
     fun `the system's back closes the page beside the list`() {
         layout = opened
         screen.onNodeWithText("Matches row 1").performClick()

@@ -74,7 +74,8 @@ object EventPrizePool {
 /** "Sep 12 – Oct 6, 2025 · Accor Arena, Paris 🇫🇷". */
 val V3EventDetail.whenAndWhere: String?
     get() {
-        val place = location.nilIfBlank()?.let { listOfNotNull(it, eventRegionFlag(regionCode)).joinToString(" ") }
+        // The space doesn't break, or the flag could end up alone on the next line.
+        val place = location.nilIfBlank()?.let { listOfNotNull(it, eventRegionFlag(regionCode)).joinToString("\u00A0") }
         val money = prize.displayText
         // One lone tile would shout; a single fact fits in the sentence.
         val fact = when {

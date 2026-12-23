@@ -50,7 +50,7 @@ class MatchListStore(
 
     /** Shows the offline copy until something newer arrives. */
     suspend fun loadSaved() = saved.run {
-        val matches = cache.load<List<V3Match>>(cacheKey) ?: return@run
+        val matches = cache.load<List<V3Match>>(cacheKey)?.distinctBy { it.id } ?: return@run
         _state.update { it.copy(matches = matches, loadState = ListLoadState.of(matches)) }
     }
 

@@ -117,6 +117,7 @@ class MatchReplayTest {
                 {"round": null, "events": []},
                 "not a round",
                 {"round": 3.0, "score": 7, "economy": {}, "events": null},
+                {"round": 3, "winner": "team1"},
                 {"round": "2", "score": {}, "winner": "", "attacking_side": "team9",
                  "economy": [{"player": "a", "team": "1", "armor": "shiny", "credits": 1e40}, 7],
                  "events": [{"type": "boom", "t": "1:40"},
@@ -129,7 +130,7 @@ class MatchReplayTest {
 
         assertEquals("1", replay.matchId)
         assertNull(replay.teams.team1)
-        assertEquals("A round without a number is dropped", listOf(2, 3), replay.rounds.map { it.number })
+        assertEquals("A round without a number is dropped, and so is a repeated one", listOf(2, 3), replay.rounds.map { it.number })
         assertEquals(ReplayRound(number = 3), replay.rounds[1])
         val round = replay.rounds[0]
         assertEquals(ReplayTeamSlot.Unknown, round.winner)
