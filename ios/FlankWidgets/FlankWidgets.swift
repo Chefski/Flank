@@ -18,7 +18,7 @@ struct NextMatchWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "NextMatch", provider: MatchWidgetProvider(showsLive: false)) { entry in
             MatchWidgetView(entry: entry)
-                .containerBackground(.background, for: .widget)
+                .containerBackground(Color.canvas, for: .widget)
         }
         .configurationDisplayName("Next Match")
         .description("The next match to start, with your favourite teams first.")
@@ -30,7 +30,7 @@ struct LiveScoresWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "LiveScores", provider: MatchWidgetProvider(showsLive: true)) { entry in
             MatchWidgetView(entry: entry)
-                .containerBackground(.background, for: .widget)
+                .containerBackground(Color.canvas, for: .widget)
         }
         .configurationDisplayName("Live Scores")
         .description("Scores of live matches, with your favourite teams first. Updates every 15 minutes or so.")
@@ -67,14 +67,14 @@ struct MatchWidgetView: View {
         HStack(spacing: 5) {
             if entry.live.isEmpty {
                 Text(entry.isNothingLive ? "Nothing live · Next" : "Next match")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSoft)
             } else {
                 Image(systemName: "circle.fill")
                     .font(.system(size: 6))
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Color.live)
                     .accessibilityHidden(true)
                 Text("Live")
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Color.live)
             }
         }
         .font(.caption.weight(.semibold))
@@ -103,25 +103,33 @@ struct MatchWidgetView: View {
                 }
             }
         } else if let next = entry.next {
-            MatchTeams(match: next, logos: entry.logos, showsScore: false)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(entry.nextStart.text(at: entry.date))
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                if family != .systemSmall {
-                    EventLine(match: next)
+            if family == .systemSmall {
+                MatchTeams(match: next, logos: entry.logos, showsScore: false)
+                startText
+            } else {
+                // Beside the teams: under them it doesn't fit a medium widget's height.
+                HStack(spacing: 12) {
+                    MatchTeams(match: next, logos: entry.logos, showsScore: false, logoSize: 26)
+                    startText
                 }
+                EventLine(match: next)
             }
         } else if !entry.hasUpcomingList {
             Text("Couldn’t load matches. Open Flank to try again.")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.inkSoft)
         } else {
             Text("No matches scheduled")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.inkSoft)
         }
+    }
+
+    private var startText: some View {
+        Text(entry.nextStart.text(at: entry.date))
+            .font(.subheadline.weight(.semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
     }
 
     /// Always says how old the data is: the system decides when a widget refreshes, so
@@ -135,7 +143,7 @@ struct MatchWidgetView: View {
             Text("Updated \(updatedAt.formatted(isToday ? .dateTime.hour().minute() : .dateTime.day().month().hour().minute()))")
                 // Not `.caption2`: on big phones it grows past `.caption` with a custom font.
                 .font(.custom(AppFont.regular, size: 11, relativeTo: .caption))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.inkSoft)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
@@ -147,6 +155,7 @@ private struct MatchTeams: View {
     let match: WidgetMatch
     let logos: [URL: UIImage]
     let showsScore: Bool
+    var logoSize: CGFloat = 30
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -157,7 +166,7 @@ private struct MatchTeams: View {
 
     private func row(_ team: WidgetMatch.Team?) -> some View {
         HStack(spacing: 8) {
-            TeamLogo(team: team, logos: logos, size: 24)
+            TeamLogo(team: team, logos: logos, size: logoSize)
             Text(team?.displayName ?? "TBD")
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(1)
@@ -180,16 +189,16 @@ private struct LiveMatchRow: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            TeamLogo(team: match.firstTeam, logos: logos, size: 22)
+            TeamLogo(team: match.firstTeam, logos: logos, size: 26)
             name(match.firstTeam, alignment: .leading)
             Text("\(score(match.firstTeam)) – \(score(match.secondTeam))")
                 .font(.body.weight(.bold))
                 .monospacedDigit()
                 .fixedSize()
             name(match.secondTeam, alignment: .trailing)
-            TeamLogo(team: match.secondTeam, logos: logos, size: 22)
+            TeamLogo(team: match.secondTeam, logos: logos, size: 26)
         }
-        .foregroundStyle(.primary)
+        .foregroundStyle(Color.ink)
         .accessibilityElement(children: .combine)
     }
 
@@ -213,12 +222,13 @@ private struct EventLine: View {
         if let name = match.event?.name, !name.isEmpty {
             Text([name, match.event?.stage].compactMap { $0 }.joined(separator: " · "))
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.inkSoft)
                 .lineLimit(1)
         }
     }
 }
 
+/// A logo in a soft circle, like `TeamMark` in the app.
 private struct TeamLogo: View {
     let team: WidgetMatch.Team?
     let logos: [URL: UIImage]
@@ -230,6 +240,12 @@ private struct TeamLogo: View {
         team?.logo(dark: colorScheme == .dark).flatMap { logos[$0] }
     }
 
+    /// A question mark for a team that isn't decided yet.
+    private var initial: String {
+        guard let name = team?.displayName, name != "TBD", let first = name.first else { return "?" }
+        return String(first).uppercased()
+    }
+
     var body: some View {
         Group {
             if let image {
@@ -238,14 +254,15 @@ private struct TeamLogo: View {
                     .widgetAccentedRenderingMode(.fullColor)
                     .scaledToFit()
             } else {
-                Image(systemName: "shield.fill")
-                    .resizable()
-                    .scaledToFit()
-                    .foregroundStyle(.tertiary)
-                    .padding(2)
+                Text(initial)
+                    .font(.allo(fixedSize: size * 0.42).weight(.semibold))
+                    .foregroundStyle(Color.inkSoft)
             }
         }
+        // Room for a square logo's corners inside the circle.
+        .padding(size * 0.17)
         .frame(width: size, height: size)
+        .background(Color.surface, in: .circle)
         .accessibilityHidden(true)
     }
 }

@@ -7,163 +7,161 @@
 
 import SwiftUI
 
-/// The Players board of the Rankings tab: VLR.GG player stats by region and period.
-/// It has no navigation stack of its own; `RankingsHubView` hosts it.
-struct StatsView: View {
-    private static let scrollTopID = "player-stats-scroll-top"
+/// Where players compete. Raw values are the stats endpoint's `region`.
+enum StatsRegion: String, CaseIterable, Identifiable {
+    case all, americas, emea, pacific, china
+    case international = "intl"
 
-    @StateObject var statsVM = ShowStats()
-    @State private var selectedRegion: String = "All"
-    @State private var selectedTimeRange: String = "30 days"
-    @State private var retryToken = 0
-    /// The player whose stats sheet is open; only used for players without a profile.
-    @State private var detailedStat: PlayerStats?
-    let regions = ["All", "Americas", "EMEA", "Pacific", "China", "International"]
-    let timeRanges = ["30 days", "60 days", "90 days", "all-time"]
+    var id: Self { self }
 
-    let scrollToTopTrigger: Int
-
-    init(scrollToTopTrigger: Int = 0) {
-        self.scrollToTopTrigger = scrollToTopTrigger
+    var title: LocalizedStringKey {
+        switch self {
+        case .all: "All regions"
+        case .americas: "Americas"
+        case .emea: "EMEA"
+        case .pacific: "Pacific"
+        case .china: "China"
+        case .international: "International"
+        }
     }
+}
+
+/// How far back stats go. Raw values are the stats endpoint's `timespan`.
+enum StatsPeriod: String, CaseIterable, Identifiable {
+    case month = "30"
+    case twoMonths = "60"
+    case threeMonths = "90"
+    case allTime = "all"
+
+    var id: Self { self }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .month: "Last 30 days"
+        case .twoMonths: "Last 60 days"
+        case .threeMonths: "Last 90 days"
+        case .allTime: "All time"
+        }
+    }
+}
+
+/// The Players board of the Rankings tab: players and their rating, with every other
+/// number a tap away in a tray. `RankingsHubView` owns its data and filters and puts it
+/// in a scroll view.
+struct StatsView: View {
+    @ObservedObject var store: ShowStats
+    @Binding var region: StatsRegion
+    @Binding var period: StatsPeriod
+    let retry: () -> Void
+    let openProfile: (PlayerProfileLink) -> Void
+
+    @State private var isChoosingRegion = false
+    @State private var isChoosingPeriod = false
+    @State private var openStat: PlayerStats?
 
     var body: some View {
-        ScrollViewReader { scrollProxy in
-            ZStack {
-                VStack {
-                    LinearGradient(
-                        colors: [.primary.opacity(0.08), .clear],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .frame(height: 120)
-                    Spacer()
-                }
-                .ignoresSafeArea()
-                
-                ScrollView(showsIndicators: false) {
-                    VStack() {
-                        Color.clear
-                            .frame(height: 0)
-                            .id(Self.scrollTopID)
+        VStack(alignment: .leading, spacing: 0) {
+            filters
+            content
+        }
+        .padding(.horizontal, Space.gutter)
+        .flankTray(isPresented: $isChoosingRegion, title: "Region") {
+            StatsOptions(options: StatsRegion.allCases, selection: $region, title: \.title)
+        }
+        .flankTray(isPresented: $isChoosingPeriod, title: "Period") {
+            StatsOptions(options: StatsPeriod.allCases, selection: $period, title: \.title)
+        }
+        .flankTray(item: $openStat, title: { "\($0.player)" }) { stat in
+            PlayerStatTray(stat: stat, openProfile: openProfile)
+        }
+    }
 
-                        GlassEffectContainer(spacing: 10) {
-                            HStack(spacing: 10) {
-                                DropdownPicker(title: "Region", selection: $selectedRegion, options: regions) {
-                                    Text($0)
-                                } label: { value in
-                                    Label { value } icon: { Image(systemName: "globe") }
-                                        .fontWeight(.semibold)
-                                }
-                                .buttonStyle(.glass)
-                                .buttonBorderShape(.capsule)
-                                .controlSize(.large)
-
-                                DropdownPicker(title: "Period", selection: $selectedTimeRange, options: timeRanges) {
-                                    Text($0)
-                                } label: { value in
-                                    Label { value } icon: { Image(systemName: "clock") }
-                                        .fontWeight(.semibold)
-                                }
-                                .buttonStyle(.glass)
-                                .buttonBorderShape(.capsule)
-                                .controlSize(.large)
-
-                                Spacer()
-                            }
-                        }
-                        .padding(.horizontal)
-                        
-                        statsContent
-                    }
-                }
-                .refreshable {
-                    await fetchStats()
-                }
+    private var filters: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                buttons
+                Spacer(minLength: 12)
+                numberLabel
             }
-            .onChange(of: scrollToTopTrigger) {
-                withAnimation(.easeOut(duration: 0.3)) {
-                    scrollProxy.scrollTo(Self.scrollTopID, anchor: .top)
-                }
+            VStack(alignment: .leading, spacing: 4) {
+                buttons
+                numberLabel
             }
         }
-        .sheet(item: $detailedStat) { PlayerStatSheet(stat: $0) }
-        .task(id: "\(selectedRegion)|\(selectedTimeRange)|\(retryToken)") {
-            await fetchStats()
-        }
+        .frame(minHeight: 48)
+    }
+
+    /// Says what the numbers below it are.
+    private var numberLabel: some View {
+        Text("Rating")
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(Color.inkSoft)
+            .lineLimit(1)
     }
 
     @ViewBuilder
-    private var statsContent: some View {
-        if statsVM.stats.isEmpty {
-            switch statsVM.state {
+    private var buttons: some View {
+        SelectButton(title: region.title, label: "Region") { isChoosingRegion = true }
+        SelectButton(title: period.title, label: "Period") { isChoosingPeriod = true }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if store.stats.isEmpty {
+            switch store.state {
             case .idle, .loading:
-                ProgressView("Loading stats…")
-                    .padding(.top, 50)
+                SkeletonRows(count: 8)
             case .failed(let message, let retryable):
-                ListFailureView(title: "Stats unavailable", message: message, retryable: retryable) {
-                    retryToken += 1
-                }
-                .padding(.top, 30)
+                FailureState(title: "Stats unavailable", message: message, retryable: retryable, retry: retry)
             case .empty, .loaded, .showingSaved:
-                ContentUnavailableView(
-                    "No player stats",
-                    systemImage: "chart.bar",
-                    description: Text("Try another region or time range.")
-                )
-                .padding(.top, 30)
+                EmptyState(.chart, title: "No player stats", message: "Try another region or period.")
             }
         } else {
-            if case .showingSaved(let message, let isOffline) = statsVM.state {
-                SavedDataBanner(
+            if case .showingSaved(let message, let isOffline) = store.state {
+                SavedDataNotice(
                     offlineText: "Offline — showing saved stats",
                     failedText: "Couldn’t refresh — showing saved stats",
                     message: message,
                     isOffline: isOffline
                 )
-                .padding(.horizontal)
+                .padding(.vertical, 8)
             }
-            LazyVStack {
-                ForEach(statsVM.stats) { stat in
-                    PlayerStatTab(stat: stat) { detailedStat = stat }
-                        .padding(.horizontal)
+            LazyVStack(spacing: 0) {
+                ForEach(Array(store.stats.enumerated()), id: \.element.id) { index, stat in
+                    PlayerStatTab(stat: stat) { openStat = stat }
+                        .appearIn(index: index, list: "\(region)-\(period)")
                 }
             }
         }
     }
+}
 
-    private func fetchStats() async {
-        await statsVM.fetch(
-            for: regionToCode(selectedRegion),
-            for: timeRangeToAPIValue(selectedTimeRange)
-        )
-    }
-    
-    private func regionToCode(_ region: String) -> String {
-        switch region {
-        case "Americas": return "americas"
-        case "EMEA": return "emea"
-        case "Pacific": return "pacific"
-        case "China": return "china"
-        case "International": return "intl"
-        default: return "all"
-        }
-    }
-    
-    private func timeRangeToAPIValue(_ range: String) -> String {
-        switch range {
-        case "30 days": return "30"
-        case "60 days": return "60"
-        case "90 days": return "90"
-        case "all-time": return "all"
-        default: return "30"
+/// One tray of choices that closes on a pick.
+private struct StatsOptions<Option: Identifiable & Hashable>: View {
+    let options: [Option]
+    @Binding var selection: Option
+    let title: (Option) -> LocalizedStringKey
+
+    @Environment(\.trayNavigator) private var tray
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(options) { option in
+                OptionRow(title: title(option), isSelected: option == selection) {
+                    selection = option
+                    tray?.dismiss()
+                }
+            }
         }
     }
 }
 
 #Preview {
-    NavigationStack {
-        StatsView()
-            .navigationTitle("Rankings")
+    @Previewable @State var region = StatsRegion.all
+    @Previewable @State var period = StatsPeriod.month
+    @Previewable @StateObject var store = ShowStats()
+    ScrollView {
+        StatsView(store: store, region: $region, period: $period, retry: {}, openProfile: { _ in })
     }
+    .task { await store.fetch(for: region.rawValue, for: period.rawValue) }
 }

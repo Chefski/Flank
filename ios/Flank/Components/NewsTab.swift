@@ -5,9 +5,9 @@
 //  Created by Patryk Radziszewski on 22/04/2024.
 //
 
-import Foundation
 import SwiftUI
 
+/// A story in the news list: its headline and one grey line. Opens the article.
 struct NewsTab: View {
     let news: V3NewsSummary
 
@@ -15,335 +15,103 @@ struct NewsTab: View {
         NavigationLink {
             NewsArticleView(summary: news)
         } label: {
-            HStack(alignment: .top, spacing: 12) {
-                regionTile
-
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(news.title)
-                        .multilineTextAlignment(.leading)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
-
-                    if let description = news.description, !description.isEmpty {
-                        Text(description)
-                            .multilineTextAlignment(.leading)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(3)
-                    }
-
-                    // The day is the section header; the region tile's name goes here.
-                    if hasMeta {
-                        HStack(spacing: 4) {
-                            if let author = news.authorHandle, !author.isEmpty {
-                                Text(author)
-                                    .fontWeight(.semibold)
-                                    .foregroundStyle(.primary)
-                            }
-                            if let author = news.authorHandle, !author.isEmpty, news.regionName != nil {
-                                Text("·")
-                                    .foregroundStyle(.tertiary)
-                                    .accessibilityHidden(true)
-                            }
-                            if let region = news.regionName {
-                                Text(region)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .font(.footnote)
-                        .lineLimit(1)
-                        .padding(.top, 1)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .background(.thinMaterial, in: .rect(cornerRadius: 16, style: .continuous))
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint("Opens the article in Flank")
-    }
-
-    private var hasMeta: Bool {
-        !(news.authorHandle ?? "").isEmpty || news.regionName != nil
-    }
-
-    /// The region's flag, or a globe for international stories. Decorative: the
-    /// region name is in the meta line.
-    private var regionTile: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.primary.opacity(0.06))
-            if let flag = news.regionFlag {
-                Text(flag)
-                    .font(.system(size: 26))
-            } else {
-                Image(systemName: "globe")
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .frame(width: 44, height: 44)
-        .accessibilityHidden(true)
-    }
-}
-
-struct NewsArticleView: View {
-    let summary: V3NewsSummary
-
-    private let client: VLRAPIClient
-    @State private var loadState: NewsArticleLoadState = .loading
-    @State private var articleSections: [NativeArticleSection] = []
-    @State private var retryToken = 0
-
-    init(summary: V3NewsSummary, client: VLRAPIClient = .init()) {
-        self.summary = summary
-        self.client = client
-    }
-
-    var body: some View {
-        Group {
-            switch loadState {
-            case .loading:
-                NewsArticleLoadingView(summary: summary)
-            case .loaded(let article):
-                NewsArticleContentView(
-                    article: article,
-                    articleSections: articleSections,
-                    fallbackURL: summary.url
-                )
-            case .failed(let message, let retryable):
-                articleError(message: message, retryable: retryable)
-            }
-        }
-        .navigationBarTitleDisplayMode(.inline)
-        .task(id: "\(summary.id)-\(retryToken)") {
-            await loadArticle()
-        }
-    }
-
-    @MainActor
-    private func loadArticle() async {
-        loadState = .loading
-        articleSections = []
-        do {
-            let article = try await client.fetchNewsArticle(id: summary.id)
-            try Task.checkCancellation()
-            let sections = NativeArticleBody.makeSections(from: article.content)
-            try Task.checkCancellation()
-            articleSections = sections
-            loadState = .loaded(article)
-        } catch is CancellationError {
-            return
-        } catch {
-            guard !Task.isCancelled else { return }
-            loadState = .failed(
-                message: (error as? LocalizedError)?.errorDescription ?? error.localizedDescription,
-                retryable: (error as? VLRAPIError)?.isRetryable ?? true
-            )
-        }
-    }
-
-    private func articleError(message: String, retryable: Bool) -> some View {
-        ContentUnavailableView {
-            Label("Article Unavailable", systemImage: "doc.text.magnifyingglass")
-        } description: {
-            Text(message)
-        } actions: {
-            if retryable {
-                Button("Try Again") {
-                    retryToken += 1
-                }
-                .buttonStyle(.borderedProminent)
-            }
-
-            if let url = VLRAPI.pageURL(from: summary.url) {
-                Link("Open on VLR.GG", destination: url)
-            }
-        }
-    }
-}
-
-private struct NewsArticleContentView: View {
-    let article: V3NewsArticle
-    let articleSections: [NativeArticleSection]
-    let fallbackURL: String
-
-    private var externalURL: URL? {
-        VLRAPI.pageURL(from: article.url) ?? VLRAPI.pageURL(from: fallbackURL)
-    }
-
-    private var imageMedia: [V3ContentMedia] {
-        article.content.media.filter {
-            $0.type == "image" && VLRAPI.imageURL(from: $0.url) != nil
-        }
-    }
-
-    private var embedMedia: [V3ContentMedia] {
-        article.content.media.filter {
-            $0.type == "embed" && VLRAPI.pageURL(from: $0.url) != nil
-        }
-    }
-
-    var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 20) {
-                if let hero = imageMedia.first {
-                    NativeArticleImage(media: hero, isHero: true)
-                }
-
-                articleHeader
-
-                if article.content.hasReadableBody, !articleSections.isEmpty {
-                    NativeArticleBody(sections: articleSections)
-                } else {
-                    ContentUnavailableView(
-                        "Article Text Unavailable",
-                        systemImage: "doc.text",
-                        description: Text("This story does not currently include readable article content.")
-                    )
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 24)
-                }
-
-                ForEach(Array(imageMedia.dropFirst())) { media in
-                    NativeArticleImage(media: media, isHero: false)
-                }
-
-                if !embedMedia.isEmpty {
-                    ArticleEmbedsView(media: embedMedia)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(news.title)
+                    .font(ListRowMetrics.titleFont)
+                    .foregroundStyle(Color.ink)
+                // The day is the section's heading.
+                if let byline = news.byline() {
+                    Text(byline)
+                        .font(ListRowMetrics.subtitleFont)
+                        .foregroundStyle(Color.inkSoft)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal)
-            .padding(.bottom, 32)
-        }
-        .background {
-            LinearGradient(
-                colors: [.primary.opacity(0.06), .clear],
-                startPoint: .top,
-                endPoint: .center
-            )
-            .ignoresSafeArea()
-        }
-        .navigationTitle("Article")
-        .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                if let externalURL {
-                    ShareLink(item: externalURL, subject: Text(article.title)) {
-                        Label("Share Article", systemImage: "square.and.arrow.up")
-                            .labelStyle(.iconOnly)
-                    }
-                    .accessibilityHint("Opens the share sheet")
-
-                    Link(destination: externalURL) {
-                        Label("Open on VLR.GG", systemImage: "safari")
-                            .labelStyle(.iconOnly)
-                    }
-                    .accessibilityHint("Opens the original article in your browser")
-                }
-            }
-        }
-    }
-
-    private var articleHeader: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(article.title)
-                .font(.largeTitle.bold())
-                .accessibilityAddTraits(.isHeader)
-
-            if let description = article.description, !description.isEmpty {
-                Text(description)
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
-            }
-
-            VStack(alignment: .leading, spacing: 5) {
-                Text("VLR.GG")
-                    .fontWeight(.semibold)
-
-                if article.author.name != "Unknown", !article.author.name.isEmpty {
-                    Text("By \(article.author.name)")
-                } else if let handle = article.author.handle, !handle.isEmpty {
-                    Text("By \(handle)")
-                }
-
-                if let publishedAt = article.publishedAt {
-                    Text(publishedAt.formatted(date: .long, time: .shortened))
-                } else if let relativeTime = article.relativeTime, !relativeTime.isEmpty {
-                    Text(relativeTime)
-                }
-
-                if let event = article.event, !event.name.isEmpty {
-                    if let eventURL = VLRAPI.pageURL(from: event.url) {
-                        Link(event.name, destination: eventURL)
-                    } else {
-                        Text(event.name)
-                    }
-                }
-            }
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .padding(.vertical, Space.row)
             .accessibilityElement(children: .combine)
         }
+        .buttonStyle(PressableStyle(.row))
+        .accessibilityHint("Opens the article")
     }
 }
 
-private struct NativeArticleImage: View {
-    let media: V3ContentMedia
-    let isHero: Bool
+/// The latest story, given the room to be the one thing people see first.
+struct NewsLeadStory: View {
+    let news: V3NewsSummary
+
+    @Namespace private var namespace
+
+    private var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: Radius.large, style: .continuous)
+    }
 
     var body: some View {
-        AsyncImage(url: VLRAPI.imageURL(from: media.url)) { phase in
-            switch phase {
-            case .empty:
-                ZStack {
-                    Color.secondary.opacity(0.08)
-                    ProgressView()
+        NavigationLink {
+            NewsArticleView(summary: news)
+                .navigationTransition(.zoom(sourceID: news.id, in: namespace))
+        } label: {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(news.title)
+                    .font(.title.weight(.bold))
+                    .foregroundStyle(Color.ink)
+                if let description = news.description.nilIfBlank {
+                    Text(description)
+                        .font(.callout)
+                        .foregroundStyle(Color.inkSoft)
+                        .lineLimit(3)
                 }
-            case .success(let image):
-                image
-                    .resizable()
-                    .scaledToFit()
-            case .failure:
-                ZStack {
-                    Color.secondary.opacity(0.08)
-                    Label("Image unavailable", systemImage: "photo")
-                        .foregroundStyle(.secondary)
+                if let byline = news.byline(day: NewsDaySection(day: news.publishedDay(), articles: []).title()) {
+                    Text(byline)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.ink)
+                        .padding(.top, 6)
                 }
-            @unknown default:
-                EmptyView()
             }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(24)
+            .background(Color.surface, in: shape)
+            .accessibilityElement(children: .combine)
         }
-        .frame(maxWidth: .infinity)
-        .aspectRatio(isHero ? 16.0 / 9.0 : nil, contentMode: .fit)
-        .clipShape(.rect(cornerRadius: 12))
-        .accessibilityLabel(media.alt?.nilIfBlank ?? "Article image")
+        .buttonStyle(PressableStyle(.card))
+        .matchedTransitionSource(id: news.id, in: namespace) { $0.clipShape(shape) }
+        .accessibilityHint("Opens the article")
     }
 }
 
-private struct ArticleEmbedsView: View {
-    let media: [V3ContentMedia]
+private extension V3NewsSummary {
+    /// "Yesterday · raezeri · Brazil", with whatever of it is known.
+    func byline(day: String? = nil) -> String? {
+        [day, authorHandle, regionName].compactMap(\.nilIfBlank).joined(separator: " · ").nilIfBlank
+    }
+}
+
+/// The news list before it has loaded.
+struct NewsSkeleton: View {
+    @ScaledMetric(relativeTo: .title) private var leadHeight: CGFloat = 250
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Media")
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
-
-            ForEach(media) { item in
-                if let destination = VLRAPI.pageURL(from: item.url) {
-                    Link(destination: destination) {
-                        Label(item.alt?.nilIfBlank ?? "Open embedded media", systemImage: "play.rectangle")
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(12)
-                            .background(.thinMaterial, in: .rect(cornerRadius: 10))
-                    }
+        VStack(alignment: .leading, spacing: 0) {
+            SkeletonCard(height: leadHeight)
+                .padding(.top, 6)
+            SkeletonBar(width: 96)
+                .font(.title3.weight(.bold))
+                .padding(.top, 28)
+                .padding(.bottom, 4)
+            ForEach(0..<4, id: \.self) { index in
+                VStack(alignment: .leading, spacing: 4) {
+                    SkeletonBar(width: .infinity)
+                        .font(ListRowMetrics.titleFont)
+                    SkeletonBar(width: index.isMultiple(of: 2) ? 210 : 150)
+                        .font(ListRowMetrics.titleFont)
+                    SkeletonBar(width: 120)
+                        .font(ListRowMetrics.subtitleFont)
                 }
+                .padding(.vertical, Space.row)
+                .opacity(1 - 0.18 * Double(index))
             }
         }
+        .skeletonGroup()
     }
 }

@@ -2,8 +2,8 @@
 //  RankingsHubView.swift
 //  Flank
 //
-//  The Rankings tab: team rankings and player stats under one navigation stack,
-//  switched with a Teams / Players control at the top.
+//  The Rankings tab: team rankings and player stats on one screen, switched with big
+//  Teams / Players words at the top.
 //
 
 import SwiftUI
@@ -22,83 +22,94 @@ enum RankingsBoard: String, CaseIterable, Identifiable {
     }
 }
 
+/// Holds everything the two boards must not lose when they are switched: the stores, the
+/// filters and the search. The boards themselves are rebuilt on every switch.
 struct RankingsHubView: View {
-    /// Bumped when the Rankings tab is reselected; scrolls the visible board to the top.
-    let scrollToTopTrigger: Int
-
     @State private var board: RankingsBoard = .teams
-    /// The Players board is built the first time it's picked, then kept alive with the
-    /// Teams board, so switching back and forth keeps filters and scroll positions and
-    /// doesn't reload (each load scrapes VLR.GG).
-    @State private var hasShownPlayers = false
-    @State private var teamsScrollTrigger = 0
-    @State private var playersScrollTrigger = 0
-    /// Filters the Teams board.
-    @State private var teamSearchText = ""
 
-    init(scrollToTopTrigger: Int = 0) {
-        self.scrollToTopTrigger = scrollToTopTrigger
-    }
+    @StateObject private var rankings = ShowRankings()
+    @AppStorage("defaultRegion") private var defaultRegion = "na"
+    @State private var region: String?
+    @State private var teamsRetry = 0
+    @State private var teamSearch = TeamSearch()
+    @State private var seenPodium: [String] = []
+
+    @StateObject private var stats = ShowStats()
+    @State private var statsRegion = StatsRegion.all
+    @State private var statsPeriod = StatsPeriod.month
+    @State private var playersRetry = 0
+    /// Player stats load the first time their board is picked (each load scrapes VLR.GG).
+    @State private var hasShownPlayers = false
+    @State private var openedPlayer: PlayerProfileLink?
+
+    /// - Parameter scrollToTopTrigger: Unused: `ScreenScaffold` reads the same trigger
+    ///   from the environment.
+    init(scrollToTopTrigger: Int = 0) {}
+
+    private var shownRegion: String { region ?? defaultRegion }
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                Picker("Rankings", selection: $board) {
-                    ForEach(RankingsBoard.allCases) { board in
-                        Text(board.title).tag(board)
+            ScreenScaffold("Rankings", resetID: board) {
+                DirectionalSwitcher(selection: board, order: RankingsBoard.allCases) { board in
+                    switch board {
+                    case .teams:
+                        RankingsView(
+                            rankings: rankings,
+                            region: Binding(get: { shownRegion }, set: { region = $0 }),
+                            search: $teamSearch,
+                            seenPodium: $seenPodium,
+                            retry: { teamsRetry += 1 }
+                        )
+                    case .players:
+                        StatsView(
+                            store: stats,
+                            region: $statsRegion,
+                            period: $statsPeriod,
+                            retry: { playersRetry += 1 },
+                            openProfile: { openedPlayer = $0 }
+                        )
                     }
                 }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
-                .padding(.bottom, 8)
-
-                ZStack {
-                    boardView(.teams) {
-                        RankingsView(scrollToTopTrigger: teamsScrollTrigger, searchText: teamSearchText)
-                    }
-                    if hasShownPlayers {
-                        boardView(.players) {
-                            StatsView(scrollToTopTrigger: playersScrollTrigger)
-                        }
-                    }
-                }
-                .frame(maxHeight: .infinity)
+            } pinned: {
+                TextTabs(selection: $board, items: RankingsBoard.allCases.map { TabItem($0.title, value: $0) })
             }
-            .navigationTitle("Rankings")
-            .searchable(text: $teamSearchText, prompt: "Search teams")
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-        }
-        // The field filters teams, so typing on the Players board shows the Teams board.
-        .onChange(of: teamSearchText) { _, newText in
-            if !newText.isEmpty, board == .players {
-                board = .teams
+            .scrollDismissesKeyboard(.immediately)
+            .entranceScope()
+            .refreshable {
+                switch board {
+                case .teams: await rankings.fetch(for: shownRegion)
+                case .players: await fetchStats()
+                }
+            }
+            .task(id: "\(shownRegion)-\(teamsRetry)") {
+                await rankings.fetch(for: shownRegion)
+            }
+            .task(id: hasShownPlayers ? "\(statsRegion)|\(statsPeriod)|\(playersRetry)" : nil) {
+                guard hasShownPlayers else { return }
+                await fetchStats()
+            }
+            .navigationDestination(item: $openedPlayer) { player in
+                PlayerProfileView(playerID: player.id, name: player.name)
             }
         }
         .onChange(of: board) { _, newBoard in
-            if newBoard == .players {
-                hasShownPlayers = true
-            }
+            if newBoard == .players { hasShownPlayers = true }
         }
-        .onChange(of: scrollToTopTrigger) {
-            switch board {
-            case .teams: teamsScrollTrigger += 1
-            case .players: playersScrollTrigger += 1
-            }
-        }
+        // Pinned on first use, so changing the default in Settings doesn't swap the list
+        // someone is already looking at.
+        .onAppear { region = region ?? defaultRegion }
     }
 
-    /// Keeps a board in the hierarchy while hidden, out of sight and out of VoiceOver.
-    private func boardView<Content: View>(
-        _ kind: RankingsBoard,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        let isVisible = board == kind
-        return content()
-            .opacity(isVisible ? 1 : 0)
-            .allowsHitTesting(isVisible)
-            .accessibilityHidden(!isVisible)
+    private func fetchStats() async {
+        await stats.fetch(for: statsRegion.rawValue, for: statsPeriod.rawValue)
     }
+}
+
+/// A player page to push once the tray that asked for it has closed.
+struct PlayerProfileLink: Identifiable, Hashable {
+    let id: Int
+    let name: String
 }
 
 #Preview {

@@ -6,216 +6,85 @@
 //
 
 import SwiftUI
-import BetterSafariView
 
+/// Everything someone can set, in a sheet of its own: teams first, as they shape the rest.
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
 
-    @State private var showTermsOfService = false
-    @State private var showPrivacyPolicy = false
-    @State private var showAboutView = false
-    
-    @State private var showAlert = false
-    @State private var alertMessage = ""
-    
-    @AppStorage("defaultTab") private var defaultTab = "Upcoming"
-    @AppStorage("defaultRegion") private var defaultRegion = "na"
-    
-    private let regionNames = [
-        "na": "North America",
-        "eu": "Europe",
-        "br": "Brazil",
-        "ap": "Asia-Pacific",
-        "la-s": "LA South",
-        "kr": "Korea",
-        "cn": "China",
-        "gc": "Game Changers",
-        "la-n": "LA North",
-        "mn": "MENA"
-    ]
-
-    /// Region keys ordered by their display name.
-    private var sortedRegionKeys: [String] {
-        regionNames.keys.sorted {
-            (regionNames[$0] ?? $0).localizedCaseInsensitiveCompare(regionNames[$1] ?? $1) == .orderedAscending
-        }
-    }
-    
     var body: some View {
         NavigationStack {
-            List {
-                FavoriteTeamsSection()
-
-                MatchRemindersSection()
-
-                Section(header: Text("Info").font(.headline)) {
-                    Button(action: {
-                        showAboutView = true
-                    }) {
-                        Label("About", systemImage: "info.circle")
+            ScreenScaffold("Settings") {
+                VStack(alignment: .leading, spacing: Space.section) {
+                    FavoriteTeamsSection()
+                    VStack(alignment: .leading, spacing: 0) {
+                        SectionTitle("Preferences")
+                            .padding(.bottom, 4)
+                        MatchReminderSettings()
+                        DefaultSettings()
                     }
-                    .sheet(isPresented: $showAboutView, content: { AboutView() })
-                    Button(action: {
-                        showTermsOfService = true
-                    }) {
-                        Label("Terms of Service", systemImage: "doc.text")
-                    }
-                    .safariView(isPresented: $showTermsOfService) {
-                        SafariView(
-                            url: URL(string: "https://chef.ski/flank-terms-conditions")!,
-                            configuration: SafariView.Configuration(
-                                entersReaderIfAvailable: false,
-                                barCollapsingEnabled: true
-                            )
-                        )
-                        .preferredBarAccentColor(.clear)
-                        .preferredControlAccentColor(.accentColor)
-                        .dismissButtonStyle(.done)
-                    }
-                    Button(action: {
-                        showPrivacyPolicy = true
-                    }) {
-                        Label("Privacy Policy", systemImage: "shield")
-                    }
-                    .safariView(isPresented: $showPrivacyPolicy) {
-                        SafariView(
-                            url: URL(string: "https://chef.ski/flank-privacy-policy")!,
-                            configuration: SafariView.Configuration(
-                                entersReaderIfAvailable: false,
-                                barCollapsingEnabled: true
-                            )
-                        )
-                        .preferredBarAccentColor(.clear)
-                        .preferredControlAccentColor(.accentColor)
-                        .dismissButtonStyle(.done)
-                    }
+                    AppLinks()
                 }
-                
-                Section {
-                    DropdownPicker("Default Tab", selection: $defaultTab, options: ["Upcoming", "Results"]) {
-                        Text(LocalizedStringKey($0))
-                    }
-
-                    DropdownPicker("Default Region", selection: $defaultRegion, options: sortedRegionKeys) {
-                        Text(regionNames[$0] ?? $0)
-                    }
-                } header: {
-                    Text("Preferences")
-                        .font(.headline)
-                } footer: {
-                    Text("Default Tab picks the list the Matches tab opens on. Default Region picks the first region shown in Rankings.")
-                        .font(.footnote)
-                }
-                
-                Button(action: {
-                    openMail()
-                }) {
-                    Label("Contact", systemImage: "envelope.fill")
-                }
+                .padding(.horizontal, Space.gutter)
+                .padding(.top, 8)
+            } trailing: {
+                CircleIconButton(systemImage: "xmark", label: "Close") { dismiss() }
             }
-            .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
-                        dismiss()
-                    }
-                    .frame(minWidth: 44, minHeight: 44)
-                }
-            }
-            .alert(isPresented: $showAlert) {
-                Alert(title: Text("Error"), message: Text(alertMessage), dismissButton: .default(Text("OK")))
-            }
+            // A sheet has no status bar to keep the title off its edge.
+            .safeAreaPadding(.top, 14)
         }
-    }
-    
-    private func openMail() {
-        let email = "patryk@chef.ski"
-        let subject = "Contact from Flank app"
-        let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown"
-        let buildNumber = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "Unknown"
-        let body = "\n\n\n\n------------------\nApp Version: \(appVersion)\nBuild Number: \(buildNumber)"
-        
-        let urlString = "mailto:\(email)?subject=\(subject.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")&body=\(body.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")"
-        
-        guard let url = URL(string: urlString) else {
-            alertMessage = "Could not create email URL"
-            showAlert = true
-            return
-        }
-        
-        if UIApplication.shared.canOpenURL(url) {
-            UIApplication.shared.open(url, options: [:]) { success in
-                if !success {
-                    alertMessage = "Could not open mail app"
-                    showAlert = true
-                }
-            }
-        } else {
-            alertMessage = "No mail app available"
-            showAlert = true
-        }
+        .presentationBackground(Color.canvas)
     }
 }
 
-/// Settings section for local reminders before favourite teams' matches.
-private struct MatchRemindersSection: View {
+// MARK: - Reminders
+
+/// Local reminders before favourite teams' matches.
+private struct MatchReminderSettings: View {
     @AppStorage(MatchReminderScheduler.enabledKey) private var isEnabled = false
     @AppStorage(MatchReminderScheduler.leadTimeKey) private var leadMinutes = MatchReminderLeadTime.default.rawValue
+    @State private var isChoosingLeadTime = false
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var scheduler: MatchReminderScheduler { .shared }
-    private var favorites: FavoriteTeamsStore { .shared }
 
     private var isDenied: Bool {
         isEnabled && scheduler.authorizationStatus == .denied
     }
 
-    var body: some View {
-        Section {
-            Toggle(isOn: enabledBinding) {
-                Label("Match reminders", systemImage: "bell.badge")
-            }
-            // The app's primary tint is white in dark mode, which hides the switch's white knob.
-            .tint(.green)
+    private var leadTime: MatchReminderLeadTime {
+        MatchReminderLeadTime(rawValue: leadMinutes) ?? .default
+    }
 
-            if isEnabled {
-                DropdownPicker(
-                    "Remind me",
-                    selection: $leadMinutes,
-                    options: MatchReminderLeadTime.allCases.map(\.rawValue)
-                ) {
-                    Text((MatchReminderLeadTime(rawValue: $0) ?? .default).title)
-                }
-                .disabled(isDenied)
-                .onChange(of: leadMinutes) { _, value in
-                    reconcile()
-                }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Toggle(isOn: enabledBinding) {
+                ListRow(
+                    title: String(localized: "Match reminders"),
+                    subtitle: String(localized: "Before your favourite teams play")
+                )
             }
+            .toggleStyle(.flank)
 
             if isDenied {
-                VStack(alignment: .leading, spacing: 8) {
-                    Label("Notifications are off for Flank", systemImage: "bell.slash")
-                        .font(.subheadline.weight(.semibold))
-                    Text("Allow notifications in Settings to get match reminders.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                    Button("Open Settings") {
-                        if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
-                            openURL(url)
-                        }
-                    }
-                    .buttonStyle(.bordered)
+                deniedNotice
+                    .padding(.top, 8)
+                    .transition(.opacity)
+            } else if isEnabled {
+                SettingRow(title: String(localized: "Remind me"), value: leadTime.title) {
+                    isChoosingLeadTime = true
                 }
-                .padding(.vertical, 4)
+                .transition(.opacity)
             }
-        } header: {
-            Text("Notifications")
-                .font(.headline)
-        } footer: {
-            Text(footer)
-                .font(.footnote)
+        }
+        .animation(Motion.unless(reduceMotion, Motion.move), value: isEnabled)
+        .animation(Motion.unless(reduceMotion, Motion.move), value: isDenied)
+        .flankTray(isPresented: $isChoosingLeadTime, title: "Remind me") {
+            Choices(options: MatchReminderLeadTime.allCases, selection: leadTime, title: \.title) { choice in
+                leadMinutes = choice.rawValue
+                Task { await scheduler.reconcile() }
+            }
         }
         .task {
             await scheduler.refreshAuthorizationStatus()
@@ -227,11 +96,23 @@ private struct MatchRemindersSection: View {
         }
     }
 
-    private var footer: String {
-        if favorites.teams.isEmpty {
-            return "Get a notification before your favourite teams play. Follow a team with the star on its page first."
+    private var deniedNotice: some View {
+        SurfaceCard {
+            Text("Notifications are off for Flank")
+                .font(.headline)
+                .foregroundStyle(Color.ink)
+            Text("Allow them in Settings to get match reminders.")
+                .font(.subheadline)
+                .foregroundStyle(Color.inkSoft)
+                .padding(.top, 2)
+            Button("Open Settings") {
+                if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                    openURL(url)
+                }
+            }
+            .buttonStyle(.pillSmall)
+            .padding(.top, 10)
         }
-        return "Get a notification before your favourite teams play."
     }
 
     private var enabledBinding: Binding<Bool> {
@@ -247,9 +128,169 @@ private struct MatchRemindersSection: View {
             }
         }
     }
+}
 
-    private func reconcile() {
-        Task { await scheduler.reconcile() }
+// MARK: - Defaults
+
+/// Where the app starts out.
+private struct DefaultSettings: View {
+    @AppStorage("defaultTab") private var defaultTab = "Upcoming"
+    @AppStorage("defaultRegion") private var defaultRegion = "na"
+    @State private var isChoosingTab = false
+    @State private var isChoosingRegion = false
+
+    private static let tabs = ["Upcoming", "Results"]
+
+    private static let regionNames = [
+        "na": "North America",
+        "eu": "Europe",
+        "br": "Brazil",
+        "ap": "Asia-Pacific",
+        "la-s": "LA South",
+        "kr": "Korea",
+        "cn": "China",
+        "gc": "Game Changers",
+        "la-n": "LA North",
+        "mn": "MENA"
+    ]
+
+    /// Region keys ordered by their display name.
+    private static let regions = regionNames.keys.sorted {
+        regionName($0).localizedCaseInsensitiveCompare(regionName($1)) == .orderedAscending
+    }
+
+    private static func regionName(_ key: String) -> String {
+        regionNames[key] ?? key
+    }
+
+    private static func tabName(_ tab: String) -> String {
+        tab == "Results" ? String(localized: "Results") : String(localized: "Upcoming")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SettingRow(title: String(localized: "Open Matches on"), value: Self.tabName(defaultTab)) {
+                isChoosingTab = true
+            }
+            SettingRow(
+                title: String(localized: "Default region"),
+                subtitle: String(localized: "Shown first in Rankings"),
+                value: Self.regionName(defaultRegion)
+            ) {
+                isChoosingRegion = true
+            }
+        }
+        .flankTray(isPresented: $isChoosingTab, title: "Open Matches on") {
+            Choices(options: Self.tabs, selection: defaultTab, title: Self.tabName) { defaultTab = $0 }
+        }
+        .flankTray(isPresented: $isChoosingRegion, title: "Default region") {
+            Choices(options: Self.regions, selection: defaultRegion, title: Self.regionName) { defaultRegion = $0 }
+        }
+    }
+}
+
+// MARK: - The app
+
+private struct AppLinks: View {
+    private static let email = "patryk@chef.ski"
+
+    @State private var isShowingAbout = false
+    @State private var page: WebPage?
+    @State private var mailProblem: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            row("About Flank") { isShowingAbout = true }
+            row("Contact", action: openMail)
+            row("Terms of Service") { page = .terms }
+            row("Privacy Policy") { page = .privacy }
+        }
+        .flankTray(isPresented: $isShowingAbout, title: "About") { AboutView() }
+        .webPage($page)
+        .alert(
+            "Couldn’t write an email",
+            isPresented: Binding(get: { mailProblem != nil }, set: { if !$0 { mailProblem = nil } }),
+            presenting: mailProblem
+        ) { _ in
+            Button("OK") {}
+        } message: { problem in
+            Text("\(problem) You can write to \(Self.email).")
+        }
+    }
+
+    private func row(_ title: LocalizedStringResource, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            ListRow(title: String(localized: title))
+        }
+        .buttonStyle(PressableStyle(.row))
+    }
+
+    private func openMail() {
+        let subject = "Contact from Flank app"
+        let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown"
+        let buildNumber = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "Unknown"
+        let body = "\n\n\n\n------------------\nApp Version: \(appVersion)\nBuild Number: \(buildNumber)"
+
+        let urlString = "mailto:\(Self.email)?subject=\(subject.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")&body=\(body.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")"
+
+        guard let url = URL(string: urlString) else {
+            mailProblem = String(localized: "Could not create the email.")
+            return
+        }
+        guard UIApplication.shared.canOpenURL(url) else {
+            mailProblem = String(localized: "No mail app available.")
+            return
+        }
+        UIApplication.shared.open(url, options: [:]) { success in
+            if !success {
+                mailProblem = String(localized: "Could not open the mail app.")
+            }
+        }
+    }
+}
+
+// MARK: - Pieces
+
+/// A setting and what it is set to. Pressing it opens the tray to change it.
+private struct SettingRow: View {
+    let title: String
+    var subtitle: String?
+    let value: String
+    let action: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: action) {
+            ListRow(title: title, subtitle: subtitle, trailing: {
+                Text(value)
+                    .foregroundStyle(Color.inkSoft)
+                    .contentTransition(reduceMotion ? .opacity : .numericText())
+                    .animation(Motion.unless(reduceMotion, Motion.move), value: value)
+            })
+        }
+        .buttonStyle(PressableStyle(.row))
+    }
+}
+
+/// A tray's list of options. Picking one closes the tray.
+private struct Choices<Option: Hashable>: View {
+    let options: [Option]
+    let selection: Option
+    let title: (Option) -> String
+    let onPick: (Option) -> Void
+
+    @Environment(\.trayNavigator) private var tray
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(options, id: \.self) { option in
+                OptionRow(title: title(option), isSelected: option == selection) {
+                    onPick(option)
+                    tray?.dismiss()
+                }
+            }
+        }
     }
 }
 

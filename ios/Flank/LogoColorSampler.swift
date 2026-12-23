@@ -18,8 +18,8 @@ struct LogoColors: Sendable, Equatable {
 /// Extracts colours and tone from team and event logos for card and hero tints.
 ///
 /// Each logo is downloaded and analysed once per launch: results are kept in memory,
-/// and concurrent requests for the same logo share one download. The download goes
-/// through `URLSession.shared`, so it can reuse the response `AsyncImage` already cached.
+/// and concurrent requests for the same logo share one download, also with the
+/// `RemoteImage` that shows it.
 @MainActor
 enum LogoColorSampler {
     private static var cache: [URL: LogoAnalysis] = [:]
@@ -57,7 +57,7 @@ enum LogoColorSampler {
 
         let task = Task { () -> LogoAnalysis? in
             defer { inFlight[url] = nil }
-            guard let data = await download(url) else { return nil }
+            guard let data = await ImageStore.shared.data(for: url) else { return nil }
             let analysis = await Task.detached(priority: .utility) { LogoAnalysis(data: data) }.value
             if let analysis {
                 cache[url] = analysis
@@ -66,15 +66,6 @@ enum LogoColorSampler {
         }
         inFlight[url] = task
         return await task.value
-    }
-
-    private static func download(_ url: URL) async -> Data? {
-        guard let (data, response) = try? await URLSession.shared.data(from: url),
-              let response = response as? HTTPURLResponse,
-              (200...299).contains(response.statusCode) else {
-            return nil
-        }
-        return data
     }
 }
 
@@ -321,6 +312,7 @@ private struct LogoContrastModifier: ViewModifier {
     func body(content: Content) -> some View {
         treated(content)
             .task(id: logo) {
+                guard LogoColorSampler.cachedTone(for: logo) == nil else { return }
                 let logo = logo
                 let tone = await LogoColorSampler.tone(for: logo)
                 guard !Task.isCancelled else { return }

@@ -139,6 +139,29 @@ struct V2PlayerProfile: Decodable, Sendable {
 
 struct V2ProfileMatchTeam: Decodable, Sendable {
     let name: String
+    let logo: String?
+}
+
+/// The tidier copy of a match that newer API builds nest inside each row.
+struct V2ProfileMatchListing: Decodable, Sendable {
+    struct Event: Decodable, Sendable {
+        let name: String?
+        let stage: String?
+        let series: String?
+    }
+
+    struct Team: Decodable, Sendable {
+        let name: String?
+        let logo: String?
+    }
+
+    struct Display: Decodable, Sendable {
+        let date: String?
+    }
+
+    let event: Event?
+    let teams: [Team]?
+    let display: Display?
 }
 
 struct V2ProfileMatch: Decodable, Sendable {
@@ -151,10 +174,27 @@ struct V2ProfileMatch: Decodable, Sendable {
     let team2: V2ProfileMatchTeam
     let score: String?
     let result: String?
+    let listing: V2ProfileMatchListing?
 
     enum CodingKeys: String, CodingKey {
         case url, event, date, time, score, result, team1, team2
         case matchID = "match_id"
+        case listing = "match"
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        matchID = try container.decode(String.self, forKey: .matchID)
+        url = try container.decodeIfPresent(String.self, forKey: .url)
+        event = try container.decodeIfPresent(String.self, forKey: .event)
+        date = try container.decodeIfPresent(String.self, forKey: .date)
+        time = try container.decodeIfPresent(String.self, forKey: .time)
+        team1 = try container.decode(V2ProfileMatchTeam.self, forKey: .team1)
+        team2 = try container.decode(V2ProfileMatchTeam.self, forKey: .team2)
+        score = try container.decodeIfPresent(String.self, forKey: .score)
+        result = try container.decodeIfPresent(String.self, forKey: .result)
+        // Only makes the row nicer, so it must never cost the row.
+        listing = try? container.decodeIfPresent(V2ProfileMatchListing.self, forKey: .listing)
     }
 
     var identityKey: String { matchID }
@@ -383,12 +423,19 @@ private extension Result {
     }
 }
 
+// MARK: - Team
+
 struct TeamProfileView: View {
-    @Environment(\.colorScheme) private var colorScheme
     @StateObject private var viewModel: TeamProfileViewModel
     @StateObject private var sectionsViewModel: TeamSectionsViewModel
     @State private var selectedSection: TeamProfileSection = .overview
     @State private var reloadToken = 0
+    @State private var scrollPosition = ScrollPosition(edge: .top)
+    @State private var areTabsStuck = false
+    @State private var headerHeight: CGFloat = 0
+    @State private var pageHeight: CGFloat = 0
+    /// The team's own colour, for the bars on Maps. Nil when its logo is black and white.
+    @State private var accent: Color?
 
     private let teamID: Int
     private let fallbackName: String
@@ -408,24 +455,155 @@ struct TeamProfileView: View {
     }
 
     var body: some View {
-        ZStack {
-            Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
-            content
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                header
+                    .padding(.horizontal, Space.gutter)
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { headerHeight = $0 }
+                if case .failed(let message, let retryable) = viewModel.state {
+                    FailureState(title: "Team unavailable", message: message, retryable: retryable) {
+                        reloadToken += 1
+                    }
+                    .padding(.horizontal, Space.gutter)
+                } else {
+                    tabs
+                        .sticksToTop()
+                    sections
+                }
+            }
         }
-        .navigationTitle(fallbackName)
-        .navigationBarTitleDisplayMode(.inline)
+        .scrollIndicators(.hidden)
+        .scrollPosition($scrollPosition)
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            headerHeight > 0 && geometry.contentOffset.y + geometry.contentInsets.top > headerHeight
+        } action: { _, isStuck in
+            areTabsStuck = isStuck
+        }
+        .onGeometryChange(for: CGFloat.self, of: \.size.height) { pageHeight = $0 }
+        .refreshable {
+            if selectedSection == .overview {
+                await viewModel.load(forceRefresh: true)
+            } else {
+                await sectionsViewModel.refresh(selectedSection)
+            }
+        }
+        .detailScreen(title: displayName)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 FavoriteTeamButton(teamID: teamID, name: displayName, logo: displayLogo)
             }
-            externalLink(
-                path: "/team/\(teamID)",
-                label: "View team on VLR.GG"
-            )
+            // The star draws its own circle; the system's glass around it would double up.
+            .sharedBackgroundVisibility(.hidden)
+            externalLink(path: "/team/\(teamID)", label: "View team on VLR.GG")
         }
         .task(id: reloadToken) { await viewModel.load() }
+        .task(id: image) {
+            let color = MatchCardColor.fill(from: await LogoColorSampler.colors(for: image.preferred(for: .dark)))
+            if !Task.isCancelled { accent = color }
+        }
         .onChange(of: displayName, initial: true) { _, name in
             FavoriteTeamsStore.shared.refreshDetails(teamID: teamID, name: name, logo: displayLogo)
+        }
+        .onChange(of: selectedSection) {
+            // A new section starts at its top, with the tabs left where they are.
+            if areTabsStuck { scrollPosition.scrollTo(y: headerHeight) }
+        }
+    }
+
+    // MARK: Header
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            TeamProfileHeader(name: displayName, line: summary, image: image, isLoading: isLoading)
+            if isLoading {
+                SkeletonTiles(count: 3)
+            } else if let rating = loadedProfile?.rating, rating.hasNumbers {
+                StatGrid {
+                    if let record = rating.record { StatTile(value: record, label: "Record") }
+                    if let rate = rating.winRate { StatTile(value: TeamMapPercent.text(rate), label: "Win rate") }
+                    if let points = rating.rating.nilIfBlank { StatTile(value: points, label: "Rating") }
+                }
+            }
+        }
+        .padding(.bottom, 4)
+    }
+
+    private var summary: String? {
+        guard let profile = loadedProfile else { return nil }
+        let country = profile.country?.lowercased() == "un" ? nil : (profile.countryName ?? profile.country).nilIfBlank
+        return [profile.rating?.rank.nilIfBlank.map { String(localized: "Rank \($0)") }, country]
+            .compactMap { $0 }
+            .joined(separator: " · ")
+            .nilIfBlank
+    }
+
+    private var tabs: some View {
+        ChipPicker("Team profile section", options: TeamProfileSection.allCases, selection: $selectedSection) {
+            Text($0.title)
+        }
+        // Keeps the pills clear of the bar's soft edge once they are stuck under it.
+        .padding(.top, 18)
+        .padding(.bottom, 8)
+        .background(Color.canvas)
+        .overlay(alignment: .bottom) {
+            LinearGradient(colors: [.canvas, .canvas.opacity(0)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 16)
+                .offset(y: 16)
+                .opacity(areTabsStuck ? 1 : 0)
+                .allowsHitTesting(false)
+        }
+    }
+
+    // MARK: Sections
+
+    private var sections: some View {
+        DirectionalSwitcher(selection: selectedSection, order: TeamProfileSection.allCases) { section in
+            VStack(alignment: .leading, spacing: Space.section) {
+                if section == .overview {
+                    overview
+                } else {
+                    TeamSectionContent(
+                        section: section,
+                        teamName: displayName,
+                        accent: accent ?? .ink,
+                        viewModel: sectionsViewModel
+                    )
+                }
+            }
+            .padding(.horizontal, Space.gutter)
+            .padding(.top, 16)
+            .padding(.bottom, Space.section)
+            // At least a page tall, so a short section can't drag stuck tabs back down.
+            .frame(maxWidth: .infinity, minHeight: max(0, pageHeight - 60), alignment: .top)
+        }
+    }
+
+    @ViewBuilder
+    private var overview: some View {
+        if case .loaded(let profile, let matches, let profileIssue, let matchIssue) = viewModel.state {
+            if let profileIssue { Notice("Team details unavailable", detail: profileIssue) }
+            if let matchIssue { Notice("Recent matches unavailable", detail: matchIssue) }
+            if let profile { TeamLineup(members: profile.roster ?? []) }
+            if matchIssue == nil { RecentMatchesSection(matches: matches) }
+            if let profile {
+                EventResultsSection(placements: profile.eventPlacements ?? [])
+                ProfileFacts(facts: [
+                    ("Short name", profile.tag),
+                    ("Peak rating", profile.rating?.peakRating),
+                    ("Prize money", profile.totalWinnings)
+                ])
+            }
+        } else {
+            SkeletonRows()
+        }
+    }
+
+    // MARK: Profile
+
+    private var isLoading: Bool {
+        switch viewModel.state {
+        case .idle, .loading: true
+        case .loaded, .failed: false
         }
     }
 
@@ -438,6 +616,14 @@ struct TeamProfileView: View {
         (loadedProfile?.name).nilIfBlank ?? fallbackName
     }
 
+    private var image: V3Image {
+        V3Image(
+            url: ProfilePicture.real(loadedProfile?.logo ?? fallbackLogo),
+            lightURL: ProfilePicture.real(loadedProfile?.logoLight),
+            darkURL: ProfilePicture.real(loadedProfile?.logoDark)
+        )
+    }
+
     /// The logo saved with a favourite. Match lists show logos on a dark card, so this
     /// prefers the dark variant like they do.
     private var displayLogo: String? {
@@ -448,90 +634,71 @@ struct TeamProfileView: View {
             for: .dark
         )
     }
+}
 
-    @ViewBuilder
-    private var content: some View {
-        switch viewModel.state {
-        case .idle, .loading:
-            ProgressView("Loading team profile…")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        case .failed(let message, let retryable):
-            ProfileFailureView(title: "Team unavailable", message: message, retryable: retryable) {
-                reloadToken += 1
-            }
-        case .loaded(let profile, let matches, let profileIssue, let matchIssue):
-            ScrollView {
-                LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
-                    TeamProfileHeader(
-                        name: profile?.name ?? fallbackName,
-                        tag: profile?.tag,
-                        country: profile?.countryName ?? profile?.country,
-                        logo: VLRAPI.preferredLogo(
-                            fallback: profile?.logo ?? fallbackLogo,
-                            light: profile?.logoLight,
-                            dark: profile?.logoDark,
-                            for: colorScheme
-                        )
-                    )
-                    .padding([.horizontal, .top])
+private extension V2TeamRating {
+    var winRate: Double? {
+        guard let match = streak?.firstMatch(of: /(\d+)\s*W\s*(\d+)\s*L/),
+              let wins = Double(match.1), let losses = Double(match.2), wins + losses > 0 else { return nil }
+        return wins / (wins + losses)
+    }
 
-                    Section {
-                        VStack(spacing: 16) {
-                            switch selectedSection {
-                            case .overview:
-                                overview(
-                                    profile: profile,
-                                    matches: matches,
-                                    profileIssue: profileIssue,
-                                    matchIssue: matchIssue
-                                )
-                            case .schedule, .maps, .roster, .transfers:
-                                TeamSectionContent(
-                                    section: selectedSection,
-                                    teamName: displayName,
-                                    viewModel: sectionsViewModel
-                                )
+    var hasNumbers: Bool { record != nil || rating.nilIfBlank != nil }
+}
+
+/// The team's players as a row of faces. Coaches and everyone else are on Roster.
+private struct TeamLineup: View {
+    let members: [V2TeamRosterMember]
+
+    @ScaledMetric(relativeTo: .subheadline) private var faceWidth: CGFloat = 76
+
+    var body: some View {
+        let players = members.filter { !$0.isStaffMember }
+        VStack(alignment: .leading, spacing: 16) {
+            SectionTitle("Players")
+            if players.isEmpty {
+                ProfileNothing("No players listed.")
+            } else {
+                ScrollView(.horizontal) {
+                    HStack(alignment: .top, spacing: 12) {
+                        ForEach(players, id: \.identityKey) { player in
+                            if let id = player.id.flatMap(Int.init) {
+                                NavigationLink {
+                                    PlayerProfileView(playerID: id, name: player.alias)
+                                } label: {
+                                    face(player)
+                                }
+                                .buttonStyle(PressableStyle(.card))
+                                .accessibilityHint("Opens the player")
+                            } else {
+                                face(player)
                             }
                         }
-                        .id(selectedSection)
-                        .padding(.horizontal)
-                        .padding(.top, 4)
-                        .padding(.bottom, 24)
-                    } header: {
-                        TeamSectionPicker(selection: $selectedSection)
                     }
                 }
-            }
-            .refreshable {
-                if selectedSection == .overview {
-                    await viewModel.load(forceRefresh: true)
-                } else {
-                    await sectionsViewModel.refresh(selectedSection)
-                }
+                .scrollIndicators(.hidden)
+                .contentMargins(.horizontal, Space.gutter, for: .scrollContent)
+                .padding(.horizontal, -Space.gutter)
             }
         }
     }
 
-    @ViewBuilder
-    private func overview(
-        profile: V2TeamProfile?,
-        matches: [V2ProfileMatch],
-        profileIssue: String?,
-        matchIssue: String?
-    ) -> some View {
-        if let profileIssue { ProfileIssueBanner(text: "Profile details unavailable: \(profileIssue)") }
-        if let matchIssue { ProfileIssueBanner(text: "Match history unavailable: \(matchIssue)") }
-
-        if let profile {
-            if profile.hasSnapshot { TeamSnapshotCard(profile: profile) }
-            TeamRosterCard(members: profile.roster ?? [])
-            PlacementCard(placements: profile.eventPlacements ?? [])
+    private func face(_ player: V2TeamRosterMember) -> some View {
+        VStack(spacing: 8) {
+            RoundThumb(.person, url: ProfilePicture.real(player.avatar), name: player.alias, size: 72)
+            Text(player.alias)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
-        if matchIssue == nil {
-            ProfileMatchesCard(matches: matches, emptyTitle: "No recent team matches")
-        }
+        .frame(width: max(faceWidth, 76))
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
     }
 }
+
+// MARK: - Player
 
 struct PlayerProfileView: View {
     @StateObject private var viewModel: PlayerProfileViewModel
@@ -551,434 +718,114 @@ struct PlayerProfileView: View {
     }
 
     var body: some View {
-        ZStack {
-            Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
-            content
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                ProfileHero(name: displayName, line: summary, isLoading: isLoading) { photo }
+                VStack(alignment: .leading, spacing: Space.section) { content }
+            }
+            .padding(.horizontal, Space.gutter)
+            .padding(.bottom, Space.section)
         }
-        .navigationTitle(fallbackName)
-        .navigationBarTitleDisplayMode(.inline)
+        .scrollIndicators(.hidden)
+        .refreshable { await viewModel.load(forceRefresh: true) }
+        .detailScreen(title: displayName)
         .toolbar {
-            externalLink(
-                path: "/player/\(playerID)",
-                label: "View player on VLR.GG"
-            )
+            externalLink(path: "/player/\(playerID)", label: "View player on VLR.GG")
         }
         .task(id: reloadToken) { await viewModel.load() }
+    }
+
+    @ViewBuilder
+    private var photo: some View {
+        if isLoading {
+            // Not the initial, which would flash before every photo.
+            Circle()
+                .fill(Color.surface)
+                .frame(width: 104, height: 104)
+        } else {
+            RoundThumb(.person, url: ProfilePicture.real(loadedProfile?.avatar), name: displayName, size: 104)
+        }
     }
 
     @ViewBuilder
     private var content: some View {
         switch viewModel.state {
         case .idle, .loading:
-            ProgressView("Loading player profile…")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            SkeletonTiles(count: 3)
+            SkeletonRows()
         case .failed(let message, let retryable):
-            ProfileFailureView(title: "Player unavailable", message: message, retryable: retryable) {
+            FailureState(title: "Player unavailable", message: message, retryable: retryable) {
                 reloadToken += 1
             }
         case .loaded(let profile, let matches, let profileIssue, let matchIssue):
-            ScrollView {
-                LazyVStack(spacing: 16) {
-                    PlayerProfileHeader(profile: profile, fallbackName: fallbackName)
-
-                    if let profileIssue { ProfileIssueBanner(text: "Profile details unavailable: \(profileIssue)") }
-                    if let matchIssue { ProfileIssueBanner(text: "Match history unavailable: \(matchIssue)") }
-
-                    if let profile {
-                        PlayerAgentCard(stats: profile.agentStats ?? [])
-                        PlacementCard(placements: profile.eventPlacements ?? [])
-                    }
-                    if matchIssue == nil {
-                        ProfileMatchesCard(matches: matches, emptyTitle: "No recent player matches")
-                    }
-                }
-                .padding()
-            }
-            .refreshable { await viewModel.load(forceRefresh: true) }
-        }
-    }
-}
-
-private struct TeamProfileHeader: View {
-    let name: String
-    let tag: String?
-    let country: String?
-    let logo: String?
-
-    var body: some View {
-        VStack(spacing: 12) {
-            ProfileImage(url: logo, symbol: "person.2.fill", size: 92)
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(name).font(.title.bold())
-                if let tag = tag.nilIfBlank { Text(tag).font(.headline).foregroundStyle(.secondary) }
-            }
-            .multilineTextAlignment(.center)
-            if let country = country.nilIfBlank { Text(country).foregroundStyle(.secondary) }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(20)
-        .profileSurface(cornerRadius: 24)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-private struct PlayerProfileHeader: View {
-    let profile: V2PlayerProfile?
-    let fallbackName: String
-
-    var body: some View {
-        VStack(spacing: 12) {
-            ProfileImage(url: profile?.avatar, symbol: "person.crop.circle.fill", size: 96)
-            Text(profile?.name ?? fallbackName).font(.title.bold()).italic()
-            if let realName = profile?.realName.nilIfBlank {
-                Text(realName).font(.headline).foregroundStyle(.secondary)
-            }
-            HStack(spacing: 8) {
-                if let country = profile?.country.nilIfBlank {
-                    Label(country.uppercased(), systemImage: "globe")
-                }
-                if let team = profile?.currentTeam?.name.nilIfBlank {
-                    Label(team, systemImage: "person.2.fill")
-                }
-            }
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.secondary)
-            .multilineTextAlignment(.center)
-            if let joined = profile?.currentTeam?.joined.nilIfBlank {
-                Text(joined).font(.caption).foregroundStyle(.secondary)
-            }
-            if let winnings = profile?.totalWinnings.nilIfBlank {
-                Label("Career winnings \(winnings)", systemImage: "trophy.fill")
-                    .font(.subheadline.weight(.semibold))
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(20)
-        .profileSurface(cornerRadius: 24)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-private struct TeamSnapshotCard: View {
-    let profile: V2TeamProfile
-
-    var body: some View {
-        ProfileCard(title: "At a glance", symbol: "chart.line.uptrend.xyaxis") {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) { metrics }
-                VStack(spacing: 10) { metrics }
+            if let profileIssue { Notice("Player details unavailable", detail: profileIssue) }
+            if let matchIssue { Notice("Recent matches unavailable", detail: matchIssue) }
+            headline(profile: profile, matches: matches)
+            if let profile { PlayerAgentsSection(stats: profile.agentStats ?? []) }
+            if matchIssue == nil { RecentMatchesSection(matches: matches) }
+            if let profile {
+                EventResultsSection(placements: profile.eventPlacements ?? [])
+                ProfileFacts(facts: [
+                    ("Name", profile.realName),
+                    ("Country", ProfileText.countryName(profile.country)),
+                    ("Team", profile.currentTeam?.name),
+                    ("On the team", profile.currentTeam?.joined.map(ProfileText.sentenceCase)),
+                    ("Prize money", profile.totalWinnings)
+                ])
             }
         }
     }
 
-    @ViewBuilder private var metrics: some View {
-        if let rank = profile.rating?.rank.nilIfBlank { ProfileMetric(label: "Rank", value: rank) }
-        if let rating = profile.rating?.rating.nilIfBlank { ProfileMetric(label: "Rating", value: rating) }
-        if let peak = profile.rating?.peakRating.nilIfBlank { ProfileMetric(label: "Peak", value: peak) }
-        if let record = profile.rating?.record { ProfileMetric(label: "Record", value: record) }
-        if let winnings = profile.totalWinnings.nilIfBlank { ProfileMetric(label: "Winnings", value: winnings) }
-    }
-}
-
-private struct TeamRosterCard: View {
-    let members: [V2TeamRosterMember]
-
-    var body: some View {
-        ProfileCard(title: "Current roster", symbol: "person.3.fill") {
-            if members.isEmpty {
-                ProfileEmptyState(title: "Roster unavailable", symbol: "person.3")
-            } else {
-                ForEach(members, id: \.identityKey) { member in
-                    TeamRosterMemberLink(member: member)
-                }
-            }
-        }
-    }
-}
-
-struct RosterRow: View {
-    let member: V2TeamRosterMember
-    let showsDisclosure: Bool
-    /// An extra caption line, e.g. when a former player joined and left.
-    var detail: String?
-
-    var body: some View {
-        HStack(spacing: 12) {
-            ProfileImage(url: member.avatar, symbol: "person.crop.circle.fill", size: 46)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 5) {
-                    Text(member.alias).font(.body.weight(.semibold))
-                    if member.isCaptain == true {
-                        Image(systemName: "star.fill")
-                            .foregroundStyle(.yellow)
-                            .accessibilityLabel("Captain")
-                    }
-                }
-                Text([member.realName.nilIfBlank, member.role.nilIfBlank, member.isStaff == true ? "Staff" : nil]
-                    .compactMap { $0 }.joined(separator: " · "))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                if let detail = detail.nilIfBlank {
-                    Text(detail).font(.caption2).foregroundStyle(.tertiary)
-                }
-            }
-            Spacer()
-            if let country = member.country.nilIfBlank { Text(country.uppercased()).font(.caption2.bold()).foregroundStyle(.secondary) }
-            if showsDisclosure { Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary) }
-        }
-        .frame(minHeight: 52)
-        .contentShape(.rect)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-private struct PlayerAgentCard: View {
-    let stats: [V2PlayerAgentStat]
-
-    var body: some View {
-        ProfileCard(title: "Recent agent performance", symbol: "scope") {
-            if stats.isEmpty {
-                ProfileEmptyState(title: "Performance unavailable", symbol: "chart.bar")
-            } else {
-                ForEach(stats.prefix(5), id: \.agent) { stat in
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text(stat.agent).font(.headline)
-                            Spacer()
-                            if let usage = stat.usagePercent.nilIfBlank { Text(usage).foregroundStyle(.secondary) }
-                        }
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 8) { metrics(for: stat) }
-                            VStack(spacing: 8) { metrics(for: stat) }
-                        }
-                    }
-                    .padding(.vertical, 4)
-                    .accessibilityElement(children: .combine)
-                }
-            }
-        }
-    }
-
+    /// VLR.GG has no overall number for a player here, so these are the three things the
+    /// page does know for sure.
     @ViewBuilder
-    private func metrics(for stat: V2PlayerAgentStat) -> some View {
-        if let rating = stat.rating.nilIfBlank { ProfileMetric(label: "Rating", value: rating) }
-        if let acs = stat.averageCombatScore.nilIfBlank { ProfileMetric(label: "ACS", value: acs) }
-        if let kd = stat.killDeathRatio.nilIfBlank { ProfileMetric(label: "K/D", value: kd) }
-        if let adr = stat.averageDamagePerRound.nilIfBlank { ProfileMetric(label: "ADR", value: adr) }
-    }
-}
-
-private struct PlacementCard: View {
-    let placements: [V2EventPlacement]
-
-    var body: some View {
-        ProfileCard(title: "Recent event results", symbol: "trophy.fill") {
-            if placements.isEmpty {
-                ProfileEmptyState(title: "Event results unavailable", symbol: "trophy")
-            } else {
-                ForEach(placements.prefix(4), id: \.identityKey) { placement in
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(placement.event).font(.subheadline.weight(.semibold))
-                            Text([placement.series.nilIfBlank, placement.team.nilIfBlank, placement.date.nilIfBlank]
-                                .compactMap { $0 }.joined(separator: " · "))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        VStack(alignment: .trailing, spacing: 2) {
-                            Text(placement.placement.nilIfBlank ?? "–").font(.headline)
-                            if let prize = placement.prize.nilIfBlank {
-                                Text(prize).font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
+    private func headline(profile: V2PlayerProfile?, matches: [V2ProfileMatch]) -> some View {
+        let form = matches.prefix(10).compactMap(\.outcome)
+        let agent = profile?.agentStats?.first?.agent.nilIfBlank
+        let winnings = profile?.totalWinnings.nilIfBlank
+        if !form.isEmpty || agent != nil || winnings != nil {
+            StatGrid {
+                if let agent { StatTile(value: AgentMark.displayName(agent), label: "Top agent") }
+                if !form.isEmpty {
+                    let wins = form.count { $0 == .won }
+                    StatTile(value: "\(wins)–\(form.count - wins)", label: "Last \(form.count)")
                 }
+                if let winnings { StatTile(value: ProfileText.shortMoney(winnings), label: "Prize money") }
             }
         }
     }
-}
 
-private struct ProfileMatchesCard: View {
-    let matches: [V2ProfileMatch]
-    let emptyTitle: String
-
-    var body: some View {
-        ProfileCard(title: "Recent matches", symbol: "clock.arrow.circlepath") {
-            if matches.isEmpty {
-                ProfileEmptyState(title: emptyTitle, symbol: "calendar.badge.minus")
-            } else {
-                ForEach(matches.prefix(6), id: \.identityKey) { match in
-                    if let matchID = match.numericID {
-                        NavigationLink {
-                            MatchDetailView(matchID: matchID, fallbackURL: match.url)
-                        } label: {
-                            ProfileMatchRow(match: match, showsDisclosure: true)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityHint("Opens match details")
-                    } else {
-                        ProfileMatchRow(match: match, showsDisclosure: false)
-                    }
-                }
-            }
+    private var isLoading: Bool {
+        switch viewModel.state {
+        case .idle, .loading: true
+        case .loaded, .failed: false
         }
     }
-}
 
-private struct ProfileMatchRow: View {
-    let match: V2ProfileMatch
-    let showsDisclosure: Bool
-
-    var body: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("\(match.team1.name) vs \(match.team2.name)").font(.subheadline.weight(.semibold))
-                Text([match.event.nilIfBlank, match.date.nilIfBlank, match.time.nilIfBlank]
-                    .compactMap { $0 }.joined(separator: " · "))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 3) {
-                Text(match.score.nilIfBlank ?? "–").font(.headline.monospacedDigit())
-                if let result = match.result.nilIfBlank {
-                    Text(result.uppercased())
-                        .font(.caption2.bold())
-                        .foregroundStyle(result.lowercased() == "win" ? Color.green : Color.primary.opacity(0.6))
-                }
-            }
-            if showsDisclosure { Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary) }
-        }
-        .frame(minHeight: 52)
-        .contentShape(.rect)
-        .accessibilityElement(children: .combine)
+    private var loadedProfile: V2PlayerProfile? {
+        if case .loaded(let profile, _, _, _) = viewModel.state { return profile }
+        return nil
     }
-}
 
-struct ProfileCard<Content: View>: View {
-    let title: String
-    let symbol: String
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Label(title, systemImage: symbol).font(.headline)
-            content
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .profileSurface(cornerRadius: 20)
+    private var displayName: String {
+        (loadedProfile?.name).nilIfBlank ?? fallbackName
     }
-}
 
-struct ProfileMetric: View {
-    let label: String
-    let value: String
-
-    var body: some View {
-        VStack(spacing: 3) {
-            Text(label).font(.caption2).foregroundStyle(.secondary)
-            Text(value).font(.subheadline.weight(.semibold).monospacedDigit())// One line: a wrapped amount reads as two numbers ("$1,401,15" / "0").
-                .lineLimit(1).minimumScaleFactor(0.6)
-        }
-        .frame(maxWidth: .infinity, minHeight: 48)
-        .padding(.horizontal, 8)
-        .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 12))
-        .accessibilityElement(children: .combine)
-    }
-}
-
-struct ProfileImage: View {
-    let url: String?
-    let symbol: String
-    let size: CGFloat
-
-    var body: some View {
-        AsyncImage(url: VLRAPI.imageURL(from: url)) { image in
-            image.resizable().scaledToFit()
-        } placeholder: {
-            Image(systemName: symbol).resizable().scaledToFit().foregroundStyle(.secondary).padding(size * 0.2)
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
-    }
-}
-
-struct ProfileIssueBanner: View {
-    let text: String
-
-    var body: some View {
-        Label(text, systemImage: "exclamationmark.triangle")
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(12)
-            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14))
-            .accessibilityLabel(text)
-    }
-}
-
-struct ProfileEmptyState: View {
-    let title: String
-    let symbol: String
-
-    var body: some View {
-        Label(title, systemImage: symbol)
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, minHeight: 56)
-    }
-}
-
-struct ProfileFailureView: View {
-    let title: String
-    let message: String
-    let retryable: Bool
-    let retry: () -> Void
-
-    var body: some View {
-        ContentUnavailableView {
-            Label(title, systemImage: "wifi.exclamationmark")
-        } description: {
-            Text(message)
-        } actions: {
-            if retryable { Button("Try Again", action: retry).buttonStyle(.borderedProminent) }
-        }
+    private var summary: String? {
+        [loadedProfile?.currentTeam?.name.nilIfBlank, ProfileText.countryName(loadedProfile?.country)]
+            .compactMap { $0 }
+            .joined(separator: " · ")
+            .nilIfBlank
     }
 }
 
 @ToolbarContentBuilder
 @MainActor
-private func externalLink(
-    path: String,
-    label: String
-) -> some ToolbarContent {
+private func externalLink(path: String, label: LocalizedStringKey) -> some ToolbarContent {
     ToolbarItem(placement: .topBarTrailing) {
         if let url = VLRAPI.pageURL(from: path) {
-            Link(destination: url) { Label(label, systemImage: "arrow.up.right.square") }
+            Link(destination: url) { Label(label, systemImage: "arrow.up.right") }
                 .accessibilityHint("Opens VLR.GG")
         }
-    }
-}
-
-extension View {
-    func profileSurface(cornerRadius: CGFloat) -> some View {
-        background(.thinMaterial, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .stroke(.primary.opacity(0.1), lineWidth: 1)
-            }
-    }
-}
-
-private extension V2TeamProfile {
-    var hasSnapshot: Bool {
-        rating?.rank.nilIfBlank != nil
-            || rating?.rating.nilIfBlank != nil
-            || rating?.peakRating.nilIfBlank != nil
-            || rating?.streak.nilIfBlank != nil
-            || totalWinnings.nilIfBlank != nil
     }
 }

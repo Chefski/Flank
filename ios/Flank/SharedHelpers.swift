@@ -40,7 +40,7 @@ extension Calendar {
 
 // MARK: - Refresh failures
 
-/// Why a refresh failed while saved content stays on screen, for `SavedDataBanner`.
+/// Why a refresh failed while saved content stays on screen, for `SavedDataNotice`.
 struct RefreshFailure: Equatable, Sendable {
     let message: String
     /// True only when the connection was the problem, not the server or the data.

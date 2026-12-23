@@ -1,5 +1,5 @@
 {
-  "originHash" : "f374fd72a3c5236d3dd573cfc84b40abdcd8b11c1d3bfc8957626b0e09a02d7b",
+  "originHash" : "519ad8408863bd104b19328661398ca127c477dd75feca188a0e6840d6c67984",
   "pins" : [
     {
       "identity" : "bettersafariview",
@@ -8,24 +8,6 @@
       "state" : {
         "revision" : "884533749e55949b2566030948c6fdbe2873ed0c",
         "version" : "2.4.2"
-      }
-    },
-    {
-      "identity" : "fluidgradient",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/Cindori/FluidGradient",
-      "state" : {
-        "revision" : "9ddda4cf23671ef0228e88681ec6210cb3e0d7f7",
-        "version" : "1.0.0"
-      }
-    },
-    {
-      "identity" : "lookingglassui",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/ryanlintott/LookingGlassUI",
-      "state" : {
-        "revision" : "5312c42f7949a30ec1e8ba0c58c795fbb6d88174",
-        "version" : "0.4.0"
       }
     }
   ],

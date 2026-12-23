@@ -8,26 +8,22 @@
 import Foundation
 import SwiftUI
 
+/// The News tab: the latest story big, then headlines by day.
 struct NewsView: View {
     @StateObject private var news = ShowNews()
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                VStack {
-                    LinearGradient(
-                        colors: [.primary.opacity(0.08), .clear],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .frame(height: 120)
-                    Spacer()
+            ScreenScaffold("News") {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    content
                 }
-                .ignoresSafeArea()
-
-                content
+                .padding(.horizontal, Space.gutter)
             }
-            .navigationTitle("News")
+            .entranceScope()
+            .refreshable {
+                await news.fetch()
+            }
         }
         .task {
             // Runs again on the way back from an article, so keep the pages loaded.
@@ -39,85 +35,73 @@ struct NewsView: View {
     private var content: some View {
         switch news.state {
         case .idle, .loading:
-            ProgressView("Loading news…")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            NewsSkeleton()
 
         case .failed(let message, let retryable):
-            ContentUnavailableView {
-                Label("News Unavailable", systemImage: "wifi.exclamationmark")
-            } description: {
-                Text(message)
-            } actions: {
-                if retryable {
-                    Button("Try Again") {
-                        Task { await news.fetch() }
-                    }
-                    .buttonStyle(.borderedProminent)
-                }
+            FailureState(title: "News unavailable", message: message, retryable: retryable) {
+                Task { await news.fetch() }
             }
 
         case .empty:
-            ContentUnavailableView(
-                "No News Yet",
-                systemImage: "newspaper",
-                description: Text("VLR.GG did not return any articles.")
-            )
+            EmptyState(.newspaper, title: "No news yet", message: "New stories from VLR.GG will show up here.")
 
-        default:
-            ScrollView(showsIndicators: false) {
-                LazyVStack(alignment: .leading, spacing: 10) {
-                    if case .showingSaved(_, let isOffline) = news.state {
-                        cachedNewsNotice(isOffline: isOffline)
-                    }
-
-                    ForEach(NewsDaySection.group(news.articles)) { section in
-                        Text(section.title())
-                            .font(.title3.weight(.semibold))
-                            .padding(.top, 8)
-                            .accessibilityAddTraits(.isHeader)
-
-                        ForEach(section.articles) { article in
-                            NewsTab(news: article)
-                                .onAppear {
-                                    if news.articles.isNearEnd(article) {
-                                        Task { await news.loadMore(automatic: true) }
-                                    }
-                                }
-                        }
-                    }
-
-                    LoadMoreFooter(
-                        paging: news.paging,
-                        title: "Load Older News",
-                        loadingTitle: "Loading older news…"
-                    ) { automatic in
-                        Task { await news.loadMore(automatic: automatic) }
-                    }
-                }
-                .padding(.horizontal)
-                .padding(.bottom)
+        case .loaded, .showingSaved:
+            if case .showingSaved(let message, let isOffline) = news.state {
+                savedNotice(message: message, isOffline: isOffline)
             }
-            .refreshable {
-                await news.fetch()
+            if let lead = news.articles.first {
+                NewsLeadStory(news: lead)
+                    .padding(.top, 6)
+                    .appearIn(index: 0)
+                    .onAppear { loadMoreIfNeeded(at: lead) }
+            }
+            stories
+            PagingFooter(paging: news.paging, title: "Load older news") { automatic in
+                Task { await news.loadMore(automatic: automatic) }
             }
         }
     }
 
-    private func cachedNewsNotice(isOffline: Bool) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: isOffline ? "wifi.slash" : "exclamationmark.icloud")
-            (isOffline ? Text("Offline — showing saved news") : Text("Couldn’t refresh — showing saved news"))
-                .font(.subheadline)
-            Spacer()
+    private var stories: some View {
+        let articles = news.articles.dropFirst()
+        let entranceOrder = Dictionary(
+            articles.prefix(7).enumerated().map { ($1.id, $0 + 1) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        return ForEach(NewsDaySection.group(Array(articles))) { section in
+            SectionTitle(section.title())
+                .padding(.top, 28)
+                .padding(.bottom, 4)
+                .appearIn(index: section.articles.first.flatMap { entranceOrder[$0.id] } ?? .max)
+
+            ForEach(section.articles) { article in
+                NewsTab(news: article)
+                    .appearIn(index: entranceOrder[article.id] ?? .max)
+                    .onAppear { loadMoreIfNeeded(at: article) }
+            }
+        }
+    }
+
+    private func loadMoreIfNeeded(at article: V3NewsSummary) {
+        if news.articles.isNearEnd(article) {
+            Task { await news.loadMore(automatic: true) }
+        }
+    }
+
+    private func savedNotice(message: String, isOffline: Bool) -> some View {
+        HStack(spacing: 12) {
+            SavedDataNotice(
+                offlineText: "Offline — showing saved news",
+                failedText: "Couldn’t refresh — showing saved news",
+                message: message,
+                isOffline: isOffline
+            )
             Button("Retry") {
                 Task { await news.fetch() }
             }
-            .font(.subheadline.weight(.semibold))
+            .buttonStyle(.pillSmallQuiet)
         }
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .accessibilityElement(children: .combine)
+        .padding(.vertical, 4)
     }
 }
 
@@ -256,37 +240,40 @@ struct NativeArticleBody: View {
     let sections: [NativeArticleSection]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 20) {
             ForEach(sections) { section in
                 switch section.kind {
                 case .paragraph:
                     Text(section.text)
                         .font(.body)
-                        .lineSpacing(6)
+                        .lineSpacing(7)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 case .heading:
                     Text(section.text)
-                        .font(.title2.bold())
+                        .font(.title3.bold())
                         .lineSpacing(3)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.top, 8)
+                        .padding(.top, 12)
                         .accessibilityAddTraits(.isHeader)
                 case .listItem(let marker, let depth):
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Text(marker ?? "")
                             .font(.body.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                            .frame(minWidth: 20, alignment: .trailing)
+                            .foregroundStyle(Color.inkSoft)
+                            .frame(minWidth: 14, alignment: .leading)
                             .accessibilityHidden(marker == nil || marker == NativeArticleBlock.bullet)
                         Text(section.text)
                             .font(.body)
-                            .lineSpacing(6)
+                            .lineSpacing(7)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .padding(.leading, CGFloat(depth - 1) * 20)
+                    .padding(.leading, CGFloat(depth - 1) * 24)
+                    // Items belong together more than paragraphs do.
+                    .padding(.top, marker == nil ? 0 : -8)
                 }
             }
         }
+        .foregroundStyle(Color.ink)
         .textSelection(.enabled)
     }
 
@@ -364,17 +351,30 @@ struct NativeArticleBody: View {
         case .paragraph, .listItem:
             attributed.font = .body
         case .heading:
-            attributed.font = .title2.bold()
+            attributed.font = .title3.bold()
         }
-        attributed.foregroundColor = .primary
+        attributed.foregroundColor = .ink
+        // The import underlines links itself, spaces included.
+        attributed.uiKit.underlineStyle = nil
         let linkRanges = attributed.runs.compactMap { run in
             run.link == nil ? nil : run.range
         }
         for range in linkRanges {
-            attributed[range].foregroundColor = .accentColor
-            attributed[range].underlineStyle = .single
+            styleLink(in: &attributed, range)
         }
         return attributed
+    }
+
+    /// Ink with a soft underline: articles link every name, and that many coloured words
+    /// would be all anyone sees.
+    private static func styleLink(in text: inout AttributedString, _ range: Range<AttributedString.Index>) {
+        // VLR.GG pads the names in its links, and a line under a space looks like a slip.
+        let characters = text.characters[range]
+        guard let start = characters.firstIndex(where: { !$0.isWhitespace }),
+              let last = characters.lastIndex(where: { !$0.isWhitespace }) else { return }
+        let range = start..<text.characters.index(after: last)
+        text[range].foregroundColor = .ink
+        text[range].swiftUI.underlineStyle = Text.LineStyle(pattern: .solid, color: .inkFaint)
     }
 
     private struct SectionDescriptor {
@@ -429,36 +429,9 @@ struct NativeArticleBody: View {
                 continue
             }
             attributed[range].link = destination
-            attributed[range].foregroundColor = .accentColor
-            attributed[range].underlineStyle = .single
+            styleLink(in: &attributed, range)
         }
         return attributed
-    }
-}
-
-struct NewsArticleLoadingView: View {
-    let summary: V3NewsSummary
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                Text(summary.title)
-                    .font(.largeTitle.bold())
-                    .accessibilityAddTraits(.isHeader)
-
-                if let description = summary.description, !description.isEmpty {
-                    Text(description)
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
-                }
-
-                ProgressView("Loading article…")
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 48)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding()
-        }
     }
 }
 

@@ -42,7 +42,7 @@ enum AppFont {
 
     /// Navigation titles, tab labels and segmented pickers are drawn by UIKit,
     /// which ignores SwiftUI's font environment. So are menus, but their font can't be
-    /// set; use `DropdownPicker` instead.
+    /// set; offer choices in a tray (`Design/Tray.swift`) instead.
     @MainActor
     static func configureUIKitAppearance() {
         let navigationBar = UINavigationBar.appearance()

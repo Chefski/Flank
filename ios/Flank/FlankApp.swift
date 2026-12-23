@@ -18,7 +18,7 @@ struct FlankApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            root
                 .font(.body)
                 // Favourites can change here or sync in from iCloud.
                 .onChange(of: FavoriteTeamsStore.shared.ids) {
@@ -36,5 +36,18 @@ struct FlankApp: App {
             }
             Task { await MatchReminderScheduler.shared.reconcile() }
         }
+    }
+
+    @ViewBuilder
+    private var root: some View {
+        #if DEBUG
+        if let page = DesignGallery.requestedPage {
+            DesignGallery(page: page)
+        } else {
+            ContentView()
+        }
+        #else
+        ContentView()
+        #endif
     }
 }
