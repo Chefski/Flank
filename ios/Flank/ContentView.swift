@@ -13,6 +13,7 @@ struct ContentView: View {
     @State private var scrollToTopTriggers: [FlankTab: Int] = [:]
     @State private var searchQuery = ""
     @State private var matchesPath: [MatchRoute] = []
+    @State private var matchListRequests = 0
     @Environment(\.requestReview) private var requestReview
 
     private var router: MatchRouter { .shared }
@@ -20,7 +21,7 @@ struct ContentView: View {
     var body: some View {
         DockTabView(selection: tabSelection, scrollToTopTriggers: scrollToTopTriggers) { tab in
             switch tab {
-            case .matches: HomeView(path: $matchesPath)
+            case .matches: HomeView(path: $matchesPath).id(matchListRequests)
             case .events: EventsView()
             case .rankings: RankingsHubView(scrollToTopTrigger: scrollToTopTriggers[.rankings, default: 0])
             case .news: NewsView()
@@ -36,6 +37,14 @@ struct ContentView: View {
                 tabSelection.wrappedValue = .matches
             }
             matchesPath = [route]
+        }
+        .onOpenURL { url in
+            guard MatchLink.isMatchList(url) else { return }
+            MatchRouter.dismissPresentedScreens()
+            selectedTab = .matches
+            matchesPath = []
+            // Rows push their match without the path, so only a new view closes it.
+            matchListRequests += 1
         }
         .task(id: ReviewPrompt.shared.isDue) {
             guard ReviewPrompt.shared.isDue else { return }

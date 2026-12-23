@@ -276,6 +276,13 @@ final class MatchWidgetTests: XCTestCase {
         }
     }
 
+    func testMatchListLink() throws {
+        XCTAssertTrue(MatchLink.isMatchList(try XCTUnwrap(URL(string: "flank://matches"))))
+        for other in ["flank://match/1", "https://matches", "flank://rankings"] {
+            XCTAssertFalse(MatchLink.isMatchList(try XCTUnwrap(URL(string: other))), other)
+        }
+    }
+
     // MARK: Favourites
 
     @MainActor
