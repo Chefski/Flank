@@ -80,7 +80,8 @@ struct StatsView: View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) {
                 buttons
-                Spacer(minLength: 12)
+                // The outer display of iPhone Duo only just has room for them in one row.
+                Spacer(minLength: 4)
                 numberLabel
             }
             VStack(alignment: .leading, spacing: 4) {

@@ -23,6 +23,7 @@ struct ChipPicker<Option: Identifiable, ChipLabel: View>: View {
     private let isEnabled: (Option) -> Bool
     private let label: (Option) -> ChipLabel
 
+    @State private var width: CGFloat = 0
     /// Bumped for each change between two chips; plays the lift.
     @State private var liftTrigger = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -78,6 +79,15 @@ struct ChipPicker<Option: Identifiable, ChipLabel: View>: View {
                 liftTrigger += 1
             }
             .onAppear { scroller.scrollTo(ChipID(value: selection), anchor: .center) }
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
+            // Opening, closing or turning the phone leaves the row scrolled as it was.
+            .task(id: width) {
+                // Until the new width has settled.
+                do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
+                withAnimation(Motion.unless(reduceMotion, Motion.move)) {
+                    scroller.scrollTo(ChipID(value: selection), anchor: .center)
+                }
+            }
         }
         .sensoryFeedback(.selection, trigger: selection)
         .accessibilityElement(children: .contain)

@@ -23,6 +23,8 @@ enum MapArtwork {
         "haven": "2bee0dc9-4ffe-519b-1cbd-7fbe763a6047",
     ]
 
+    static var names: [String] { Array(uuids.keys) }
+
     static func url(for mapName: String?) -> URL? {
         guard let key = mapName?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
               let uuid = uuids[key] else { return nil }

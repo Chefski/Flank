@@ -20,6 +20,7 @@ struct SettingsView: View {
                         SectionTitle("Preferences")
                             .padding(.bottom, 4)
                         MatchReminderSettings()
+                        SpoilerSettings()
                         DefaultSettings()
                     }
                     AppLinks()
@@ -140,6 +141,45 @@ private struct MatchReminderSettings: View {
                 }
                 await scheduler.reconcile()
             }
+        }
+    }
+}
+
+// MARK: - Spoilers
+
+/// Hides results until they are asked for, in the app and its widgets.
+private struct SpoilerSettings: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var spoilers: SpoilerGuard { .shared }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Toggle(isOn: isOn) {
+                ListRow(
+                    title: String(localized: "Spoiler-free"),
+                    subtitle: String(localized: "Hide results until you ask for them")
+                )
+            }
+            .toggleStyle(.flank)
+
+            if spoilers.isOn {
+                Notice(
+                    "News, rankings, stats and who plays next can still give results away.",
+                    systemImage: "info.circle"
+                )
+                .padding(.bottom, 8)
+                .transition(.makingWay(reduceMotion: reduceMotion))
+            }
+        }
+    }
+
+    private var isOn: Binding<Bool> {
+        Binding {
+            spoilers.isOn
+        } set: { newValue in
+            // Moves the settings further down along with the note.
+            withAnimation(Motion.unless(reduceMotion, Motion.move)) { spoilers.setOn(newValue) }
         }
     }
 }

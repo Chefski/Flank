@@ -62,7 +62,10 @@ struct DockTabView<Content: View>: View {
 
     @State private var visibility = DockVisibility()
     @State private var isKeyboardUp = false
+    @State private var width: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.railEdge) private var railEdge
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     private var isDockHidden: Bool {
         isKeyboardUp || visibility.pushedTabs.contains(selection)
@@ -79,26 +82,42 @@ struct DockTabView<Content: View>: View {
                 }
             }
         }
+        .environment(\.isDockInRail, railEdge != nil)
+        .environment(\.isSplit, SplitLayout.isSplit(width: width, sizeClass: sizeClass))
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
+        // Pinned to the bottom of the screen, not the top of the keyboard, so it slides out
+        // of sight instead of up over the content.
         .overlay(alignment: .bottom) {
-            FlankDock(selection: $selection)
-                .padding(.bottom, FlankDock.bottomGap)
-                // Far enough to clear the home indicator area and the shadow.
-                .offset(y: isDockHidden && !reduceMotion ? 140 : 0)
-                .opacity(isDockHidden && reduceMotion ? 0 : 1)
-                .animation(Motion.unless(reduceMotion, Motion.move), value: isDockHidden)
-                .allowsHitTesting(!isDockHidden)
-                .accessibilityHidden(isDockHidden)
-                // Pinned to the bottom of the screen, not the top of the keyboard, so it
-                // slides out of sight instead of up over the content.
-                .frame(maxHeight: .infinity, alignment: .bottom)
+            if railEdge == nil {
+                dock(.horizontal)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .ignoresSafeArea(.keyboard)
+            }
+        }
+        .overlay {
+            Color.clear
+                .railDock { dock(.vertical) }
                 .ignoresSafeArea(.keyboard)
         }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
-            isKeyboardUp = true
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { notification in
+            // Opening iPhone Duo announces a keyboard with no height, and never its leaving.
+            let frame = notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+            isKeyboardUp = (frame?.height ?? 0) > 0
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             isKeyboardUp = false
         }
+    }
+
+    private func dock(_ axis: Axis) -> some View {
+        FlankDock(selection: $selection, axis: axis)
+            .padding(.bottom, FlankDock.bottomGap)
+            // Down, also from the rail: far enough to clear the bottom edge and the shadow.
+            .offset(y: isDockHidden && !reduceMotion ? FlankDock.length(axis) + 80 : 0)
+            .opacity(isDockHidden && reduceMotion ? 0 : 1)
+            .animation(Motion.unless(reduceMotion, Motion.move), value: isDockHidden)
+            .allowsHitTesting(!isDockHidden)
+            .accessibilityHidden(isDockHidden)
     }
 }
 
@@ -112,8 +131,8 @@ extension EnvironmentValues {
 
 // MARK: - Dock
 
-/// A capsule of icons floating above the home indicator. Tap one, or slide a finger
-/// along the dock and let go on the one you want.
+/// A capsule of icons floating above the home indicator, or standing in the rail. Tap one,
+/// or slide a finger along the dock and let go on the one you want.
 struct FlankDock: View {
     /// Space between the dock and the bottom safe area.
     static let bottomGap: CGFloat = 4
@@ -125,6 +144,13 @@ struct FlankDock: View {
     private static let inset: CGFloat = 5
 
     @Binding var selection: FlankTab
+    var axis: Axis = .horizontal
+
+    /// How far the dock reaches up from its bottom gap.
+    static func length(_ axis: Axis) -> CGFloat {
+        let items = axis == .horizontal ? 1 : CGFloat(FlankTab.allCases.count)
+        return itemSize.height * items + inset * 2
+    }
 
     /// The tab under a sliding finger. The screen changes on release, so passing over
     /// a tab doesn't load it.
@@ -139,7 +165,8 @@ struct FlankDock: View {
     private var highlighted: FlankTab { hovered ?? selection }
 
     var body: some View {
-        HStack(spacing: 0) {
+        let layout = axis == .horizontal ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+        layout {
             ForEach(FlankTab.allCases) { tab in
                 item(tab)
             }
@@ -202,8 +229,13 @@ struct FlankDock: View {
 
     /// Nil once the finger has clearly left the dock, which calls the slide off.
     private func tab(at location: CGPoint) -> FlankTab? {
-        guard (-60...Self.itemSize.height + 60).contains(location.y) else { return nil }
-        let index = Int((location.x / Self.itemSize.width).rounded(.down))
+        let isHorizontal = axis == .horizontal
+        let (along, across) = isHorizontal ? (location.x, location.y) : (location.y, location.x)
+        let (length, thickness) = isHorizontal
+            ? (Self.itemSize.width, Self.itemSize.height)
+            : (Self.itemSize.height, Self.itemSize.width)
+        guard (-60...thickness + 60).contains(across) else { return nil }
+        let index = Int((along / length).rounded(.down))
         return FlankTab.allCases[min(max(index, 0), FlankTab.allCases.count - 1)]
     }
 
@@ -313,6 +345,7 @@ private struct DockSlot: Equatable {
 /// transition coordinator says when a swipe back is let go of halfway.
 private struct NavigationDepthReader: UIViewControllerRepresentable {
     @Environment(\.dockSlot) private var slot
+    @Environment(\.isSplit) private var isSplit
 
     func makeUIViewController(context: Context) -> Controller {
         Controller()
@@ -320,6 +353,7 @@ private struct NavigationDepthReader: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: Controller, context: Context) {
         controller.slot = slot
+        controller.isSplit = isSplit
     }
 
     static func dismantleUIViewController(_ controller: Controller, coordinator: ()) {
@@ -329,6 +363,15 @@ private struct NavigationDepthReader: UIViewControllerRepresentable {
 
     final class Controller: UIViewController {
         var slot: DockSlot?
+        /// Opening, closing and turning iPhone Duo moves pages between the list's stack and
+        /// one next to it, without them coming or going.
+        var isSplit = false {
+            didSet {
+                guard isSplit != oldValue else { return }
+                // Once the pages are in their new place.
+                DispatchQueue.main.async { [weak self] in self?.report() }
+            }
+        }
         /// Kept because `navigationController` is already nil once this has been popped.
         private weak var stack: UINavigationController?
 
@@ -352,7 +395,7 @@ private struct NavigationDepthReader: UIViewControllerRepresentable {
             stack?.transitionCoordinator?.notifyWhenInteractionChanges { [weak self] context in
                 // Only a pop is interactive, so cancelling one leaves a screen pushed.
                 guard context.isCancelled else { return }
-                self?.setPushed(true)
+                self?.report()
             }
         }
 
@@ -361,8 +404,10 @@ private struct NavigationDepthReader: UIViewControllerRepresentable {
                 stack = navigationController
             }
             guard let stack else { return }
+            // Next to its list, a page has a side of its own and leaves the dock alone.
+            let isBesideList = stack.splitViewController?.isCollapsed == false
             // UIKit updates `viewControllers` before the transition starts.
-            setPushed(stack.viewControllers.count > 1)
+            setPushed(!isBesideList && stack.viewControllers.count > 1)
         }
 
         private func setPushed(_ isPushed: Bool) {

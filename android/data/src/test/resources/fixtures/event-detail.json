@@ -1,0 +1,82 @@
+{
+  "api_version": "3",
+  "data": {
+    "id": 2283,
+    "name": "Valorant Champions 2025",
+    "series": "Valorant Champions Tour 2025",
+    "subtitle": null,
+    "date_text": "Sep 12 – Oct 6, 2025",
+    "prize": {"amount": 2250000, "currency": "USD", "display": "$2,250,000"},
+    "location": "Accor Arena, Paris",
+    "region_code": "fr",
+    "url": "https://www.vlr.gg/event/2283",
+    "image": {"url": "https://owcdn.net/img/e.png", "light_url": null, "dark_url": null},
+    "calendar": {"google": null, "apple": "webcal://www.vlr.gg/event/ical/2283", "subscription": null, "download": null},
+    "stages": [
+      {"name": "Playoffs", "slug": "playoffs", "date_text": "Sep 25–Oct 6", "url": null, "active": true},
+      {"name": "Group Stage", "slug": "group-stage", "date_text": "Sep 12–23", "url": null, "active": false}
+    ],
+    "active_stage": {"name": "Playoffs", "slug": "playoffs", "date_text": "Sep 25–Oct 6", "url": null, "active": true},
+    "resources": [],
+    "teams": [
+      {
+        "team": {"id": 624, "name": "Paper Rex", "image": {"url": null, "light_url": null, "dark_url": null}, "is_winner": false},
+        "players": [{"id": 7378, "name": "Jinggg", "country_code": "sg"}],
+        "qualification": "Group A (#1)",
+        "qualification_url": null
+      }
+    ],
+    "prizes": [
+      {
+        "placement": "1st",
+        "prize": {"amount": 1000000, "currency": "USD", "display": "$1,000,000"},
+        "team": {"id": 1034, "name": "NRG", "region": "United States", "url": null, "image": {"url": null, "light_url": null, "dark_url": null}, "is_winner": false}
+      },
+      {"placement": "2nd", "prize": {"amount": null, "currency": null, "display": null}, "team": null}
+    ],
+    "standings": [],
+    "groups": [
+      {
+        "id": 1,
+        "name": "Group A",
+        "teams": [
+          {
+            "rank": 1,
+            "team": {"id": 624, "name": "Paper Rex", "image": {"url": null, "light_url": null, "dark_url": null}, "is_winner": false},
+            "state": "advanced",
+            "series_wins": 2, "series_losses": 0, "maps_won": 4, "maps_lost": 1,
+            "rounds_won": 60, "rounds_lost": 40, "round_differential": 20
+          }
+        ],
+        "matches": []
+      }
+    ],
+    "brackets": [
+      {
+        "type": "upper",
+        "rounds": [
+          {
+            "name": "Upper Quarterfinals",
+            "matches": [
+              {
+                "id": 542264,
+                "url": "https://www.vlr.gg/542264",
+                "starts_at": "2025-09-25T16:50:00Z",
+                "date_text": null,
+                "status_text": "6:50 pm CEST, Sep 25",
+                "series": null,
+                "format": null,
+                "has_stream": true,
+                "teams": [
+                  {"id": 2593, "name": "FNATIC", "image": {"url": null, "light_url": null, "dark_url": null}, "score": 2, "is_winner": true},
+                  {"id": 8185, "name": "KIWOOM DRX", "image": {"url": null, "light_url": null, "dark_url": null}, "score": 0, "is_winner": false}
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "meta": {"source": "vlr.gg", "id": 2283}
+}

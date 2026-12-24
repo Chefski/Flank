@@ -43,6 +43,7 @@ struct EventRow: View {
             .accessibilityLabel(accessibilityLabel)
         }
         .buttonStyle(PressableStyle(.row))
+        .marksOpenPage(.event(event.id))
         .accessibilityHint("Opens the event")
     }
 

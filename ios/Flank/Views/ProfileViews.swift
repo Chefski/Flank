@@ -436,6 +436,7 @@ struct TeamProfileView: View {
     @State private var pageHeight: CGFloat = 0
     /// The team's own colour, for the bars on Maps. Nil when its logo is black and white.
     @State private var accent: Color?
+    @State private var reveal = PageReveal()
 
     private let teamID: Int
     private let fallbackName: String
@@ -487,7 +488,7 @@ struct TeamProfileView: View {
                 await sectionsViewModel.refresh(selectedSection)
             }
         }
-        .detailScreen(title: displayName) {
+        .detailScreen(title: displayName, page: .team(teamID)) {
             FavoriteTeamButton(teamID: teamID, name: displayName, logo: displayLogo)
             externalLink(path: "/team/\(teamID)", label: "View team on VLR.GG")
         } picture: {
@@ -581,7 +582,7 @@ struct TeamProfileView: View {
             if let profileIssue { Notice("Team details unavailable", detail: profileIssue) }
             if let matchIssue { Notice("Recent matches unavailable", detail: matchIssue) }
             if let profile { TeamLineup(members: profile.roster ?? []) }
-            if matchIssue == nil { RecentMatchesSection(matches: matches) }
+            if matchIssue == nil { RecentMatchesSection(matches: matches, reveal: $reveal) }
             if let profile {
                 EventResultsSection(placements: profile.eventPlacements ?? [])
                 ProfileFacts(facts: [
@@ -700,6 +701,7 @@ private struct TeamLineup: View {
 struct PlayerProfileView: View {
     @StateObject private var viewModel: PlayerProfileViewModel
     @State private var reloadToken = 0
+    @State private var reveal = PageReveal()
 
     private let playerID: Int
     private let fallbackName: String
@@ -725,7 +727,7 @@ struct PlayerProfileView: View {
         }
         .scrollIndicators(.hidden)
         .refreshable { await viewModel.load(forceRefresh: true) }
-        .detailScreen(title: displayName) {
+        .detailScreen(title: displayName, page: .player(playerID)) {
             externalLink(path: "/player/\(playerID)", label: "View player on VLR.GG")
         } picture: {
             photo(size: 28)
@@ -760,7 +762,7 @@ struct PlayerProfileView: View {
             if let matchIssue { Notice("Recent matches unavailable", detail: matchIssue) }
             headline(profile: profile, matches: matches)
             if let profile { PlayerAgentsSection(stats: profile.agentStats ?? []) }
-            if matchIssue == nil { RecentMatchesSection(matches: matches) }
+            if matchIssue == nil { RecentMatchesSection(matches: matches, reveal: $reveal) }
             if let profile {
                 EventResultsSection(placements: profile.eventPlacements ?? [])
                 ProfileFacts(facts: [
@@ -778,7 +780,9 @@ struct PlayerProfileView: View {
     /// page does know for sure.
     @ViewBuilder
     private func headline(profile: V2PlayerProfile?, matches: [V2ProfileMatch]) -> some View {
-        let form = matches.prefix(10).compactMap(\.outcome)
+        // The last few results in one number, so hidden along with them.
+        let latest = matches.prefix(10)
+        let form = reveal.hidesAny(of: latest) ? [] : latest.compactMap(\.outcome)
         let agent = profile?.agentStats?.first?.agent.nilIfBlank
         let winnings = profile?.totalWinnings.nilIfBlank
         if !form.isEmpty || agent != nil || winnings != nil {

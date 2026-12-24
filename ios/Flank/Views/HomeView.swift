@@ -54,7 +54,7 @@ struct HomeView: View {
     }
 
     var body: some View {
-        NavigationStack(path: $path) {
+        TabNavigation(.matches, path: $path) {
             ScreenScaffold("Matches", resetID: list) {
                 DirectionalSwitcher(selection: list, order: HomeMatchList.allCases) { list in
                     LazyVStack(alignment: .leading, spacing: 0) {
@@ -149,13 +149,16 @@ struct HomeView: View {
                     await liveMatches.fetch()
                 }
             }
-            .navigationDestination(for: MatchRoute.self) { route in
-                MatchDetailView(matchID: route.matchID)
-                    .id(route)
+            .onChange(of: liveMatches.lastFreshAt) {
+                Task { await MatchActivityController.shared.refresh() }
             }
-            .sheet(isPresented: $showingSettings) {
-                SettingsView()
-            }
+        } destination: { route in
+            MatchDetailView(matchID: route.matchID)
+                .id(route)
+        }
+        // Out here, as folding iPhone Duo moves the list and would start the sheet over.
+        .sheet(isPresented: $showingSettings) {
+            SettingsView()
         }
     }
 

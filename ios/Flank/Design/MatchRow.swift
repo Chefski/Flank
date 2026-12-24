@@ -17,20 +17,28 @@ struct MatchRow: View {
             MatchRowLabel(facts: MatchFacts(match))
         }
         .buttonStyle(PressableStyle(.row))
+        .marksOpenPage(.match(match.id))
         .accessibilityHint("Opens the match")
     }
 }
 
 /// What a `MatchRow` shows, for lists that open the match their own way.
 struct MatchRowLabel: View {
-    let facts: MatchFacts
-    /// Replaces the grey line, which otherwise names the event.
-    var note: String?
+    private let facts: MatchFacts
+    private let note: String?
 
     @Environment(\.matchCardHidesEventName) private var hidesEventName
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .body) private var pairSize: CGFloat = 56
+
+    /// - Parameters:
+    ///   - note: Replaces the grey line, which otherwise names the event.
+    ///   - showsResult: For lists whose results have already been asked for.
+    init(facts: MatchFacts, note: String? = nil, showsResult: Bool = false) {
+        self.facts = showsResult ? facts : SpoilerGuard.shared.facts(facts)
+        self.note = note
+    }
 
     var body: some View {
         if facts.status == .scheduled, facts.hasStartTime {
@@ -94,7 +102,12 @@ struct MatchRowLabel: View {
 
     @ViewBuilder
     private func trailing(at now: Date) -> some View {
-        if facts.status == .live || facts.hasScore {
+        if facts.isResultHidden {
+            HStack(spacing: 8) {
+                if facts.status == .live { LiveDot() }
+                HiddenResultMark()
+            }
+        } else if facts.status == .live || facts.hasScore {
             HStack(spacing: 8) {
                 if facts.status == .live { LiveDot() }
                 ScorePair(first: facts.first?.score, second: facts.second?.score, loser: facts.loser)

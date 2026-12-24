@@ -270,6 +270,17 @@ enum SearchDestination: Hashable {
             return nil
         }
     }
+
+    /// What the screen it opens calls itself.
+    var page: FlankPage? {
+        switch self {
+        case .team(let id, _, _): .team(id)
+        case .player(let id, _): .player(id)
+        case .event(let id, _, _): .event(id)
+        case .match(let match): .match(match.id)
+        case .rankedTeam(let team): team.team_id.map(FlankPage.team)
+        }
+    }
 }
 
 // MARK: - Suggestions

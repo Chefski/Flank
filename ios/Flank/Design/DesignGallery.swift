@@ -11,7 +11,7 @@ import SwiftUI
 
 struct DesignGallery: View {
     enum Page: String {
-        case navigation, controls, matches, lists
+        case navigation, controls, matches, lists, activity
     }
 
     static var requestedPage: Page? {
@@ -28,6 +28,7 @@ struct DesignGallery: View {
         case .controls: ControlsGallery()
         case .matches: MatchesGallery()
         case .lists: ListsGallery()
+        case .activity: ActivityGallery()
         }
     }
 }

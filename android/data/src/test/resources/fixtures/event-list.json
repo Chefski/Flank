@@ -1,0 +1,26 @@
+{
+  "api_version": "3",
+  "data": [
+    {
+      "id": 3185,
+      "name": "VCT 27: AMER Kickoff",
+      "status": "unknown",
+      "prize": {"amount": null, "currency": null, "display": null},
+      "date_text": null,
+      "region_code": "AMER",
+      "url": "https://www.vlr.gg/event/3185",
+      "image": {"url": "https://owcdn.net/img/a.png", "light_url": null, "dark_url": null}
+    },
+    {
+      "id": 3177,
+      "name": "VCT 2027: EMEA Kickoff - Türkiye Qualifier",
+      "status": "ongoing",
+      "prize": {"amount": null, "currency": null, "display": "TBD"},
+      "date_text": "Nov 10—Dec 6",
+      "region_code": "tr",
+      "url": "https://www.vlr.gg/event/3177",
+      "image": {"url": "https://owcdn.net/img/a.png", "light_url": null, "dark_url": "https://owcdn.net/img/dark.png"}
+    }
+  ],
+  "meta": {"source": "vlr.gg", "page": 1, "total_pages": null, "has_previous": false, "has_next": null}
+}

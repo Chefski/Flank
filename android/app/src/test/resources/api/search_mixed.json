@@ -1,0 +1,123 @@
+{
+ "status": "success",
+ "data": {
+  "status": 200,
+  "segments": {
+   "query": "sen",
+   "results": {
+    "players": [
+     {
+      "id": "51840",
+      "name": "senr1x",
+      "img": "https://www.vlr.gg/img/base/ph/sil.png",
+      "description": "",
+      "tag": ""
+     },
+     {
+      "id": "56672",
+      "name": "senz",
+      "img": "https://www.vlr.gg/img/base/ph/sil.png",
+      "description": "",
+      "tag": ""
+     },
+     {
+      "id": "8504",
+      "name": "invy",
+      "img": "https://owcdn.net/img/69735f4a21e3b.png",
+      "description": "Adrian Jiggs Reyes",
+      "tag": ""
+     },
+     {
+      "id": "9734",
+      "name": "senyorcarl",
+      "img": "https://owcdn.net/img/6442f5ff0e3f3.png",
+      "description": "Carl Alexander Carandang",
+      "tag": ""
+     },
+     {
+      "id": "60900",
+      "name": "Senor",
+      "img": "https://www.vlr.gg/img/base/ph/sil.png",
+      "description": "",
+      "tag": ""
+     },
+     {
+      "id": "47861",
+      "name": "calamity",
+      "img": "https://www.vlr.gg/img/base/ph/sil.png",
+      "description": "",
+      "tag": ""
+     },
+     {
+      "id": "3909",
+      "name": "Sentinal",
+      "img": "https://www.vlr.gg/img/base/ph/sil.png",
+      "description": "",
+      "tag": ""
+     }
+    ],
+    "teams": [
+     {
+      "id": "2",
+      "name": "Sentinels",
+      "img": "https://owcdn.net/img/62875027c8e06.png",
+      "description": "",
+      "tag": ""
+     },
+     {
+      "id": "4050",
+      "name": "FULL SENSE",
+      "img": "https://owcdn.net/img/6537a7954d915.png",
+      "description": "",
+      "tag": ""
+     },
+     {
+      "id": "22074",
+      "name": "SEN Otters",
+      "img": "https://owcdn.net/img/69de986551efe.png",
+      "description": "",
+      "tag": ""
+     },
+     {
+      "id": "283",
+      "name": "Sengoku Gaming",
+      "img": "https://owcdn.net/img/63bfebf0d4824.png",
+      "description": "",
+      "tag": ""
+     }
+    ],
+    "events": [
+     {
+      "id": "3265",
+      "name": "SEN City Classic 2026",
+      "img": "https://owcdn.net/img/6b25a8d7b3007.png",
+      "description": "Dec 18 – Dec 21, 2026",
+      "tag": "Completed",
+      "type": "event",
+      "url": "https://www.vlr.gg/event/3265/sen-city-classic-2026"
+     },
+     {
+      "id": "2248",
+      "name": "SEN City Classic",
+      "img": "https://owcdn.net/img/672158045f9f1.png",
+      "description": "Nov 1 – Nov 3, 2024",
+      "tag": "Completed",
+      "type": "event",
+      "url": "https://www.vlr.gg/event/2248/sen-city-classic"
+     },
+     {
+      "id": "2716",
+      "name": "SEN City Classic 2025",
+      "img": "https://owcdn.net/img/672158045f9f1.png",
+      "description": "Nov 6 – Nov 7, 2025",
+      "tag": "Completed",
+      "type": "event",
+      "url": "https://www.vlr.gg/event/2716/sen-city-classic-2025"
+     }
+    ]
+   }
+  }
+ },
+ "meta": null,
+ "message": null
+}

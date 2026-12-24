@@ -34,9 +34,12 @@ struct EventDetailView: View {
     @State private var matchFilter: EventMatchesTab.Filter = .upcoming
     @State private var statSort: EventStatSort = .rating
     @State private var tray: EventTray?
+    /// For placements, standings and brackets.
+    @State private var reveal = PageReveal()
     /// Where a tray's button leads, once the tray is out of the way.
     @State private var route: EventRoute?
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var position = ScrollPosition(edge: .top)
     @State private var scroll = EventScroll()
 
@@ -80,7 +83,7 @@ struct EventDetailView: View {
             scroll.offset = offset
         }
         .refreshable { await refresh() }
-        .detailScreen(title: viewModel.detail?.name ?? fallbackName) {
+        .detailScreen(title: viewModel.detail?.name ?? fallbackName, page: .event(eventID)) {
             if let url = VLRAPI.pageURL(from: viewModel.detail?.url ?? "/event/\(eventID)") {
                 CircleIconLink(systemImage: "arrow.up.right", label: "View on VLR.GG", destination: url)
             }
@@ -166,6 +169,7 @@ struct EventDetailView: View {
                 EventOverviewTab(
                     detail: detail,
                     matches: viewModel.matches,
+                    showPlacements: reveal.hidesResults ? { reveal.show() } : nil,
                     showAllMatches: { selectedSection = .matches },
                     showQualification: { tray = .qualification }
                 )
@@ -292,10 +296,22 @@ struct EventDetailView: View {
             .foregroundStyle(Color.inkSoft)
     }
 
+    @ViewBuilder
     private func stageContent(_ detail: V3EventDetail) -> some View {
-        EventStageContent(detail: detail) { tray = .standing($0) }
-            // Another stage is another set of brackets, each starting on its own round.
-            .id(currentStageSlug)
+        if reveal.hidesResults, detail.hasStageContent {
+            HiddenResults(
+                title: "No spoilers",
+                message: "Standings and brackets show who won and who is out.",
+                actionTitle: "Show results"
+            ) {
+                reveal.show()
+            }
+        } else {
+            EventStageContent(detail: detail) { tray = .standing($0) }
+                // Another stage is another set of brackets, each starting on its own round.
+                .id(currentStageSlug)
+                .transition(.makingWay(reduceMotion: reduceMotion))
+        }
     }
 
     // MARK: Trays

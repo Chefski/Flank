@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Favourites and settings move to a new phone. Saved lists don't need to. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="flank.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="flank.xml" />
+    </device-transfer>
+</data-extraction-rules>

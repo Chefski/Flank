@@ -133,7 +133,7 @@ private struct PillLabel<Label: View>: View {
             // Only the words animate, not where the page puts the button.
             .geometryGroup()
             .foregroundStyle(isQuiet ? Color.ink.opacity(isEnabled ? 1 : 0.35) : Color.onInk)
-            .padding(.horizontal, isSmall ? 16 : 24)
+            .padding(.horizontal, 16)
             .padding(.vertical, isSmall ? 8 : 14)
             .frame(maxWidth: isSmall ? nil : .infinity, minHeight: isSmall ? 36 : 54)
             .background(

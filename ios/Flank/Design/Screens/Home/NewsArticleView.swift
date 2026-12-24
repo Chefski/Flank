@@ -59,7 +59,7 @@ struct NewsArticleView: View {
             .padding(.top, 8)
             .padding(.bottom, Space.section)
         }
-        .detailScreen(title: article?.title ?? summary.title) {
+        .detailScreen(title: article?.title ?? summary.title, page: .article(summary.id)) {
             if let externalURL {
                 ShareLink(item: externalURL, subject: Text(article?.title ?? summary.title)) {
                     CircleIcon(systemImage: "square.and.arrow.up")

@@ -7,29 +7,40 @@ import EventKit
 import SwiftUI
 
 /// The one or two things worth doing about a match now, right under its card: watch it,
-/// or put it in the calendar.
+/// follow it on the Lock Screen, or put it in the calendar.
 struct MatchActions: View {
     let detail: V3MatchDetail
+    /// Whether `detail` is a saved copy, which is no start for following a score.
+    let isStale: Bool
 
     @State private var isWatching = false
     @State private var isShowingCalendarAlert = false
     @State private var calendarMessage = ""
     @State private var isAddingToCalendar = false
+    @State private var followProblem: FollowProblem?
+    @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    static func isEmpty(for detail: V3MatchDetail) -> Bool {
-        calendarDate(for: detail) == nil && detail.streams.isEmpty && detail.vods.isEmpty
+    static func isEmpty(for detail: V3MatchDetail, isStale: Bool) -> Bool {
+        calendarDate(for: detail, isStale: isStale) == nil && detail.streams.isEmpty && detail.vods.isEmpty
+            && !canFollow(detail, isStale: isStale)
+            && !MatchActivityController.shared.followedMatches.contains(detail.id)
+    }
+
+    private static func canFollow(_ detail: V3MatchDetail, isStale: Bool) -> Bool {
+        MatchActivityController.isAvailable && !isStale && MatchActivityPlanner.canFollow(detail, now: .now)
     }
 
     /// Only worth adding before the match starts.
-    private static func calendarDate(for detail: V3MatchDetail) -> Date? {
-        guard detail.status != .live, detail.status != .completed,
+    private static func calendarDate(for detail: V3MatchDetail, isStale: Bool) -> Date? {
+        // Following takes its place in the last hour, when a calendar has little to add.
+        guard detail.status != .live, detail.status != .completed, !canFollow(detail, isStale: isStale),
               let startsAt = detail.startsAt, startsAt > .now else { return nil }
         return startsAt
     }
 
     var body: some View {
-        let calendarDate = Self.calendarDate(for: detail)
+        let calendarDate = Self.calendarDate(for: detail, isStale: isStale)
         let layout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(spacing: 10))
             : AnyLayout(HStackLayout(spacing: 10))
@@ -51,15 +62,69 @@ struct MatchActions: View {
             if !detail.streams.isEmpty || !detail.vods.isEmpty {
                 watchButton(isMain: detail.status == .live)
             }
+            if isFollowing || Self.canFollow(detail, isStale: isStale) { followButton }
+        }
+        .alert(
+            "Couldn’t follow the match",
+            isPresented: Binding(get: { followProblem != nil }, set: { if !$0 { followProblem = nil } }),
+            presenting: followProblem
+        ) { problem in
+            if problem == .notAllowed {
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                }
+                Button("Cancel", role: .cancel) {}
+            } else {
+                Button("OK", role: .cancel) {}
+            }
+        } message: { problem in
+            switch problem {
+            case .notAllowed: Text("Allow Live Activities for Flank in Settings to see the score on your Lock Screen.")
+            case .failed(let reason): Text(reason)
+            }
         }
         .flankTray(isPresented: $isWatching, title: "Watch") {
-            WatchTray(streams: detail.streams, vods: detail.vods)
+            let isHidden = SpoilerGuard.shared.hidesResult(matchID: detail.id, status: detail.status)
+            WatchTray(
+                streams: detail.streams,
+                vods: isHidden ? SpoilerFreeVods.safe(in: detail) : detail.vods,
+                mayHideVods: isHidden && !detail.vods.isEmpty && SpoilerFreeVods.mayHideSome(format: detail.format)
+            )
         }
         .alert("Calendar", isPresented: $isShowingCalendarAlert) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(calendarMessage)
         }
+    }
+
+    private enum FollowProblem: Equatable {
+        case notAllowed
+        case failed(String)
+    }
+
+    private var isFollowing: Bool {
+        MatchActivityController.shared.followedMatches.contains(detail.id)
+    }
+
+    private var followButton: some View {
+        let controller = MatchActivityController.shared
+        return Button(isFollowing ? "Following" : "Follow live") {
+            if isFollowing {
+                Task { await controller.unfollow(matchID: detail.id) }
+            } else if !controller.isAllowed {
+                followProblem = .notAllowed
+            } else {
+                do {
+                    try controller.follow(detail)
+                } catch {
+                    followProblem = .failed(error.localizedDescription)
+                }
+            }
+        }
+        .buttonStyle(.pillQuiet)
+        .sensoryFeedback(.selection, trigger: isFollowing)
+        .accessibilityHint(isFollowing ? "Takes the score off your Lock Screen" : "Puts the score on your Lock Screen")
     }
 
     @ViewBuilder
@@ -125,6 +190,8 @@ private struct WatchTray: View {
 
     let streams: [V3Stream]
     let vods: [V3Vod]
+    /// Videos of later maps are left out, as they would say how long the series went.
+    let mayHideVods: Bool
 
     @State private var path: [Provider] = []
     @Environment(\.trayNavigator) private var navigator
@@ -144,7 +211,13 @@ private struct WatchTray: View {
                     ForEach(Array(vods.enumerated()), id: \.offset) { _, vod in
                         link(to: vod.url, title: vod.name, subtitle: subtitle(vod), platform: vod.platform)
                     }
-                    if !streams.isEmpty { heading("Streams").padding(.top, 12) }
+                }
+                if mayHideVods {
+                    Notice("Later maps are listed once you show the result.", systemImage: "eye.slash")
+                        .padding(.vertical, 10)
+                }
+                if !streams.isEmpty, !vods.isEmpty || mayHideVods {
+                    heading("Streams").padding(.top, 12)
                 }
                 if streams.count <= 6 || groups.count == 1 {
                     ForEach(Array(groups.flatMap(\.streams).enumerated()), id: \.offset) { _, stream in

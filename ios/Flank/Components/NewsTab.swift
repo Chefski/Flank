@@ -32,6 +32,7 @@ struct NewsTab: View {
             .accessibilityElement(children: .combine)
         }
         .buttonStyle(PressableStyle(.row))
+        .marksOpenPage(.article(news.id))
         .accessibilityHint("Opens the article")
     }
 }

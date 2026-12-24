@@ -117,6 +117,38 @@ private struct ItemTrayPresenter<Item, TrayContent: View>: ViewModifier {
     }
 }
 
+// MARK: - Area
+
+/// The part of the screen a tray may cover, as insets. Leaves out the rail with its camera
+/// and, on a half-open phone, one side of the fold: a tray across it would be bent.
+struct TrayArea: Equatable {
+    /// From the top of the safe area.
+    var top: CGFloat = 0
+    /// From the edges of the screen.
+    var leading: CGFloat = 0
+    var trailing: CGFloat = 0
+
+    /// - Parameter fold: The fold while the phone is bent, in the safe area's coordinates.
+    init(safeArea: EdgeInsets, fold: CGRect?) {
+        leading = safeArea.leading
+        trailing = safeArea.trailing
+        guard let fold else { return }
+        if fold.height > fold.width {
+            leading = safeArea.leading + fold.maxX
+        } else {
+            top = max(fold.maxY, 0)
+        }
+    }
+
+    fileprivate init(_ screen: GeometryProxy) {
+        var fold: CGRect?
+        if #available(iOS 27.1, *) {
+            fold = screen.reservedRegions(kind: .division).first?.frame
+        }
+        self.init(safeArea: screen.safeAreaInsets, fold: fold)
+    }
+}
+
 // MARK: - Surface
 
 /// The dimmed page and the tray itself.
@@ -153,12 +185,13 @@ private struct TraySurface<Content: View>: View {
     var body: some View {
         GeometryReader { screen in
             let bottomGap = leavingGap ?? bottomGap(for: screen.safeAreaInsets.bottom)
+            let area = TrayArea(screen)
             ZStack(alignment: .bottom) {
                 dim
                 tray
                     .frame(maxWidth: 480)
                     .frame(
-                        maxHeight: screen.size.height + screen.safeAreaInsets.bottom - bottomGap - sideMargin,
+                        maxHeight: screen.size.height - area.top + screen.safeAreaInsets.bottom - bottomGap - sideMargin,
                         alignment: .bottom
                     )
                     .modifier(TrayPlacement(
@@ -170,6 +203,8 @@ private struct TraySurface<Content: View>: View {
                         live: live
                     ))
                     .padding(.horizontal, sideMargin)
+                    .padding(.leading, area.leading)
+                    .padding(.trailing, area.trailing)
                     .padding(.bottom, bottomGap)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)

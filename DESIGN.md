@@ -1,7 +1,8 @@
 # Flank design
 
-Rules for the iOS app's interface. Read this before adding or changing UI in `ios/`, and
-update it in the same change when a rule changes.
+Rules for the interface of both apps. Read this before adding or changing UI in `ios/` or
+`android/`, and update it in the same change when a rule changes. The rules are written with the
+iOS names; [Android](#android) says what is called or done differently there.
 
 ## Chip pickers
 
@@ -121,6 +122,37 @@ UIKit turns off swiping back on screens without the system's back button.
 screen still goes back with a swipe from the edge and from the middle of the page, and that a
 row of chips still scrolls.
 
+## iPhone Duo
+
+The closed phone is short and wide, and the open one fits a list and a page. Screens get
+both from `TabNavigation`, `ScreenScaffold` and `detailScreen`; they don't check for the
+device, its orientation or `UIScreen`.
+
+| | Closed | Open, sideways | Open, upright | Half-open, sideways |
+|---|---|---|---|---|
+| Pages open | On top of the list | Next to the list | On top of the list | Across the fold from the list |
+| Dock and round buttons | In the rail | In the rail | Bottom and top | In the rail |
+
+The **rail** is the strip next to the camera, on the left when Flank is the left app in
+Split View. It lives in [`Rail.swift`](ios/Flank/Design/Rail.swift).
+
+- The root of a tab goes in a `TabNavigation`, never in a `NavigationStack` of its own.
+- `trailing` buttons go to the rail by themselves. In the list next to an open page they stay
+  in the list's bar, because they belong to the list.
+- A page next to the list has no back button until another is opened from it.
+- A row that leads to a page takes `.marksOpenPage(_:)`, and the page passes the same
+  `FlankPage` to `detailScreen(title:page:)`. The row is then marked while the page is open.
+- Left and right safe areas differ. Don't use one for the other.
+- A tab's sheets go on its `TabNavigation`, not on the list inside it: folding moves the list,
+  which would start the sheet over.
+- UIKit brings hidden bars back when the phone folds. `TabNavigation` and `detailScreen` hide
+  them again with `keepsBarHidden(_:)`; a screen that uses neither has to do so itself.
+- Use trays for choices: `Tray.swift` keeps them off the rail and to one side of the fold.
+- What has to be seen together, such as the replay's map and its timeline, has to fit in the
+  635 pt of the open display.
+- Check changes closed, open both ways and half-open, and fold with a page open: it has to
+  stay where it was.
+
 ## Coming and going
 
 Nothing is cut off, or drawn over something else, while it moves. SwiftUI drops a leaving
@@ -143,3 +175,66 @@ fades. The pieces for this live in
 - Don't clip a view to make it grow or shrink. Change its layout or its scale.
 - After changing the height of the top bar, update `DetailPage` in `Transitions.swift`: the zoom
   lines the card up with its copy by it.
+
+## Results and spoilers
+
+Spoiler-free mode hides results until someone asks for them. **Anything new that shows how a
+match went must respect it.**
+
+- Take match data through `SpoilerGuard.shared.facts(_:)`. `MatchCard` and `MatchRowLabel`
+  already do. It removes the result, so colours, winner styling and VoiceOver can't leak it.
+- For other results, ask `SpoilerGuard.shared.hidesResult(matchID:status:)`.
+- Show `HiddenResultMark` in place of a score, and `HiddenResults` in place of a section.
+- Widgets read `SpoilerSetting.isOnForWidgets`.
+- Watch for indirect spoilers: the number of maps or videos, "Map 3", or prize money.
+
+## Android
+
+The Android app looks and behaves like the iOS app, except where Android has a way of its own.
+The components have the same names and live in
+[`android/app/src/main/kotlin/com/chefski/flank/design/`](android/app/src/main/kotlin/com/chefski/flank/design/).
+One point is one dp, and text sizes are the same numbers in sp.
+
+| iOS | Android |
+|---|---|
+| `Color.ink`, `.body.weight(.bold)`, `Radius`, `Space` | `Flank.colors.ink`, `Type.body.bold`, `Radius`, `Space` |
+| `Motion.move` and the other springs | `Motion.move()` and so on, with the same timing |
+| Reduce Motion | The system's "Remove animations": `LocalReduceMotion` |
+| SF Symbols | Material Symbols Rounded, weight 700, as `R.drawable.ic_…`. Apple's licence doesn't cover Android |
+| `ScreenScaffold` with `lead` and `pinned` | `ScreenScaffold`, one lazy list; `pinnedHeader { }` inside it sticks |
+| `detailScreen` | `DetailScreen` |
+| `flankTray` | `Tray`, `ItemTray`, and `TraySteps` for further steps |
+| `DirectionalSwitcher` | `rememberSwitchCourse` and `Modifier.slidesIn` on the rows |
+| Zooming into a page | `Modifier.travelsAs`, which moves the match card itself |
+| Settings in a sheet | A page |
+
+### Rules of its own
+
+- Tap targets are 48 dp, so what is drawn at 36 or 40 pt on iOS has 6 or 4 dp of room around it.
+- The back gesture always works: pages slide away under the finger, and a tray gives way first.
+  Don't handle back anywhere else.
+- Pages of the web open in a Custom Tab, streams in the app the user has for them.
+- `Flank.isLargeText` is where things side by side go under each other. Check every screen at
+  twice the text size.
+- What changes with every frame, such as a scroll position, is read while drawing or placing, never
+  while composing.
+
+### Foldables and large screens
+
+[`WindowLayout`](android/app/src/main/kotlin/com/chefski/flank/design/WindowLayout.kt) decides what a
+window has room for. Screens don't ask for the device, its size or its orientation.
+
+| | Pages open | Dock |
+|---|---|---|
+| Phone, or a closed foldable | On top of the list | Bottom |
+| Phone on its side | On top of the list | In a strip at the side |
+| Open foldable with an upright fold | Next to the list, one on each side of the fold | Under the list |
+| Tablet or a wide window | Next to the list | Under the list |
+
+- The list and the page meet at the fold, so that neither has the crease in it.
+- A row that leads to a page is wrapped in `OpenMark`, which marks it while its page is open beside it.
+- Trays open over the list or the page they belong to.
+- Standing half-open like a laptop, what is looked at goes above the fold and what is touched below
+  it: `tabletopFold` says where that is. The replay does this, and trays stay on the lower half.
+- Folding, turning and resizing don't restart anything. Check that a page, a tray and a text field
+  survive it.
