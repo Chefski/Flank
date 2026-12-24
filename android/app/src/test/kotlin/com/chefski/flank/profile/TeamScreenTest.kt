@@ -187,7 +187,7 @@ class TeamScreenTest {
     fun `maps have a bar each, in the colour of the logo`() {
         var logos: LogoLibrary? = null
         val logo = ProfileAnswers.team.profile?.logoDark
-        screen.capture("team-maps", interact = { waitUntil(5_000) { logos?.cached(logo) != null } }) {
+        screen.capture("team-maps", interact = { waitUntil(5_000) { waitForIdle(); logos?.cached(logo) != null } }) {
             val context = LocalContext.current
             val scope = rememberCoroutineScope()
             val library = remember { LogoLibrary(context, SingletonImageLoader.get(context), scope).also { logos = it } }
