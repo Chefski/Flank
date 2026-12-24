@@ -173,6 +173,16 @@ extension View {
     func tracksPlace(as page: FlankPage?, canGoBack: Binding<Bool>) -> some View {
         modifier(PlaceTracker(page: page, canGoBack: canGoBack))
     }
+
+    /// Runs `action` when this page has been closed. Unlike `onDisappear`, it doesn't run
+    /// when another page opens on top of this one, or when another tab is picked.
+    func onPageClosed(perform action: @escaping () -> Void) -> some View {
+        background {
+            PageLevelReader(onLevel: { _ in }, onRemoved: action)
+                .frame(width: 0, height: 0)
+                .accessibilityHidden(true)
+        }
+    }
 }
 
 private struct OpenPageMark: ViewModifier {

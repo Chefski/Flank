@@ -15,6 +15,7 @@ struct ContentView: View {
     @State private var matchesPath: [MatchRoute] = []
     @State private var matchListRequests = 0
     @Environment(\.requestReview) private var requestReview
+    @Environment(\.scenePhase) private var scenePhase
 
     private var router: MatchRouter { .shared }
 
@@ -46,9 +47,10 @@ struct ContentView: View {
             // Rows push their match without the path, so only a new view closes it.
             matchListRequests += 1
         }
-        .task(id: ReviewPrompt.shared.isDue) {
-            guard ReviewPrompt.shared.isDue else { return }
-            // Lets the screen settle after leaving the match.
+        .task(id: ReviewPrompt.shared.isDue && scenePhase == .active) {
+            guard ReviewPrompt.shared.isDue, scenePhase == .active else { return }
+            // Lets the screen settle after leaving the match. Leaving the app meanwhile
+            // cancels this, so it asks on the way back instead of where no one sees it.
             do { try await Task.sleep(for: .seconds(1)) } catch { return }
             ReviewPrompt.shared.didAsk()
             requestReview()

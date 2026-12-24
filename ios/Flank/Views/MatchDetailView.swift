@@ -221,7 +221,8 @@ struct MatchDetailView: View {
         .task(id: "\(viewModel.matchID)-\(reloadToken)") {
             await viewModel.load()
         }
-        .onDisappear {
+        // Not `onDisappear`, which also runs when a player or a replay opens from here.
+        .onPageClosed { [viewModel] in
             if viewModel.loadedDetail != nil { ReviewPrompt.shared.matchRead() }
         }
         .onChange(of: viewModel.lastFreshAt) { _, askedAt in
