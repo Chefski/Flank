@@ -93,7 +93,13 @@ class ProfileLoadingTest {
 
     @Test
     fun `a ranked team without an id opens once it is found`() = screen.capture(
-        "team-ranked-found", interact = { waitUntil(10_000) { server.count("id=8326") > 0 } },
+        "team-ranked-found",
+        interact = {
+            // Looking at the screen is what lets the app go on. Only watching the server wouldn't.
+            // The saved profile is another team's, which the app turns down; the matches show.
+            waitFor("Recent matches")
+            assertEquals(1, server.count("id=8326&q=profile"))
+        },
     ) { Connected { RankedTeamScreen(Page.RankedTeam("M3 Champions", logo = null, country = null, rank = null)) } }
 
     @Test
