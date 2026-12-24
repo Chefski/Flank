@@ -55,9 +55,9 @@ abstract class ProfileStore<Profile : Any> internal constructor(
      * @param forceRefresh Reloads in place and keeps loaded content if that fails.
      */
     suspend fun load(forceRefresh: Boolean = false) {
-        val hasContent = state.value is ProfileState.Loaded
-        if (hasContent && !forceRefresh) return
-        if (!hasContent) _state.value = ProfileState.Loading
+        val shown = state.value as? ProfileState.Loaded
+        if (shown != null && !forceRefresh) return
+        if (shown == null) _state.value = ProfileState.Loading
 
         val (profile, matches) = coroutineScope {
             val profile = async { attempt { fetchProfile() } }
@@ -65,10 +65,21 @@ abstract class ProfileStore<Profile : Any> internal constructor(
             profile.await() to matches.await()
         }
         val resolved = resolve(profile, matches)
-        // A failed refresh keeps the profile that is already on screen.
-        if (hasContent && resolved is ProfileState.Failed) return
-        _state.value = resolved
+        // A failed refresh keeps what is already on screen, and so does one of which half failed.
+        _state.value = when {
+            shown == null -> resolved
+            resolved is ProfileState.Loaded -> resolved.filledFrom(shown)
+            else -> return
+        }
     }
+
+    /** Takes the half that didn't load from what was [shown] before, if it had loaded then. */
+    private fun ProfileState.Loaded<Profile>.filledFrom(shown: ProfileState.Loaded<Profile>) = copy(
+        profile = profile ?: shown.profile,
+        matches = if (matchIssue == null) matches else shown.matches,
+        profileIssue = profileIssue.takeIf { shown.profile == null },
+        matchIssue = matchIssue.takeIf { shown.matchIssue != null },
+    )
 
     private fun resolve(profile: Result<Profile?>, matches: Result<List<V2ProfileMatch>>): ProfileState<Profile> {
         val profileError = profile.exceptionOrNull()

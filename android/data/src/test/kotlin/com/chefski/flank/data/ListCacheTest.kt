@@ -125,6 +125,50 @@ class ListCacheTest {
         }
     }
 
+    @Test
+    fun halfAFailedRefreshKeepsThatHalfOfTheProfile() = runBlocking {
+        var failing = ""
+        var name = "Alpha"
+        TestServer { request ->
+            when {
+                failing.isNotEmpty() && failing in request.target -> response(code = 503)
+                "q=profile" in request.target ->
+                    response("""{"status":"success","data":{"segments":[{"id":"42","name":"$name"}]}}""")
+                else -> response(
+                    """{"status":"success","data":{"segments":[{"match_id":"7","team1":{"name":"Alpha"},"team2":{"name":"Gamma"}}]}}""",
+                )
+            }
+        }.use { server ->
+            val store = TeamProfileStore(42, server.client)
+            fun loaded() = store.state.value as ProfileState.Loaded<V2TeamProfile>
+            store.load()
+            val first = loaded()
+            assertEquals(1, first.matches.size)
+
+            failing = "q=profile"
+            store.load(forceRefresh = true)
+            assertEquals(first, loaded())
+
+            failing = "q=matches"
+            name = "Beta"
+            store.load(forceRefresh = true)
+            assertEquals("Beta", loaded().profile?.name)
+            assertEquals(first.matches, loaded().matches)
+            assertEquals(null, loaded().matchIssue)
+
+            // A half that never loaded still says why, until it does.
+            val fresh = TeamProfileStore(42, server.client)
+            fun issue() = (fresh.state.value as ProfileState.Loaded).matchIssue
+            fresh.load()
+            assertEquals(VlrApiException.HttpStatus(503).message, issue())
+            fresh.load(forceRefresh = true)
+            assertEquals(VlrApiException.HttpStatus(503).message, issue())
+            failing = ""
+            fresh.load(forceRefresh = true)
+            assertEquals(null, issue())
+        }
+    }
+
     private val statsRow = """
         {"player": "berryx", "org": "", "agents": [], "rounds_played": "213", "rating": "1.25",
          "average_combat_score": "280.9", "kill_deaths": "1.38", "kill_assists_survived_traded": "69%",
