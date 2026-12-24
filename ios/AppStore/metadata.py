@@ -74,6 +74,7 @@ Questions or ideas? Write to patryk@chef.ski.""",
 • New design: a cleaner, rounder look on every screen, with smoother animations.
 • New app icon.
 • Spoiler-free mode: hide results until you ask for them. Turn it on in Settings.
+• Follow live scores on your Lock Screen with Live Activities.
 • Made for iPhone Duo: see a list and the page you opened side by side.
 • Player photos in match line-ups.
 • Many small fixes to scrolling, search and animations.
@@ -140,6 +141,7 @@ Dúvidas ou ideias? Escreva para patryk@chef.ski.""",
 • Novo design: visual mais limpo e arredondado em todas as telas, com animações mais suaves.
 • Novo ícone do app.
 • Modo sem spoilers: esconda os resultados até você querer vê-los. Ative “Spoiler-free” nos ajustes do app.
+• Acompanhe o placar ao vivo na Tela Bloqueada com as Atividades ao Vivo.
 • Feito para o iPhone Duo: veja a lista e a página aberta lado a lado.
 • Fotos dos jogadores nas escalações.
 • Várias pequenas correções de rolagem, busca e animações.
@@ -193,6 +195,7 @@ Soru veya önerin mi var? patryk@chef.ski adresine yaz.""",
 • Yeni tasarım: her ekranda daha sade, daha yuvarlak bir görünüm ve daha akıcı animasyonlar.
 • Yeni uygulama simgesi.
 • Spoiler'sız mod: sonuçlar sen isteyene kadar gizli kalır. Uygulamanın ayarlarından “Spoiler-free” seçeneğini aç.
+• Canlı Etkinlikler ile skorları Kilitli Ekran’da anlık olarak takip edin.
 • iPhone Duo'ya uygun: listeyi ve açtığın sayfayı yan yana gör.
 • Maç kadrolarında oyuncu fotoğrafları.
 • Kaydırma, arama ve animasyonlarda birçok küçük düzeltme.
@@ -245,6 +248,7 @@ Flank'i beğendin mi? App Store'da vereceğin bir puan, diğer Valorant hayranla
 • 全新设计：每个页面都更简洁、更圆润，动画更流畅。
 • 全新应用图标。
 • 防剧透模式：比赛结果会先隐藏，想看时再显示。可在应用设置中打开“Spoiler-free”。
+• 通过实时活动在锁定屏幕上查看实时比分。
 • 适配 iPhone Duo：列表和打开的页面并排显示。
 • 比赛阵容中加入选手照片。
 • 修复了滚动、搜索和动画方面的许多小问题。
@@ -297,6 +301,7 @@ App 介面為英文。比賽資料來自 VLR.GG。
 • 全新設計：每個畫面都更簡潔、更圓潤，動畫更流暢。
 • 全新 App 圖像。
 • 防劇透模式：比賽結果會先隱藏，想看時再顯示。可在 App 設定中開啟「Spoiler-free」。
+• 透過即時動態在鎖定畫面上追蹤即時比分。
 • 支援 iPhone Duo：列表和開啟的頁面並排顯示。
 • 比賽陣容中加入選手照片。
 • 修正了捲動、搜尋和動畫方面的許多小問題。
@@ -349,6 +354,7 @@ App 介面為英文。比賽資料來自 VLR.GG。
 • 새로운 디자인: 모든 화면이 더 깔끔하고 둥글어졌으며 애니메이션이 더 부드러워졌습니다.
 • 새로운 앱 아이콘.
 • 스포일러 방지 모드: 원할 때까지 경기 결과를 숨깁니다. 앱 설정에서 ‘Spoiler-free’를 켜세요.
+• 실시간 현황으로 잠금 화면에서 경기 점수를 실시간으로 확인하세요.
 • iPhone Duo 지원: 목록과 열어 본 페이지를 나란히 볼 수 있습니다.
 • 경기 라인업에 선수 사진 추가.
 • 스크롤, 검색, 애니메이션의 여러 작은 문제 수정.
@@ -401,6 +407,7 @@ Flank가 마음에 드시나요? App Store 평가는 다른 발로란트 팬이 
 • 新しいデザイン：すべての画面がよりすっきりと丸みのある見た目になり、アニメーションもなめらかに。
 • 新しいアプリアイコン。
 • ネタバレ防止モード：見たいときまで試合結果を隠せます。アプリの設定で「Spoiler-free」をオンにしてください。
+• ライブアクティビティでロック画面から試合のスコアをリアルタイムで確認できます。
 • iPhone Duoに対応：一覧と開いたページを並べて表示。
 • 試合のラインナップに選手の写真を追加。
 • スクロール、検索、アニメーションの細かな不具合を多数修正。
@@ -454,6 +461,7 @@ Có câu hỏi hoặc ý tưởng? Hãy viết cho patryk@chef.ski.""",
 • Thiết kế mới: gọn gàng, bo tròn hơn trên mọi màn hình, cùng hiệu ứng mượt mà hơn.
 • Biểu tượng ứng dụng mới.
 • Chế độ không tiết lộ kết quả: ẩn kết quả cho đến khi bạn muốn xem. Bật “Spoiler-free” trong phần cài đặt của ứng dụng.
+• Theo dõi tỉ số trực tiếp trên Màn hình khóa với Hoạt động trực tiếp.
 • Hỗ trợ iPhone Duo: xem danh sách và trang đang mở cạnh nhau.
 • Ảnh tuyển thủ trong đội hình trận đấu.
 • Nhiều sửa lỗi nhỏ về cuộn trang, tìm kiếm và hiệu ứng.
@@ -507,6 +515,7 @@ Une question ou une idée ? Écrivez à patryk@chef.ski.""",
 • Nouveau design : un style plus épuré et plus arrondi sur chaque écran, avec des animations plus fluides.
 • Nouvelle icône.
 • Mode sans spoiler : les résultats restent masqués jusqu'à ce que vous les demandiez. Activez « Spoiler-free » dans les réglages de l'app.
+• Suivez le score en direct sur votre écran verrouillé grâce aux Activités en direct.
 • Adapté à l'iPhone Duo : la liste et la page ouverte s'affichent côte à côte.
 • Photos des joueurs dans les compositions.
 • De nombreuses petites corrections du défilement, de la recherche et des animations.
@@ -560,6 +569,7 @@ Fragen oder Ideen? Schreib an patryk@chef.ski.""",
 • Neues Design: ein klarerer, runderer Look auf jedem Bildschirm, mit flüssigeren Animationen.
 • Neues App-Symbol.
 • Spoilerfreier Modus: Ergebnisse bleiben verborgen, bis du sie sehen willst. Aktiviere „Spoiler-free“ in den Einstellungen der App.
+• Verfolge den Spielstand mit Live-Aktivitäten direkt auf dem Sperrbildschirm.
 • Angepasst an das iPhone Duo: Liste und geöffnete Seite nebeneinander.
 • Spielerfotos in den Aufstellungen.
 • Viele kleine Korrekturen bei Scrollen, Suche und Animationen.
@@ -613,6 +623,7 @@ La app está en inglés. Los datos de los partidos provienen de VLR.GG.
 • Nuevo diseño: un estilo más limpio y redondeado en cada pantalla, con animaciones más fluidas.
 • Nuevo ícono de la app.
 • Modo sin spoilers: oculta los resultados hasta que quieras verlos. Activa “Spoiler-free” en los ajustes de la app.
+• Sigue el marcador en vivo en la pantalla bloqueada con las Actividades en Vivo.
 • Adaptado al iPhone Duo: ve la lista y la página abierta lado a lado.
 • Fotos de los jugadores en las alineaciones.
 • Muchas correcciones pequeñas en el desplazamiento, la búsqueda y las animaciones.

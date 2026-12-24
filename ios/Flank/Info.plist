@@ -23,6 +23,8 @@
 	<string>Flank uses device motion to create a 3D effect for the app logo.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
+	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
+	<true/>
 	<key>UIAppFonts</key>
 	<array>
 		<string>AlloFriendly.ttf</string>

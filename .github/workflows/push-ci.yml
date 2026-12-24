@@ -1,0 +1,45 @@
+name: Live updates CI
+
+on:
+  push:
+    branches: [dev, main]
+    paths:
+      - "push/**"
+      - ".github/workflows/push-ci.yml"
+  pull_request:
+    branches: [dev, main]
+    paths:
+      - "push/**"
+      - ".github/workflows/push-ci.yml"
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: push
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: push/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Check that it bundles
+        run: npx wrangler deploy --dry-run

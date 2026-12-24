@@ -335,26 +335,30 @@ private struct MapTile: View {
 
 // MARK: - Pieces
 
-/// A logo on a dark circle, or the team's initial until the app has saved one.
+/// A logo, or the team's initial until the app has saved one.
 private struct TeamLogo: View {
     let team: MatchActivityAttributes.Team
     let size: CGFloat
 
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var logo: UIImage? {
+        MatchActivityArt.image(team.id.flatMap { MatchActivityArt.logoFile(teamID: $0, isDark: colorScheme == .dark) })
+    }
+
     var body: some View {
         Group {
-            if let image = MatchActivityArt.image(team.id.flatMap(MatchActivityArt.logoFile)) {
-                Image(uiImage: image)
+            if let logo {
+                Image(uiImage: logo)
                     .resizable()
                     .scaledToFit()
-                    .padding(size * 0.2)
             } else {
                 Text(team.shortName.prefix(1))
-                    .font(.allo(fixedSize: size * 0.42).weight(.semibold))
-                    .foregroundStyle(.white)
+                    .font(.allo(fixedSize: size * 0.7).weight(.bold))
+                    .foregroundStyle(.secondary)
             }
         }
         .frame(width: size, height: size)
-        .background(Color(white: 0.17), in: .circle)
         .accessibilityHidden(true)
     }
 }

@@ -35,3 +35,10 @@ card and the tall one for its page from `kickoff.html`. The App Store puts the e
 over the bottom of both, so keep that part empty.
 
 The headline font is [Archivo](https://github.com/Omnibus-Type/Archivo), under the SIL Open Font License (`fonts/OFL.txt`).
+
+## Live Activities and iPhone Duo
+
+The ninth iPhone screenshot uses a Lock Screen capture with a Live Activity. The capture
+already includes the Dynamic Island. For Duo, `duo.html` frames four unfolded landscape
+captures (2853×2007) and the folded schedule (1398×2034). Upload `screenshots/duo/` to
+the iPhone Duo section in Media Manager in match, replay, event, team, schedule order.

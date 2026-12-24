@@ -54,7 +54,7 @@ On an opened Android foldable, a list and its page sit side by side:
 - 📰 **Latest News**: Keep up with the latest developments in the Valorant esports scene
 - 🔎 **Search**: Find teams, players, events and matches
 - 🔔 **Match Reminders**: A notification before your favourite teams play
-- 📡 **Follow a Match**: Its live score in a notification while the app is closed (Android)
+- 📡 **Follow a Match**: Its live score on the Lock Screen and in the Dynamic Island (iPhone), or in a notification (Android)
 - 🙈 **Spoiler-Free Mode**: Results stay hidden until you ask for them
 - 🧩 **Widgets**: The next match and live scores on your home screen
 - 🌙 **Dark Mode Support**: Comfortable viewing experience day and night
@@ -69,6 +69,7 @@ On an opened Android foldable, a list and its page sit side by side:
 | `android/` | The Android app, in Kotlin and Jetpack Compose. Open the folder in Android Studio. |
 | `ios/AppStore/` | The App Store screenshots with the template that renders them, and the listing's text in every language. |
 | `api/` | The VLR.gg data service the app talks to (a fork of [axsddlr/vlrggapi](https://github.com/axsddlr/vlrggapi), MIT). FastAPI, managed with `uv`, deployed to Vercel with `api` as the project root. |
+| `push/` | The worker that sends live scores to the Lock Screen while the app is closed (Cloudflare Workers). Deployed by hand; see its [README](push/README.md). |
 | `.github/workflows/api-*.yml` | CI for the API. These run only when `api/**` (or the workflow itself) changes. |
 | `.github/workflows/ios-ci.yml` | CI for the iOS app: runs the unit tests in a simulator and compiles an unsigned Release build. Runs when `ios/**` (or the workflow itself) changes, or when started by hand. |
 | `.github/workflows/android-*.yml` | CI for the Android app: tests, lint and the APK. On `dev` and `main`, `android-release.yml` publishes the APK once all of them pass. |
