@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 @testable import Flank
 
@@ -46,6 +47,24 @@ final class MatchActivityTests: XCTestCase {
         }
     }
 
+    func testInvertingALogoKeepsItsBackgroundClear() throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let logo = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 2), format: format).image { context in
+            UIColor.black.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 2, height: 2))
+        }
+        let image = try XCTUnwrap(MatchActivityArtSaver.inverted(logo).cgImage)
+        var pixels = [UInt8](repeating: 0, count: 4 * 2 * 4)
+        let context = try XCTUnwrap(CGContext(
+            data: &pixels, width: 4, height: 2, bitsPerComponent: 8, bytesPerRow: 16,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: 4, height: 2))
+        XCTAssertEqual(Array(pixels[0..<4]), [255, 255, 255, 255], "Black turns white")
+        XCTAssertEqual(pixels[15], 0, "Clear stays clear")
+    }
+
     func testAHalfScoreIsNoScore() {
         XCTAssertNil(State(phase: "live", series: [1], updatedAt: 0).score)
     }
@@ -60,6 +79,19 @@ final class MatchActivityTests: XCTestCase {
         let state = State(phase: "scheduled", series: [2, 2], maps: Array(repeating: map, count: 5), startsAt: .max, updatedAt: .max, redraw: .max)
         let size = try JSONEncoder().encode(attributes).count + JSONEncoder().encode(state).count
         XCTAssertLessThan(size, 2048, "The system takes 4 KB for both together")
+    }
+
+    /// What `push/` sends, as `contentState` in its state.js writes it.
+    func testReadsWhatTheServerSends() throws {
+        let state = try JSONDecoder().decode(State.self, from: Data("""
+        {"phase":"live","series":[0,1],"maps":[{"name":"Corrode","status":"played","score":[10,13]},
+         {"name":"Abyss","status":"live","score":[8,9]},{"name":"Pearl","status":"next"}],
+         "startsAt":1799996400,"updatedAt":1800000000}
+        """.utf8))
+        XCTAssertEqual(state.knownPhase, .live)
+        XCTAssertEqual(state.score?.second, 1)
+        XCTAssertEqual(state.maps?.map(\.knownStatus), [.played, .live, .next])
+        XCTAssertEqual(state.maps?[1].rounds?.first, 8)
     }
 
     // MARK: From a match to an activity

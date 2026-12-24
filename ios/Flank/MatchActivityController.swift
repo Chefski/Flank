@@ -142,26 +142,57 @@ private enum RunningActivities {
     }
 }
 
-/// Starts, updates and ends the Live Activities of followed matches.
-///
-/// Until there is a server to send updates, an activity only changes while Flank is open.
-/// So following is only offered in Debug builds; see `isAvailable`.
+/// Where the updates of a followed match come from while Flank is closed: a broadcast channel
+/// that `push/` sends to. Everyone who follows the match gets the same one, so the server
+/// never learns who does.
+struct MatchActivityChannels: Sendable {
+    enum Problem: LocalizedError, Equatable {
+        case notFollowable
+        case unreachable
+
+        var errorDescription: String? {
+            switch self {
+            case .notFollowable: String(localized: "This match can’t be followed right now.")
+            case .unreachable: String(localized: "Live scores can’t be reached right now. Try again in a moment.")
+            }
+        }
+    }
+
+    #if DEBUG
+    static let environment = "sandbox"
+    #else
+    static let environment = "production"
+    #endif
+
+    var host = "https://flank-live.chef.ski"
+    var session = URLSession.shared
+
+    func channel(forMatch matchID: Int) async throws -> String {
+        guard let url = URL(string: "\(host)/v1/\(Self.environment)/matches/\(matchID)/channel") else {
+            throw Problem.unreachable
+        }
+        var request = URLRequest(url: url, timeoutInterval: 15)
+        request.httpMethod = "POST"
+        guard let (data, response) = try? await session.data(for: request) else { throw Problem.unreachable }
+        switch (response as? HTTPURLResponse)?.statusCode {
+        case 200:
+            struct Answer: Decodable { let channel: String }
+            guard let answer = try? JSONDecoder().decode(Answer.self, from: data) else { throw Problem.unreachable }
+            return answer.channel
+        case 409: throw Problem.notFollowable
+        default: throw Problem.unreachable
+        }
+    }
+}
+
+/// Starts, updates and ends the Live Activities of followed matches. The server in `push/`
+/// updates them too, which is all they have while Flank is closed.
 @MainActor
 @Observable
 final class MatchActivityController {
     typealias MatchActivity = Activity<MatchActivityAttributes>
 
     static let shared = MatchActivityController()
-
-    /// Whether to offer following at all. Not in Release: once the app is closed, the score
-    /// would stay as it was.
-    static var isAvailable: Bool {
-        #if DEBUG
-        true
-        #else
-        false
-        #endif
-    }
 
     /// Matches with an activity that is still going.
     private(set) var followedMatches: Set<Int> = []
@@ -175,16 +206,25 @@ final class MatchActivityController {
 
     /// Picks up the activities left from before the app was launched.
     func configure() {
-        guard Self.isAvailable else { return }
         for activity in MatchActivity.activities { observe(activity) }
         refreshFollowed()
     }
 
-    func follow(_ detail: V3MatchDetail, now: Date = .now) throws {
-        guard Self.isAvailable, RunningActivities.all(matchID: detail.id).isEmpty else { return }
+    /// - Parameter now: When `detail` was known to be true.
+    func follow(_ detail: V3MatchDetail, now: Date = .now) async throws {
+        guard RunningActivities.all(matchID: detail.id).isEmpty else { return }
+        // Without a channel the score would stand still once Flank is closed, so rather not start.
+        let channel = try await MatchActivityChannels().channel(forMatch: detail.id)
+        try start(detail, channel: channel, now: now)
+    }
+
+    /// - Parameter channel: Nil for an activity that only changes while Flank is open.
+    func start(_ detail: V3MatchDetail, channel: String?, now: Date = .now) throws {
+        guard RunningActivities.all(matchID: detail.id).isEmpty else { return }
         let activity = try MatchActivity.request(
             attributes: MatchActivityPlanner.attributes(for: detail),
-            content: MatchActivityPlanner.content(MatchActivityPlanner.state(for: detail, now: now), now: now)
+            content: MatchActivityPlanner.content(MatchActivityPlanner.state(for: detail, now: now), now: now),
+            pushType: channel.map { .channel($0) }
         )
         observe(activity)
         refreshFollowed()
@@ -205,7 +245,7 @@ final class MatchActivityController {
     /// - Parameter askedAt: When the match was asked for. An answer that took so long that a
     ///   newer one overtook it is dropped.
     func update(with detail: V3MatchDetail, askedAt: Date) async {
-        guard Self.isAvailable, followedMatches.contains(detail.id),
+        guard followedMatches.contains(detail.id),
               askedAt >= lastAskedAt[detail.id] ?? .distantPast else { return }
         lastAskedAt[detail.id] = askedAt
         await RunningActivities.update(with: detail, now: askedAt)
@@ -215,8 +255,8 @@ final class MatchActivityController {
     /// Asks how the followed matches stand: when the app comes back to the foreground, and
     /// along with the live matches. Those lists know no maps, so they can't be used as they are.
     func refresh() async {
-        guard Self.isAvailable else { return }
-        for matchID in followedMatches {
+        // Gallery activities have synthetic IDs and are driven by demo updates.
+        for matchID in followedMatches where matchID > 0 {
             guard let result = try? await V3MatchDetailRepository.shared.detail(
                 id: matchID, light: true, forceRefresh: true
             ), !result.isStale else { continue }
@@ -226,7 +266,6 @@ final class MatchActivityController {
 
     /// Has every activity drawn again, once it may show more or less than before.
     func redraw() async {
-        guard Self.isAvailable else { return }
         await RunningActivities.removeEndedSpoilers()
         await RunningActivities.redraw()
     }

@@ -1,0 +1,23 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "flank-live",
+  "main": "./src/index.js",
+  "compatibility_date": "2026-08-26",
+  "account_id": "18869c83a7273081e02d42aed38ad509",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "flank-live.chef.ski", "custom_domain": true }],
+  // The keys themselves, APNS_KEY_PRODUCTION and APNS_KEY_SANDBOX, are secrets: see README.md.
+  "vars": {
+    "API_HOST": "https://flank-vlr-api.vercel.app",
+    "BUNDLE_ID": "com.chefski.Flank",
+    "TEAM_ID": "H844BPNKMP",
+    "APNS_KEY_ID_PRODUCTION": "Z6629FRQHZ",
+    "APNS_KEY_ID_SANDBOX": "8TCNAGK23R"
+  },
+  "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "MatchHub" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MatchHub"] }],
+  "ratelimits": [{ "name": "LIMITER", "namespace_id": "4801", "simple": { "limit": 20, "period": 60 } }],
+  // Only what the code logs itself, which never says who asked.
+  "observability": { "logs": { "enabled": true, "invocation_logs": false } }
+}

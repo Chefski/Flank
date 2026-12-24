@@ -31,8 +31,8 @@
   <a href="ios/AppStore/screenshots/01-matches.png"><img src=".github/Images/01-matches.png" width="24%" alt="Match scoreboard and maps"></a>
   <a href="ios/AppStore/screenshots/02-round-replay.png"><img src=".github/Images/02-round-replay.png" width="24%" alt="Round replay with player positions"></a>
   <a href="ios/AppStore/screenshots/03-player-stats.png"><img src=".github/Images/03-player-stats.png" width="24%" alt="Player stats for each map"></a>
-  <a href="ios/AppStore/screenshots/04-round-results.png"><img src=".github/Images/04-round-results.png" width="24%" alt="How each round was won"></a>
-  <a href="ios/AppStore/screenshots/05-brackets.png"><img src=".github/Images/05-brackets.png" width="24%" alt="Tournament bracket"></a>
+  <a href="ios/AppStore/screenshots/04-schedule.png"><img src=".github/Images/04-schedule.png" width="24%" alt="VCT match schedule"></a>
+  <a href="ios/AppStore/screenshots/05-tournaments.png"><img src=".github/Images/05-tournaments.png" width="24%" alt="Tournament placements"></a>
   <a href="ios/AppStore/screenshots/06-team-maps.png"><img src=".github/Images/06-team-maps.png" width="24%" alt="Team map win rates"></a>
   <a href="ios/AppStore/screenshots/07-reminders.png"><img src=".github/Images/07-reminders.png" width="24%" alt="Match reminders"></a>
   <a href="ios/AppStore/screenshots/08-rankings.png"><img src=".github/Images/08-rankings.png" width="24%" alt="Team rankings by region"></a>
@@ -54,7 +54,7 @@ On an opened Android foldable, a list and its page sit side by side:
 - 📰 **Latest News**: Keep up with the latest developments in the Valorant esports scene
 - 🔎 **Search**: Find teams, players, events and matches
 - 🔔 **Match Reminders**: A notification before your favourite teams play
-- 📡 **Follow a Match**: Its live score in a notification while the app is closed (Android)
+- 📡 **Follow a Match**: Its live score on the Lock Screen and in the Dynamic Island (iPhone), or in a notification (Android)
 - 🙈 **Spoiler-Free Mode**: Results stay hidden until you ask for them
 - 🧩 **Widgets**: The next match and live scores on your home screen
 - 🌙 **Dark Mode Support**: Comfortable viewing experience day and night
@@ -67,8 +67,9 @@ On an opened Android foldable, a list and its page sit side by side:
 |------|------------|
 | `ios/` | The SwiftUI app. Open `ios/Flank.xcodeproj`. |
 | `android/` | The Android app, in Kotlin and Jetpack Compose. Open the folder in Android Studio. |
-| `ios/AppStore/` | The App Store screenshots and the template that renders them. |
+| `ios/AppStore/` | The App Store screenshots with the template that renders them, and the listing's text in every language. |
 | `api/` | The VLR.gg data service the app talks to (a fork of [axsddlr/vlrggapi](https://github.com/axsddlr/vlrggapi), MIT). FastAPI, managed with `uv`, deployed to Vercel with `api` as the project root. |
+| `push/` | The worker that sends live scores to the Lock Screen while the app is closed (Cloudflare Workers). Deployed by hand; see its [README](push/README.md). |
 | `.github/workflows/api-*.yml` | CI for the API. These run only when `api/**` (or the workflow itself) changes. |
 | `.github/workflows/ios-ci.yml` | CI for the iOS app: runs the unit tests in a simulator and compiles an unsigned Release build. Runs when `ios/**` (or the workflow itself) changes, or when started by hand. |
 | `.github/workflows/android-*.yml` | CI for the Android app: tests, lint and the APK. On `dev` and `main`, `android-release.yml` publishes the APK once all of them pass. |

@@ -33,7 +33,7 @@ enum FlankAPIHost {
     }
 }
 
-/// The link a widget opens the app with.
+/// The links that open the app: a match from a widget, and the match list from an App Store event.
 enum MatchLink {
     private static let scheme = "flank"
     private static let host = "match"
@@ -49,6 +49,11 @@ enum MatchLink {
               let id = Int(url.lastPathComponent),
               id > 0 else { return nil }
         return id
+    }
+
+    /// Whether this is `flank://matches`.
+    static func isMatchList(_ url: URL) -> Bool {
+        url.scheme?.lowercased() == scheme && url.host()?.lowercased() == "matches"
     }
 }
 
