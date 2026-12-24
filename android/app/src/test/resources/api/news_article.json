@@ -1,0 +1,62 @@
+{
+ "api_version": "3",
+ "data": {
+  "id": 900001,
+  "slug": "lantern-cup-returns-with-four-teams",
+  "url": "https://www.vlr.gg/900001/lantern-cup-returns-with-four-teams",
+  "title": "Lantern Cup returns with four teams and a boat story",
+  "description": "A made-up story in the shape of a real one: links, lists, a quote and a picture.",
+  "published_at": "2026-12-23T02:02:27-05:00",
+  "relative_time": "12 hours ago",
+  "author": {
+   "name": "inkwell",
+   "handle": "inkwell",
+   "url": "https://www.vlr.gg/user/inkwell",
+   "avatar_url": null
+  },
+  "event": {
+   "id": 9201,
+   "name": "Lantern Cup",
+   "stage": null,
+   "stage_slug": null,
+   "series": null,
+   "url": "https://www.vlr.gg/event/9201/lantern-cup",
+   "image": {
+    "url": "https://owcdn.net/img/lantern-cup.png",
+    "light_url": "https://owcdn.net/img/lantern-cup.png",
+    "dark_url": "https://owcdn.net/img/lantern-cup.png"
+   }
+  },
+  "content": {
+   "html": "<p>The <a href=\"https://www.vlr.gg/event/9201/lantern-cup\" target=\"_blank\">Lantern Cup</a> returns next month with four teams, one stage and a trophy that still smells of paint. </p>\n\n<p><span style=\"display: inline-block; position: relative;\" class=\"team\" data-ref-id=\"9001\">\n\t<a href=\"https://www.vlr.gg/team/9001/harbour-foxes\">\n\t\t\n\t\tHarbour Foxes\t</a>\n\n\t<span class=\"wf-hover-card mod-article article-ref-card\" data-ref-id=\"9001\">\n\n\t\t<a href=\"https://www.vlr.gg/team/9001/harbour-foxes\" style=\"display: flex; padding: 10px;\">\n\t\t\t\t\t\t\t<img src=\"https://owcdn.net/img/harbour-foxes.png\" style=\"height: 56px; width: 56px;\">\n\t\t\t<span>\n\t\t\t\t<span class=\"text-of\" style=\"font-weight: 700; display: block;\">Harbour Foxes</span>\n\t\t\t\t<span style=\"font-size: 11px; display: block;\">Hidden card</span>\n\t\t\t</span>\n\t\t</a>\n\t</span>\n\n</span> won the last edition without dropping a map. This time <span style=\"display: inline-block; position: relative;\" class=\"team\" data-ref-id=\"9101\">\n\t<a href=\"https://www.vlr.gg/player/9101/pebble\">\n\t\t\n\t\tpebble\t</a>\n\n\t<span class=\"wf-hover-card mod-article article-ref-card\" data-ref-id=\"9101\">\n\n\t\t<a href=\"https://www.vlr.gg/player/9101/pebble\" style=\"display: flex; padding: 10px;\">\n\t\t\t\t\t\t\t<img src=\"https://owcdn.net/img/pebble.png\" style=\"height: 56px; width: 56px;\">\n\t\t\t<span>\n\t\t\t\t<span class=\"text-of\" style=\"font-weight: 700; display: block;\">pebble</span>\n\t\t\t\t<span style=\"font-size: 11px; display: block;\">Hidden card</span>\n\t\t\t</span>\n\t\t</a>\n\t</span>\n\n</span> leads a younger line-up, and nobody in the building expects it to be that easy again.</p>\n\n<h1>First round</h1>\n\n<ul>\n<li><i class=\"flag mod-un\"></i> <span style=\"display: inline-block; position: relative;\" class=\"team\" data-ref-id=\"9001\">\n\t<a href=\"https://www.vlr.gg/team/9001/harbour-foxes\">\n\t\t\n\t\tHarbour Foxes\t</a>\n\n\t<span class=\"wf-hover-card mod-article article-ref-card\" data-ref-id=\"9001\">\n\n\t\t<a href=\"https://www.vlr.gg/team/9001/harbour-foxes\" style=\"display: flex; padding: 10px;\">\n\t\t\t\t\t\t\t<img src=\"https://owcdn.net/img/harbour-foxes.png\" style=\"height: 56px; width: 56px;\">\n\t\t\t<span>\n\t\t\t\t<span class=\"text-of\" style=\"font-weight: 700; display: block;\">Harbour Foxes</span>\n\t\t\t\t<span style=\"font-size: 11px; display: block;\">Hidden card</span>\n\t\t\t</span>\n\t\t</a>\n\t</span>\n\n</span> vs. <i class=\"flag mod-un\"></i> <span style=\"display: inline-block; position: relative;\" class=\"team\" data-ref-id=\"9002\">\n\t<a href=\"https://www.vlr.gg/team/9002/night-owls\">\n\t\t\n\t\tNight Owls\t</a>\n\n\t<span class=\"wf-hover-card mod-article article-ref-card\" data-ref-id=\"9002\">\n\n\t\t<a href=\"https://www.vlr.gg/team/9002/night-owls\" style=\"display: flex; padding: 10px;\">\n\t\t\t\t\t\t\t<img src=\"https://owcdn.net/img/night-owls.png\" style=\"height: 56px; width: 56px;\">\n\t\t\t<span>\n\t\t\t\t<span class=\"text-of\" style=\"font-weight: 700; display: block;\">Night Owls</span>\n\t\t\t\t<span style=\"font-size: 11px; display: block;\">Hidden card</span>\n\t\t\t</span>\n\t\t</a>\n\t</span>\n\n</span></li>\n<li><i class=\"flag mod-un\"></i> <span style=\"display: inline-block; position: relative;\" class=\"team\" data-ref-id=\"9003\">\n\t<a href=\"https://www.vlr.gg/team/9003/grey-herons\">\n\t\t\n\t\tGrey Herons\t</a>\n\n\t<span class=\"wf-hover-card mod-article article-ref-card\" data-ref-id=\"9003\">\n\n\t\t<a href=\"https://www.vlr.gg/team/9003/grey-herons\" style=\"display: flex; padding: 10px;\">\n\t\t\t\t\t\t\t<img src=\"https://owcdn.net/img/grey-herons.png\" style=\"height: 56px; width: 56px;\">\n\t\t\t<span>\n\t\t\t\t<span class=\"text-of\" style=\"font-weight: 700; display: block;\">Grey Herons</span>\n\t\t\t\t<span style=\"font-size: 11px; display: block;\">Hidden card</span>\n\t\t\t</span>\n\t\t</a>\n\t</span>\n\n</span> vs. <i class=\"flag mod-un\"></i> <span style=\"display: inline-block; position: relative;\" class=\"team\" data-ref-id=\"9004\">\n\t<a href=\"https://www.vlr.gg/team/9004/river-otters\">\n\t\t\n\t\tRiver Otters\t</a>\n\n\t<span class=\"wf-hover-card mod-article article-ref-card\" data-ref-id=\"9004\">\n\n\t\t<a href=\"https://www.vlr.gg/team/9004/river-otters\" style=\"display: flex; padding: 10px;\">\n\t\t\t\t\t\t\t<img src=\"https://owcdn.net/img/river-otters.png\" style=\"height: 56px; width: 56px;\">\n\t\t\t<span>\n\t\t\t\t<span class=\"text-of\" style=\"font-weight: 700; display: block;\">River Otters</span>\n\t\t\t\t<span style=\"font-size: 11px; display: block;\">Hidden card</span>\n\t\t\t</span>\n\t\t</a>\n\t</span>\n\n</span></li>\n</ul>\n\n<h1>In their own words</h1>\n\n<blockquote><p>“We practised on a boat for a week,” <span style=\"display: inline-block; position: relative;\" class=\"team\" data-ref-id=\"9101\">\n\t<a href=\"https://www.vlr.gg/player/9101/pebble\">\n\t\t\n\t\tpebble\t</a>\n\n\t<span class=\"wf-hover-card mod-article article-ref-card\" data-ref-id=\"9101\">\n\n\t\t<a href=\"https://www.vlr.gg/player/9101/pebble\" style=\"display: flex; padding: 10px;\">\n\t\t\t\t\t\t\t<img src=\"https://owcdn.net/img/pebble.png\" style=\"height: 56px; width: 56px;\">\n\t\t\t<span>\n\t\t\t\t<span class=\"text-of\" style=\"font-weight: 700; display: block;\">pebble</span>\n\t\t\t\t<span style=\"font-size: 11px; display: block;\">Hidden card</span>\n\t\t\t</span>\n\t\t</a>\n\t</span>\n\n</span> said. “The internet was terrible, but we learned to talk to each other.”</p>\n<p>“I would not do it twice.”</p></blockquote>\n\n<p>The rules are short enough to fit on a napkin:</p>\n\n<ol>\n<li>Every match is a best of three.</li>\n<li>Maps are picked in turns, and the loser of a map picks the next one:\n<ul><li>no map is played twice in a match,</li><li>a decider is drawn from a hat.</li></ul></li>\n<li>Whoever is late brings the biscuits.</li>\n</ol>\n\n<p><img src=\"https://owcdn.net/img/lantern-stage.jpg\" alt=\"The stage before the doors opened\"> \n<em>The stage before the doors opened.</em> </p>\n\n<p>Tickets are free, and the <a href=\"https://example.com/lantern-cup/seating?day=1&amp;row=a\" target=\"_blank\">seating plan</a> is online. The winners go through to the <a href=\"https://www.vlr.gg/event/9202/lighthouse-finals\" target=\"_blank\">Lighthouse Finals</a>.</p>",
+   "text": "The\nLantern Cup\nreturns next month with four teams, one stage and a trophy that still smells of paint.",
+   "links": [
+    {
+     "text": "Lantern Cup",
+     "url": "https://www.vlr.gg/event/9201/lantern-cup"
+    },
+    {
+     "text": "seating plan",
+     "url": "https://example.com/lantern-cup/seating?day=1&row=a"
+    }
+   ],
+   "media": [
+    {
+     "type": "image",
+     "url": "https://owcdn.net/img/lantern-stage.jpg",
+     "alt": "The stage before the doors opened"
+    },
+    {
+     "type": "embed",
+     "url": "https://www.youtube.com/embed/made-up",
+     "alt": null
+    }
+   ]
+  },
+  "comments_url": "https://www.vlr.gg/900001/lantern-cup-returns-with-four-teams#comments"
+ },
+ "meta": {
+  "source": "vlr.gg",
+  "id": 900001
+ }
+}

@@ -1,0 +1,79 @@
+name: Android Release
+
+# Puts the APK on the repository's Releases page. `dev` keeps one pre-release up to date, and
+# `main` gets a release of its own for every build. Nothing is published unless the tests and
+# lint pass for the same commit.
+
+on:
+  push:
+    branches: [dev, main]
+    paths:
+      - "android/**"
+      - ".github/workflows/android-ci.yml"
+      - ".github/workflows/android-apk.yml"
+      - ".github/workflows/android-release.yml"
+  workflow_dispatch:
+
+# One at a time, so that an older build can't replace a newer one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Checks
+    uses: ./.github/workflows/android-ci.yml
+    with:
+      needs-key: true
+    secrets: inherit
+
+  publish:
+    name: Publish
+    needs: checks
+    if: github.ref_name == 'dev' || github.ref_name == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Download the APK
+        uses: actions/download-artifact@v8
+        with:
+          name: flank-android
+
+      - name: Publish the release
+        run: |
+          version="$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' android/app/build.gradle.kts)"
+          build="$(git rev-list --count HEAD)"
+          {
+            echo "Flank $version for Android 9 and later (build $build, from \`${GITHUB_SHA::7}\`)."
+            echo
+            echo "Download \`flank.apk\` on your phone and open it. Android asks once whether your browser may install apps."
+            echo
+            echo "SHA-256: \`$(sha256sum flank.apk | cut -d ' ' -f 1)\`"
+          } > notes.md
+
+          published="$(git rev-parse --quiet --verify 'refs/tags/android-dev^{commit}' || true)"
+          if [ "$GITHUB_REF_NAME" = main ]; then
+            gh release create "android-v$version-$build" flank.apk \
+              --target "$GITHUB_SHA" --title "Flank $version for Android ($build)" --notes-file notes.md
+          elif [ -n "$published" ] && [ "$published" != "$GITHUB_SHA" ] && git merge-base --is-ancestor "$GITHUB_SHA" "$published"; then
+            # An older run that was started again.
+            echo "::notice::A newer build is already published."
+          else
+            # The link to this one never changes.
+            gh release delete android-dev --cleanup-tag --yes || true
+            gh release create android-dev flank.apk --prerelease \
+              --target "$GITHUB_SHA" --title "Flank for Android, latest build" --notes-file notes.md
+          fi

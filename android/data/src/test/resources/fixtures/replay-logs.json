@@ -1,0 +1,432 @@
+{
+ "status": "success",
+ "data": {
+  "status": 200,
+  "segments": [
+   {
+    "match_id": "793796",
+    "game_id": "298328",
+    "map": "sunset",
+    "teams": {
+     "team1": {
+      "name": "ZEXAR ESPORTS",
+      "tag": "ZXR"
+     },
+     "team2": {
+      "name": "SIGN Esports",
+      "tag": "SGN"
+     }
+    },
+    "rounds": [
+     {
+      "round": 1,
+      "score": {
+       "team1": 0,
+       "team2": 1
+      },
+      "winner": "team2",
+      "attacking_side": "team1",
+      "end_reason": "Time expired",
+      "economy": [
+       {
+        "player": "howaboutn0",
+        "team": 1,
+        "agent": "sova",
+        "credits": 0,
+        "spent": 800,
+        "weapon": "Ghost",
+        "armor": "none"
+       },
+       {
+        "player": "GhostyXD",
+        "team": 1,
+        "agent": "neon",
+        "credits": 100,
+        "spent": 700,
+        "weapon": "Ghost",
+        "armor": "none"
+       },
+       {
+        "player": "fluxx",
+        "team": 1,
+        "agent": "chamber",
+        "credits": 0,
+        "spent": 800,
+        "weapon": "Classic",
+        "armor": "none"
+       },
+       {
+        "player": "OBITO",
+        "team": 1,
+        "agent": "omen",
+        "credits": 0,
+        "spent": 800,
+        "weapon": "Classic",
+        "armor": "light"
+       },
+       {
+        "player": "BlooDy13",
+        "team": 1,
+        "agent": "phoenix",
+        "credits": 100,
+        "spent": 700,
+        "weapon": "Ghost",
+        "armor": "none"
+       },
+       {
+        "player": "Yuvi",
+        "team": 2,
+        "agent": "phoenix",
+        "credits": 50,
+        "spent": 750,
+        "weapon": "Classic",
+        "armor": "light"
+       },
+       {
+        "player": "Deadly10",
+        "team": 2,
+        "agent": "cypher",
+        "credits": 0,
+        "spent": 800,
+        "weapon": "Ghost",
+        "armor": "none"
+       },
+       {
+        "player": "Russ",
+        "team": 2,
+        "agent": "omen",
+        "credits": 50,
+        "spent": 750,
+        "weapon": "Ghost",
+        "armor": "none"
+       },
+       {
+        "player": "Garv",
+        "team": 2,
+        "agent": "neon",
+        "credits": 100,
+        "spent": 700,
+        "weapon": "Ghost",
+        "armor": "none"
+       },
+       {
+        "player": "tricky",
+        "team": 2,
+        "agent": "sova",
+        "credits": 0,
+        "spent": 800,
+        "weapon": "Ghost",
+        "armor": "none"
+       }
+      ],
+      "events": [
+       {
+        "t": "0:21",
+        "type": "kill",
+        "player": "fluxx",
+        "team": 1,
+        "victim": "Garv",
+        "victim_team": 2,
+        "pos": {
+         "x": 716.1,
+         "y": 670.3
+        },
+        "from": {
+         "x": 678.6,
+         "y": 785.6
+        },
+        "positions": [
+         {
+          "player": "tricky",
+          "team": 2,
+          "x": 294.5,
+          "y": 524.2,
+          "hp": 180
+         },
+         {
+          "player": "OBITO",
+          "team": 1,
+          "x": 455.2,
+          "y": 766.5,
+          "hp": 33
+         }
+        ],
+        "source": "Headhunter"
+       },
+       {
+        "t": "1:04",
+        "type": "kill",
+        "player": "Deadly10",
+        "team": 2,
+        "victim": "BlooDy13",
+        "victim_team": 1,
+        "pos": {
+         "x": 698.4,
+         "y": 544
+        },
+        "from": {
+         "x": 695.7,
+         "y": 325.4
+        },
+        "positions": [
+         {
+          "player": "tricky",
+          "team": 2,
+          "x": 817,
+          "y": 444.8,
+          "hp": 296
+         },
+         {
+          "player": "OBITO",
+          "team": 1,
+          "x": 943.9,
+          "y": 295.2,
+          "hp": 146
+         }
+        ],
+        "source": "Ghost"
+       },
+       {
+        "t": "1:08",
+        "type": "kill",
+        "player": "tricky",
+        "team": 2,
+        "victim": "OBITO",
+        "victim_team": 1,
+        "pos": {
+         "x": 868.7,
+         "y": 288.9
+        },
+        "from": {
+         "x": 812.2,
+         "y": 443.4
+        },
+        "positions": [
+         {
+          "player": "tricky",
+          "team": 2,
+          "x": 812.2,
+          "y": 443.4,
+          "hp": 290
+         },
+         {
+          "player": "Deadly10",
+          "team": 2,
+          "x": 720.3,
+          "y": 393.7,
+          "hp": 352
+         }
+        ],
+        "source": "Ghost"
+       }
+      ]
+     },
+     {
+      "round": 13,
+      "score": {
+       "team1": 2,
+       "team2": 11
+      },
+      "winner": "team2",
+      "attacking_side": "team2",
+      "end_reason": "Elimination",
+      "economy": [
+       {
+        "player": "howaboutn0",
+        "team": 1,
+        "agent": "sova",
+        "credits": 0,
+        "spent": 800,
+        "weapon": "Ghost",
+        "armor": "none"
+       },
+       {
+        "player": "GhostyXD",
+        "team": 1,
+        "agent": "neon",
+        "credits": 100,
+        "spent": 700,
+        "weapon": "Ghost",
+        "armor": "none"
+       }
+      ],
+      "events": [
+       {
+        "t": "0:12",
+        "type": "kill",
+        "player": "Deadly10",
+        "team": 2,
+        "victim": "GhostyXD",
+        "victim_team": 1,
+        "pos": {
+         "x": 470.8,
+         "y": 557.1
+        },
+        "from": {
+         "x": 560.5,
+         "y": 652
+        },
+        "positions": [
+         {
+          "player": "tricky",
+          "team": 2,
+          "x": 787.3,
+          "y": 569.2,
+          "hp": 316
+         },
+         {
+          "player": "OBITO",
+          "team": 1,
+          "x": 523.4,
+          "y": 394.2,
+          "hp": 87
+         }
+        ],
+        "source": "Ghost"
+       },
+       {
+        "t": "0:30",
+        "type": "plant",
+        "player": "tricky",
+        "team": 2,
+        "pos": {
+         "x": 841.3,
+         "y": 323.4
+        },
+        "positions": [
+         {
+          "player": "tricky",
+          "team": 2,
+          "x": 841.3,
+          "y": 323.4,
+          "hp": 253
+         },
+         {
+          "player": "OBITO",
+          "team": 1,
+          "x": 691,
+          "y": 412,
+          "hp": 17
+         }
+        ],
+        "site": "A"
+       }
+      ]
+     },
+     {
+      "round": 15,
+      "score": {
+       "team1": 3,
+       "team2": 12
+      },
+      "winner": "team2",
+      "attacking_side": "team2",
+      "end_reason": "Elimination",
+      "economy": [
+       {
+        "player": "howaboutn0",
+        "team": 1,
+        "agent": "sova",
+        "credits": 50,
+        "spent": 3050,
+        "weapon": "Guardian",
+        "armor": "light"
+       },
+       {
+        "player": "GhostyXD",
+        "team": 1,
+        "agent": "neon",
+        "credits": 300,
+        "spent": 3100,
+        "weapon": "Spectre",
+        "armor": "heavy"
+       }
+      ],
+      "events": [
+       {
+        "t": "0:19",
+        "type": "plant",
+        "player": "Deadly10",
+        "team": 2,
+        "pos": {
+         "x": 786.9,
+         "y": 331.8
+        },
+        "positions": [
+         {
+          "player": "tricky",
+          "team": 2,
+          "x": 948,
+          "y": 354.1,
+          "hp": 226
+         },
+         {
+          "player": "Garv",
+          "team": 2,
+          "x": 852.4,
+          "y": 424.7,
+          "hp": 251
+         }
+        ],
+        "site": "A"
+       },
+       {
+        "t": "1:05",
+        "type": "kill",
+        "player": "Garv",
+        "team": 2,
+        "victim": "Garv",
+        "victim_team": 2,
+        "pos": {
+         "x": 646.5,
+         "y": 294.6
+        },
+        "positions": [
+         {
+          "player": "tricky",
+          "team": 2,
+          "x": 665.3,
+          "y": 187.7,
+          "hp": 143
+         },
+         {
+          "player": "Russ",
+          "team": 2,
+          "x": 425.1,
+          "y": 326.4,
+          "hp": 181
+         }
+        ],
+        "source": "Spike"
+       },
+       {
+        "t": "1:05",
+        "type": "kill",
+        "player": "tricky",
+        "team": 2,
+        "victim": "tricky",
+        "victim_team": 2,
+        "pos": {
+         "x": 656.2,
+         "y": 193.8
+        },
+        "positions": [
+         {
+          "player": "Russ",
+          "team": 2,
+          "x": 415.8,
+          "y": 326.2,
+          "hp": 195
+         }
+        ],
+        "source": "Spike"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "meta": null,
+ "message": null
+}

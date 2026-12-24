@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Favourites and settings move to a new phone. Saved lists don't need to. -->
+<full-backup-content>
+    <include domain="sharedpref" path="flank.xml" />
+</full-backup-content>

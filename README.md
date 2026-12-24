@@ -5,14 +5,25 @@
 </p>
 
 <p align="center">
-  Your ultimate companion for Valorant esports coverage, delivering live matches, rankings, and news in a beautifully crafted SwiftUI experience.
+  Your ultimate companion for Valorant esports coverage, delivering live matches, rankings, and news in a beautifully crafted native app for iPhone and Android.
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/iOS-26.0+-blue.svg" alt="iOS 26.0+">
   <img src="https://img.shields.io/badge/swift-%23FA7343.svg?style=flat&logo=swift&logoColor=white" alt="Swift">
   <img src="https://img.shields.io/badge/swiftui-%2302569B.svg?style=flat&logo=swift&logoColor=white" alt="SwiftUI">
+  <img src="https://img.shields.io/badge/Android-9+-3DDC84.svg?logo=android&logoColor=white" alt="Android 9+">
+  <img src="https://img.shields.io/badge/Jetpack%20Compose-4285F4.svg?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose">
 </p>
+
+## Get the app
+
+- **iPhone** (iOS 26 or later): [Flank on the App Store](https://apps.apple.com/app/id6499212658).
+- **Android** (9 or later): download
+  [`flank.apk`](https://github.com/Chefski/Flank/releases/download/android-dev/flank.apk) on your
+  phone and open it. Android asks once whether your browser may install apps. Later builds install
+  over it and keep your favourites. This is the latest build of `dev`; those of `main` are on the
+  [Releases](https://github.com/Chefski/Flank/releases) page.
 
 ## Screenshots
 
@@ -27,23 +38,40 @@
   <a href="ios/AppStore/screenshots/08-rankings.png"><img src=".github/Images/08-rankings.png" width="24%" alt="Team rankings by region"></a>
 </p>
 
+On an opened Android foldable, a list and its page sit side by side:
+
+<p align="center">
+  <img src=".github/Images/09-android-foldable.png" width="60%" alt="Results on the left half of an open foldable, a match on the right half">
+</p>
+
 ## Features
 
 - 🎮 **Live Matches**: Stay updated with ongoing professional Valorant matches
-- 🏆 **Global Rankings**: Track your favorite teams' standings in real-time
+- 🗺️ **Match Details**: Scoreboards for each map, how every round was won, and a round replay with player positions
+- 🗓️ **Events**: Brackets, standings and matches of every tournament
+- 👥 **Teams and Players**: Rosters, results, map win rates and player stats
+- 🏆 **Global Rankings**: Team standings by region
 - 📰 **Latest News**: Keep up with the latest developments in the Valorant esports scene
+- 🔎 **Search**: Find teams, players, events and matches
+- 🔔 **Match Reminders**: A notification before your favourite teams play
+- 📡 **Follow a Match**: Its live score in a notification while the app is closed (Android)
+- 🙈 **Spoiler-Free Mode**: Results stay hidden until you ask for them
+- 🧩 **Widgets**: The next match and live scores on your home screen
 - 🌙 **Dark Mode Support**: Comfortable viewing experience day and night
-- 📱 **Native iOS Experience**: Built with SwiftUI for smooth performance
+- 📱 **Native Experience**: Built with SwiftUI on iOS and Jetpack Compose on Android
+- 📖 **Foldables**: The list and the open page side by side on iPhone Duo and Android foldables
 
 ## Repository layout
 
 | Path | What it is |
 |------|------------|
 | `ios/` | The SwiftUI app. Open `ios/Flank.xcodeproj`. |
+| `android/` | The Android app, in Kotlin and Jetpack Compose. Open the folder in Android Studio. |
 | `ios/AppStore/` | The App Store screenshots and the template that renders them. |
 | `api/` | The VLR.gg data service the app talks to (a fork of [axsddlr/vlrggapi](https://github.com/axsddlr/vlrggapi), MIT). FastAPI, managed with `uv`, deployed to Vercel with `api` as the project root. |
 | `.github/workflows/api-*.yml` | CI for the API. These run only when `api/**` (or the workflow itself) changes. |
-| `.github/workflows/ios-ci.yml` | CI for the app: runs the unit tests in a simulator and compiles an unsigned Release build. Runs when `ios/**` (or the workflow itself) changes, or when started by hand. |
+| `.github/workflows/ios-ci.yml` | CI for the iOS app: runs the unit tests in a simulator and compiles an unsigned Release build. Runs when `ios/**` (or the workflow itself) changes, or when started by hand. |
+| `.github/workflows/android-*.yml` | CI for the Android app: tests, lint and the APK. On `dev` and `main`, `android-release.yml` publishes the APK once all of them pass. |
 
 Working on the API:
 
@@ -56,6 +84,41 @@ uv run python main.py   # serves on http://127.0.0.1:3001
 
 Point a Debug build of the app at the local server with the launch argument
 `-FLANKAPIHost http://127.0.0.1:3001`.
+
+### Android
+
+| Module | What it is |
+|--------|------------|
+| `:data` | Models, the API client, stores, settings and everything worked out from them. No interface. |
+| `:app` | The interface: `design/` is the design system ([`DESIGN.md`](DESIGN.md)), `nav/` decides what is on screen, and every other package is a part of the app. |
+| `:benchmark` | Records the baseline profile and measures start and scrolling. |
+
+```sh
+cd android
+./gradlew testDebugUnitTest          # unit and screen tests; pictures of the screens end up in app/build/outputs/roborazzi
+./gradlew :app:lintDebug
+./gradlew :app:installDebug          # installs next to the real app, as com.chefski.flank.debug
+./gradlew :app:generateReleaseBaselineProfile   # after bigger changes to the interface, with a phone or emulator attached
+```
+
+Point a debug build at another API server, such as one on your computer. `-S` closes the app first,
+as it only reads the address when it starts:
+
+```sh
+adb reverse tcp:3001 tcp:3001
+adb shell am start -S -n com.chefski.flank.debug/com.chefski.flank.MainActivity --es FLANKAPIHost http://127.0.0.1:3001
+```
+
+It keeps using that server until it is given another one, or an empty text.
+
+The APK is signed with the key in the repository secrets `ANDROID_KEYSTORE_BASE64`,
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. Without them, as in a
+fork, it gets a throwaway key: such a build installs, but not over another one. The version name is
+in `android/app/build.gradle.kts`, and the build number is the number of commits. A build from a
+pull request can therefore have a higher number than the next one from `dev`, which then only
+installs after removing the first.
+
+### API
 
 Upstream politeness settings (environment variables on the API deployment):
 
@@ -89,7 +152,8 @@ Upstream workflow changes (`.github/`) are left out; port any you want to the
 ## Development and releases
 
 - `dev` is the default branch and the integration point for ongoing work.
-- `main` is the release branch: Xcode Cloud builds the app from it, and the API's production deploy and Docker image come from it.
+- `main` is the release branch: Xcode Cloud builds the iOS app from it, and the API's production deploy, the Docker image and the Android releases come from it.
+- Every change to `android/` on `dev` also updates the [latest Android build](https://github.com/Chefski/Flank/releases/tag/android-dev).
 - To create a new build, update `dev`, then fast-forward `main` to `origin/dev` and push `main`:
 
   ```sh

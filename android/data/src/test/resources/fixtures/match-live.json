@@ -1,0 +1,43 @@
+{
+  "api_version": "3",
+  "data": {
+    "id": 698903,
+    "url": "https://www.vlr.gg/698903/example",
+    "status": "live",
+    "starts_at": "2026-07-30T07:15:00Z",
+    "notes": [],
+    "event": {"id": 2776, "name": "VCT Pacific", "image": {}},
+    "teams": [
+      {"id": 1, "name": "Alpha", "image": {}, "score": 0},
+      {"id": 2, "name": "Beta", "image": {}, "score": 0}
+    ],
+    "streams": [],
+    "vods": [],
+    "games": [{
+      "id": 1001,
+      "number": 1,
+      "map_name": null,
+      "status": "in_progress",
+      "score": {"team1": 6, "team2": null},
+      "side_scores": {"team1": {}, "team2": {}},
+      "players": {
+        "team1": [{
+          "player": {"id": 10, "name": "Player A"},
+          "agent": "Omen",
+          "attack": {},
+          "defense": {}
+        }],
+        "team2": []
+      },
+      "rounds": [],
+      "performance": {"kill_matrix": [], "advanced_stats": []},
+      "economy": []
+    }],
+    "head_to_head": [],
+    "performance": {"kill_matrix": [], "advanced_stats": []},
+    "performance_by_game": [],
+    "economy": [],
+    "economy_by_game": []
+  },
+  "meta": {"id": 698903}
+}

@@ -1,0 +1,20 @@
+{
+    "status": 200,
+    "segments": {
+        "query": "sen",
+        "results": {
+            "players": [
+                {"id": "9", "name": "TenZ", "img": "https://www.vlr.gg/img/base/ph/sil.png", "description": "", "tag": ""}
+            ],
+            "teams": [
+                {"id": "2", "name": "Sentinels", "img": "https://owcdn.net/img/62875027c8e06.png", "description": "", "tag": ""},
+                {"id": "", "name": "Broken", "img": "", "description": "", "tag": ""},
+                {"id": "20543", "name": "Team TenZ (inactive )", "img": "https://www.vlr.gg/img/vlr/tmp/vlr.png", "description": "", "tag": "(inactive )"},
+                {"id": "2", "name": "Sentinels", "img": "", "description": "", "tag": ""}
+            ],
+            "events": [
+                {"id": "2748", "name": "Sentinels Invitational 2025", "img": "https://owcdn.net/img/60cedc3d59613.png", "description": "Dec 4, 2025 to Dec 7, 2025 \u22c5 $10,000", "tag": ""}
+            ]
+        }
+    }
+}

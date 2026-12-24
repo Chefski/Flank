@@ -1,0 +1,24 @@
+{
+  "api_version": "3",
+  "data": {
+    "id": 712826,
+    "url": "https://www.vlr.gg/712826/example",
+    "status": "scheduled",
+    "starts_at": null,
+    "notes": [],
+    "event": {"name": "VCT 2026 EMEA", "image": {}},
+    "teams": [
+      {"name": "Alpha", "image": {}},
+      {"name": "Beta", "image": {}}
+    ],
+    "streams": [],
+    "vods": [],
+    "games": [],
+    "head_to_head": [],
+    "performance": {"kill_matrix": [], "advanced_stats": []},
+    "performance_by_game": [],
+    "economy": [],
+    "economy_by_game": []
+  },
+  "meta": {"source": "vlr.gg", "id": 712826}
+}
