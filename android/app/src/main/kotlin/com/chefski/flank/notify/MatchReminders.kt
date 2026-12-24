@@ -108,9 +108,17 @@ class MatchReminders(private val context: Context, private val graph: AppGraph) 
         save(desired)
     }
 
-    /** Sets every alarm again. They are gone after a restart and an update of the app. */
+    /**
+     * Sets every alarm again. They are gone after a restart and an update of the app.
+     *
+     * On a phone set up from a backup the background job is missing too, as only the settings
+     * come along.
+     */
     suspend fun reschedule() = withContext(Dispatchers.Default) {
-        lock.withLock { load().filter { it.fireDate > Instant.now() }.forEach(::schedule) }
+        lock.withLock {
+            load().filter { it.fireDate > Instant.now() }.forEach(::schedule)
+            if (graph.preferences.remindersEnabled.value) keepUpToDate(true)
+        }
     }
 
     /** Whether [reminder] is still asked for, when its alarm comes later than it was set for. */
@@ -136,11 +144,11 @@ class MatchReminders(private val context: Context, private val graph: AppGraph) 
     private fun keepUpToDate(isEnabled: Boolean) {
         val work = WorkManager.getInstance(context)
         if (!isEnabled) {
-            work.cancelUniqueWork(WORK)
+            work.cancelUniqueWork(UpcomingWorker.NAME)
             return
         }
         work.enqueueUniquePeriodicWork(
-            WORK, ExistingPeriodicWorkPolicy.KEEP,
+            UpcomingWorker.NAME, ExistingPeriodicWorkPolicy.KEEP,
             PeriodicWorkRequestBuilder<UpcomingWorker>(4, TimeUnit.HOURS)
                 .setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED))
                 .build(),
@@ -176,7 +184,6 @@ class MatchReminders(private val context: Context, private val graph: AppGraph) 
     private fun save(reminders: List<MatchReminder>) = pending.edit { putString(KEY, FlankJson.encodeToString(reminders)) }
 
     private companion object {
-        const val WORK = "upcoming-matches"
         const val KEY = "scheduled"
     }
 }
@@ -244,6 +251,10 @@ class UpcomingWorker(context: Context, parameters: WorkerParameters) : Coroutine
     override suspend fun doWork(): Result {
         applicationContext.graph.reminders.refresh()
         return Result.success()
+    }
+
+    companion object {
+        const val NAME = "upcoming-matches"
     }
 }
 
