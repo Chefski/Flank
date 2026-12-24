@@ -1,12 +1,15 @@
 name: Android CI
 
+# Checks pull requests. On `dev` and `main`, android-release.yml runs the same checks before it
+# publishes.
+
 on:
-  push:
-    branches: [dev, main]
-    paths:
-      - "android/**"
-      - ".github/workflows/android-ci.yml"
-      - ".github/workflows/android-apk.yml"
+  workflow_call:
+    inputs:
+      needs-key:
+        description: Fail without the signing key instead of using a throwaway one.
+        type: boolean
+        default: false
   pull_request:
     branches: [dev, main]
     paths:
@@ -64,4 +67,6 @@ jobs:
   apk:
     name: APK
     uses: ./.github/workflows/android-apk.yml
+    with:
+      needs-key: ${{ inputs.needs-key || false }}
     secrets: inherit

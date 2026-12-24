@@ -1,13 +1,15 @@
 name: Android Release
 
 # Puts the APK on the repository's Releases page. `dev` keeps one pre-release up to date, and
-# `main` gets a release of its own for every build.
+# `main` gets a release of its own for every build. Nothing is published unless the tests and
+# lint pass for the same commit.
 
 on:
   push:
     branches: [dev, main]
     paths:
       - "android/**"
+      - ".github/workflows/android-ci.yml"
       - ".github/workflows/android-apk.yml"
       - ".github/workflows/android-release.yml"
   workflow_dispatch:
@@ -21,16 +23,16 @@ permissions:
   contents: read
 
 jobs:
-  apk:
-    name: APK
-    uses: ./.github/workflows/android-apk.yml
+  checks:
+    name: Checks
+    uses: ./.github/workflows/android-ci.yml
     with:
       needs-key: true
     secrets: inherit
 
   publish:
     name: Publish
-    needs: apk
+    needs: checks
     if: github.ref_name == 'dev' || github.ref_name == 'main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
