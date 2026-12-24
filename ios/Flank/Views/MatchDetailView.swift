@@ -221,6 +221,10 @@ struct MatchDetailView: View {
         .task(id: "\(viewModel.matchID)-\(reloadToken)") {
             await viewModel.load()
         }
+        // Not `onDisappear`, which also runs when a player or a replay opens from here.
+        .onPageClosed { [viewModel] in
+            if viewModel.loadedDetail != nil { ReviewPrompt.shared.matchRead() }
+        }
         .onChange(of: viewModel.lastFreshAt) { _, askedAt in
             guard let askedAt, let detail = viewModel.loadedDetail else { return }
             Task { await MatchActivityController.shared.update(with: detail, askedAt: askedAt) }

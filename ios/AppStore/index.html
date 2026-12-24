@@ -18,14 +18,14 @@ body.o h1{color:#1a1714}body.o p{color:#3a2408}
 <script>
 // callout: src [x,y,w,h] in capture px, r = corner radius in capture px, w = output width, cx/cy = output centre
 const S=[
- {o:1,img:'maps',h:'Every match.<br>Every map.',p:'Scores, maps and results from pro Valorant',c:[{s:[48,372,1110,577],r:74,w:1224}]},
- {img:'replay-map',h:'Replay it round&nbsp;by&nbsp;round',p:'Every kill, with player positions on the map',c:[{s:[102,1276,860,560],r:44,w:1224,cy:1500},{img:'replay-timeline',s:[102,1833,1002,456],r:46,w:1224,cy:2300}]},
- {img:'stats',h:'Stats for every&nbsp;player',p:'Rating, ACS, K/D/A and more on each map',c:[{s:[102,1429,1002,447],r:54,w:1224}]},
- {img:'rounds',h:'See how each round&nbsp;was&nbsp;won',p:'Eliminations, detonations and defuses',c:[{s:[102,1546,1002,314],r:56,w:1224,pad:44}]},
- {img:'bracket',h:'Follow the whole&nbsp;bracket',p:'Standings, playoffs and results in one place',c:[{s:[95,1946,1016,258],r:56,w:1224,pad:36,dy:-40}]},
- {img:'team-maps',h:'Know every map&nbsp;pool',p:'Every team’s win rates on attack and defence',c:[{s:[96,1930,1014,238],r:56,w:1224,pad:44,bg:'#202020'}]},
- {img:'settings',h:'Never miss your&nbsp;team',p:'Get a reminder before your favourites play',c:[{s:[48,992,1110,311],r:78,w:1224}]},
- {img:'rankings',h:'Team rankings by&nbsp;region',p:'See who’s on top, from Europe to Brazil',c:[{s:[48,984,1110,212],r:60,w:1224,dy:-76},{s:[48,1221,1110,212],r:60,w:1224,dy:-6},{s:[48,1458,1110,212],r:60,w:1224,dy:64}]},
+ {o:1,img:'match',h:'Every Valorant match',p:'Live scores, maps and results from VCT and beyond',c:[{s:[60,372,1086,769],r:112,w:1224}]},
+ {img:'replay',h:'Replay it round&nbsp;by&nbsp;round',p:'Every kill, with player positions on the map',c:[{s:[60,1000,1086,740],r:44,w:1224,cy:1700,bg:'#1a1a1c'},{s:[60,1960,1086,280],r:44,w:1224,pad:40,cy:2340,bg:'#000'}]},
+ {img:'stats',h:'Stats for every&nbsp;player',p:'Rating, ACS, K/D/A and more on each map',c:[{s:[60,1945,1086,385],r:56,w:1224,pad:44,bg:'#000'}]},
+ {img:'schedule',h:'The full VCT&nbsp;schedule',p:'Upcoming esports matches in your time zone',c:[{s:[60,1190,1086,590],r:56,w:1224,pad:44,bg:'#000'}]},
+ {img:'event',h:'Follow every tournament',p:'Brackets, standings, results and prize money',c:[{s:[60,1496,1086,298],r:98,w:1224}]},
+ {img:'team-maps',h:'Know every map&nbsp;pool',p:'Win rates for every team on every map',c:[{s:[60,1945,1086,350],r:56,w:1224,pad:44,bg:'#000'}]},
+ {img:'settings',h:'Never miss your&nbsp;team',p:'Get a reminder before your favourites play',c:[{s:[60,1590,1086,330],r:56,w:1224,pad:44,bg:'#000'}]},
+ {img:'rankings',h:'Team rankings by&nbsp;region',p:'See who’s on top, from Europe to Brazil',c:[{s:[60,670,1086,785],r:56,w:1224,pad:40,bg:'#000'}]}
 ];
 const i=+new URLSearchParams(location.search).get('i')||0,d=S[i],$=q=>document.querySelector(q);
 document.body.className=d.o?'o':'';
