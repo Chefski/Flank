@@ -40,3 +40,4 @@ npx wrangler secret put APNS_KEY_SANDBOX < AuthKey_XXXXXXXXXX.p8
 
 Launch a Debug build with `-gallery activity -FLANKActivityChannel <channel>` for a made-up match
 on a sandbox channel, and broadcast to that channel from Apple's Push Notifications Console.
+Add `-FLANKActivityMatch <id>` for the teams of a real match.

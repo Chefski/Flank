@@ -16,8 +16,10 @@ enum MatchActivityArt {
 
     private static let directory = FlankAppGroup.container?.appending(path: "Widgets/Activity")
 
-    static func logoFile(teamID: Int) -> URL? {
-        directory?.appending(path: "team-\(teamID).png")
+    /// One for each appearance: the Lock Screen's follows the system, the Dynamic Island is
+    /// always dark.
+    static func logoFile(teamID: Int, isDark: Bool) -> URL? {
+        directory?.appending(path: "team-\(teamID)-\(isDark ? "dark" : "light").png")
     }
 
     /// Nil for a name without letters, so nothing in an update can point outside the folder.

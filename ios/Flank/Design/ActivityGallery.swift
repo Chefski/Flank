@@ -30,7 +30,31 @@ struct ActivityGallery: View {
             .padding(.horizontal, Space.gutter)
         }
         // Starts by itself, so opening the app is all it takes.
-        .task(id: step) { await show(step) }
+        .task(id: step) {
+            // The teams of a real match, for updates sent to a channel made by hand.
+            let matchID = UserDefaults.standard.integer(forKey: "FLANKActivityMatch")
+            if matchID > 0 { await show(matchID: matchID) } else { await show(step) }
+        }
+    }
+
+    private func show(matchID: Int) async {
+        do {
+            SpoilerGuard.shared.reveal(matchID: DemoMatch.matchID)
+            await MatchActivityController.shared.unfollow(matchID: DemoMatch.matchID)
+            let match = try await V3MatchDetailRepository.shared.detail(id: matchID, light: true).detail
+            // Under its own number the app would soon see that it is over, and end the activity.
+            var values = try JSONSerialization.jsonObject(with: VLRAPI.encoder.encode(match)) as? [String: Any] ?? [:]
+            values["id"] = DemoMatch.matchID
+            let detail = try VLRAPI.decoder.decode(
+                V3MatchDetail.self, from: JSONSerialization.data(withJSONObject: values)
+            )
+            try MatchActivityController.shared.start(
+                detail, channel: UserDefaults.standard.string(forKey: "FLANKActivityChannel")
+            )
+            problem = nil
+        } catch {
+            problem = error.localizedDescription
+        }
     }
 
     private func show(_ step: DemoMatch) async {

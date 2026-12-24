@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 @testable import Flank
 
@@ -44,6 +45,24 @@ final class MatchActivityTests: XCTestCase {
             XCTAssertEqual(file.lastPathComponent, "map-abyss.png")
             XCTAssertEqual(file.deletingLastPathComponent().lastPathComponent, "Activity")
         }
+    }
+
+    func testInvertingALogoKeepsItsBackgroundClear() throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let logo = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 2), format: format).image { context in
+            UIColor.black.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 2, height: 2))
+        }
+        let image = try XCTUnwrap(MatchActivityArtSaver.inverted(logo).cgImage)
+        var pixels = [UInt8](repeating: 0, count: 4 * 2 * 4)
+        let context = try XCTUnwrap(CGContext(
+            data: &pixels, width: 4, height: 2, bitsPerComponent: 8, bytesPerRow: 16,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: 4, height: 2))
+        XCTAssertEqual(Array(pixels[0..<4]), [255, 255, 255, 255], "Black turns white")
+        XCTAssertEqual(pixels[15], 0, "Clear stays clear")
     }
 
     func testAHalfScoreIsNoScore() {
