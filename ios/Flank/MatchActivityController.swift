@@ -255,7 +255,8 @@ final class MatchActivityController {
     /// Asks how the followed matches stand: when the app comes back to the foreground, and
     /// along with the live matches. Those lists know no maps, so they can't be used as they are.
     func refresh() async {
-        for matchID in followedMatches {
+        // Gallery activities have synthetic IDs and are driven by demo updates.
+        for matchID in followedMatches where matchID > 0 {
             guard let result = try? await V3MatchDetailRepository.shared.detail(
                 id: matchID, light: true, forceRefresh: true
             ), !result.isStale else { continue }
