@@ -43,7 +43,8 @@ struct ActivityGallery: View {
             guard !Task.isCancelled else { return }
             // An activity can't start with a match that is over.
             let start = step == .final ? DemoMatch.secondMap : step
-            try controller.follow(start.detail())
+            // A channel made by hand tries the updates from the server too.
+            try controller.start(start.detail(), channel: UserDefaults.standard.string(forKey: "FLANKActivityChannel"))
             if step == .final { await controller.update(with: try step.detail(), askedAt: .now) }
             problem = nil
         } catch {

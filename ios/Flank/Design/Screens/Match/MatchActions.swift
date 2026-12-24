@@ -18,6 +18,7 @@ struct MatchActions: View {
     @State private var calendarMessage = ""
     @State private var isAddingToCalendar = false
     @State private var followProblem: FollowProblem?
+    @State private var isStartingToFollow = false
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -28,7 +29,7 @@ struct MatchActions: View {
     }
 
     private static func canFollow(_ detail: V3MatchDetail, isStale: Bool) -> Bool {
-        MatchActivityController.isAvailable && !isStale && MatchActivityPlanner.canFollow(detail, now: .now)
+        !isStale && MatchActivityPlanner.canFollow(detail, now: .now)
     }
 
     /// Only worth adding before the match starts.
@@ -115,14 +116,19 @@ struct MatchActions: View {
             } else if !controller.isAllowed {
                 followProblem = .notAllowed
             } else {
-                do {
-                    try controller.follow(detail)
-                } catch {
-                    followProblem = .failed(error.localizedDescription)
+                isStartingToFollow = true
+                Task {
+                    do {
+                        try await controller.follow(detail)
+                    } catch {
+                        followProblem = .failed(error.localizedDescription)
+                    }
+                    isStartingToFollow = false
                 }
             }
         }
         .buttonStyle(.pillQuiet)
+        .disabled(isStartingToFollow)
         .sensoryFeedback(.selection, trigger: isFollowing)
         .accessibilityHint(isFollowing ? "Takes the score off your Lock Screen" : "Puts the score on your Lock Screen")
     }

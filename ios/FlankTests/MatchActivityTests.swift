@@ -62,6 +62,19 @@ final class MatchActivityTests: XCTestCase {
         XCTAssertLessThan(size, 2048, "The system takes 4 KB for both together")
     }
 
+    /// What `push/` sends, as `contentState` in its state.js writes it.
+    func testReadsWhatTheServerSends() throws {
+        let state = try JSONDecoder().decode(State.self, from: Data("""
+        {"phase":"live","series":[0,1],"maps":[{"name":"Corrode","status":"played","score":[10,13]},
+         {"name":"Abyss","status":"live","score":[8,9]},{"name":"Pearl","status":"next"}],
+         "startsAt":1799996400,"updatedAt":1800000000}
+        """.utf8))
+        XCTAssertEqual(state.knownPhase, .live)
+        XCTAssertEqual(state.score?.second, 1)
+        XCTAssertEqual(state.maps?.map(\.knownStatus), [.played, .live, .next])
+        XCTAssertEqual(state.maps?[1].rounds?.first, 8)
+    }
+
     // MARK: From a match to an activity
 
     func testPhaseFollowsTheMatch() throws {
