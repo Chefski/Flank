@@ -48,7 +48,17 @@ export class APNs {
     Object.assign(this, { keys, teamID, bundleID, storage, fetch, now });
   }
 
-  async token(environment) {
+  pendingTokens = new Map();
+
+  token(environment) {
+    if (!this.pendingTokens.has(environment)) {
+      const work = this.loadToken(environment).finally(() => this.pendingTokens.delete(environment));
+      this.pendingTokens.set(environment, work);
+    }
+    return this.pendingTokens.get(environment);
+  }
+
+  async loadToken(environment) {
     const { key, keyID } = this.keys[environment];
     const saved = await this.storage.get(`token:${environment}`);
     if (saved?.keyID === keyID && this.now() - saved.issuedAt < TOKEN_LIFETIME) return saved.value;

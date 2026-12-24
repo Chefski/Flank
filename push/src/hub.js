@@ -23,9 +23,13 @@ export class Hub {
     Object.assign(this, { storage, apns, apiHost, fetch, now, log, pending: new Map() });
   }
 
+  retiring = new Map();
+
   /** The channel to follow a match on. Everyone who asks gets the same one. */
   channel(environment, matchID) {
     const key = `match:${environment}:${matchID}`;
+    const cleanup = this.retiring.get(key);
+    if (cleanup) return cleanup.then(() => this.channel(environment, matchID));
     // Two that ask at once must not get a channel each.
     if (!this.pending.has(key)) {
       const work = this.findChannel(key, environment, matchID).finally(() => this.pending.delete(key));
@@ -37,6 +41,7 @@ export class Hub {
   async findChannel(key, environment, matchID) {
     const now = this.now();
     const record = await this.storage.get(key);
+    if (record?.retiring) throw new Error("Channel cleanup pending");
     if (record?.endedAt) throw new NotFollowable("The match is over");
     if (record) {
       // `sentAt` has the next check send how the match stands, as the app may know an older
@@ -93,11 +98,9 @@ export class Hub {
     const { environment, channel, matchID } = record;
     if (record.endedAt || record.expiresAt <= this.now()) {
       if (record.expiresAt > this.now()) return this.save(key, { checkAt: record.expiresAt });
-      await this.apns.deleteChannel(environment, channel).catch((error) => {
-        if (!error.isChannelGone) throw error;
-      });
-      await this.storage.delete(key);
-      return;
+      const cleanup = this.retire(key, channel).finally(() => this.retiring.delete(key));
+      this.retiring.set(key, cleanup);
+      return cleanup;
     }
 
     const now = this.now();
@@ -131,6 +134,19 @@ export class Hub {
       if (hasEnded) Object.assign(next, { endedAt: now, expiresAt: now + LIFETIME, checkAt: now + LIFETIME });
     }
     await this.save(key, next);
+  }
+
+  async retire(key, channel) {
+    // A follow that started before the alarm may have extended the lifetime.
+    await this.pending.get(key);
+    const current = await this.storage.get(key);
+    if (!current || current.channel !== channel || current.expiresAt > this.now()) return;
+    // Keep the tombstone across restarts and ambiguous DELETE failures until Apple confirms.
+    await this.storage.put(key, { ...current, retiring: true });
+    await this.apns.deleteChannel(current.environment, channel).catch((error) => {
+      if (!error.isChannelGone) throw error;
+    });
+    await this.storage.delete(key);
   }
 
   /** Changes a record unless it is gone. Someone may have started following meanwhile. */

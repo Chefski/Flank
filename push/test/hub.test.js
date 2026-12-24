@@ -155,6 +155,10 @@ test("one failing match doesn't hold up the others, and is tried again", async (
   await pass(30);
   assert.equal(calls("POST", "/broadcasts").length, 1);
   assert.equal((await storage.get("match:production:8")).checkAt, now + 30);
+  match.id = 8;
+  await pass(30);
+  assert.equal((await storage.get("match:production:8")).sentAt, now);
+  assert.equal(calls("POST", "/broadcasts").length, 2);
   assert.equal(storage.alarm, (now + 30) * 1000);
 });
 
@@ -162,4 +166,27 @@ test("doesn't open a channel for a match that can't be followed", async () => {
   match.status = "completed";
   await assert.rejects(hub.channel("production", 7), NotFollowable);
   assert.equal(sent.length, 0);
+});
+
+test("a follow during deletion waits for a new channel", async () => {
+  const original = await hub.channel("production", 7);
+  const started = Promise.withResolvers();
+  const finish = Promise.withResolvers();
+  hub.apns.deleteChannel = () => {
+    started.resolve();
+    return finish.promise;
+  };
+  const cleanup = pass(8 * 3600);
+  await started.promise;
+  const follow = hub.channel("production", 7);
+  finish.resolve();
+  await cleanup;
+  const fresh = await follow;
+  assert.notEqual(fresh, original);
+  assert.equal((await storage.get("match:production:7")).channel, fresh);
+});
+
+test("concurrent sends share a single provider token", async () => {
+  const tokens = await Promise.all(Array.from({ length: 10 }, () => hub.apns.token("production")));
+  assert.equal(new Set(tokens).size, 1);
 });

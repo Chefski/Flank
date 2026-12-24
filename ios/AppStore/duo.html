@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8">
+<style>
+@font-face{font-family:Archivo;src:url(fonts/Archivo.ttf);font-weight:100 900;font-stretch:62% 125%}
+body{margin:0;overflow:hidden;text-align:center;background:linear-gradient(120deg,#1a1714 60%,#302923 60% 68%,#1a1714 68% 73%,#f09637 73%);color:white;font-family:Archivo}
+body.first{color:#1a1714;background:linear-gradient(120deg,#f09637 24%,#f6a54d 24% 31%,#f09637 31% 70%,#df7d1a 70%)}
+h1{font-size:140px;font-weight:850;font-stretch:120%;letter-spacing:-.03em;margin:82px auto 68px}
+img{width:2320px;border-radius:108px;box-shadow:0 0 0 16px #080808,0 0 0 22px #80766b,0 50px 100px #0009}
+@media(max-width:1500px){h1{font-size:100px;margin:90px auto 76px}img{width:1120px;border-radius:84px}}
+</style>
+<h1></h1><img>
+<script>
+const name=location.search.slice(1);
+const copy={match:'Results and maps side by side',replay:'Replay every round',team:'Explore each team’s map pool',event:'See who took the title',schedule:'Next up in VCT'};
+if(name==='match'||name==='schedule')document.body.className='first';
+document.querySelector('h1').textContent=copy[name];
+document.querySelector('img').src='captures/duo-'+name+'.png';
+</script>
