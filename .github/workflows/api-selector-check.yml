@@ -104,22 +104,18 @@ jobs:
             // deliberately not escalated, so they are filtered out of the
             // "must fix" optional bucket.
             const failedRequired = report.filter(r => r.broken_required.length > 0);
+            const optionalFailures = r =>
+              (r.broken_optional || []).filter(s => !(r.data_conditional_missing || []).includes(s));
             const failedOptional = report.filter(
-              r => (r.broken_optional || []).some(
-                s => !(r.data_conditional_missing || []).includes(s)
-              ) && r.broken_required.length === 0
+              r => r.broken_required.length === 0 && optionalFailures(r).length > 0
             );
             const unverifiable = report.filter(r => r.unverifiable);
             const fetchErrors = report.filter(r => r.fetch_error);
             // A page is healthy when it has no broken required selectors and no
             // *escalatable* optional gaps. Missing data-conditional selectors are
             // explained by the data state and do not make a page unhealthy.
-            const optionalFailures = r =>
-              (r.broken_optional || []).filter(
-                s => !(r.data_conditional_missing || []).includes(s)
-              ).length;
             const okCount = report.filter(
-              r => !r.failed && !r.unverifiable && optionalFailures(r) === 0
+              r => !r.failed && !r.unverifiable && optionalFailures(r).length === 0
             ).length;
 
             // Build issue body
@@ -209,9 +205,7 @@ jobs:
               lines.push("| Page | Witness URL | Missing selector | Source file | Action |");
               lines.push("|------|-------------|-----------------|-------------|--------|");
               for (const r of failedOptional) {
-                const dataConditional = r.data_conditional_missing || [];
-                for (const sel of r.broken_optional) {
-                  if (dataConditional.includes(sel)) continue;
+                for (const sel of optionalFailures(r)) {
                   lines.push(
                     `| ${r.page} | [vlr.gg](${r.urls[0]}) | \`${sel}\` | \`${r.source}\` | ` +
                     `Missing from all ${r.urls.length} witness page(s). Check if the element ` +
