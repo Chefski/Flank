@@ -139,26 +139,30 @@ fun LogoImage(
     isOnDark: Boolean = Flank.colors.isDark,
     placeholder: @Composable () -> Unit = {},
 ) {
-    val url = remember(logo) { imageUrl(logo) }
-    var hasFailed by remember(url) { mutableStateOf(url == null) }
-    if (url == null || hasFailed) {
-        Box(modifier, contentAlignment = Alignment.Center) { placeholder() }
-        return
-    }
-    val context = LocalContext.current
-    AsyncImage(
-        model = remember(url) { LogoLibrary.logoRequest(context, url).crossfade(true).build() },
-        contentDescription = null,
-        modifier = modifier,
-        contentScale = ContentScale.Fit,
-        colorFilter = contrastFilter(rememberLogoAnalysis(logo)?.tone, isOnDark),
-        onError = { hasFailed = true },
+    RemoteImage(
+        logo, modifier, placeholder, ContentScale.Fit,
+        filter = { contrastFilter(rememberLogoAnalysis(logo)?.tone, isOnDark) },
+        request = { context, url -> LogoLibrary.logoRequest(context, url) },
     )
 }
 
 /** A photo or other picture cropped to fill its space, decoded no larger than it is shown. */
 @Composable
 fun PhotoImage(url: String?, modifier: Modifier = Modifier, placeholder: @Composable () -> Unit = {}) {
+    RemoteImage(url, modifier, placeholder, ContentScale.Crop) { context, address ->
+        ImageRequest.Builder(context).data(address)
+    }
+}
+
+@Composable
+private fun RemoteImage(
+    url: String?,
+    modifier: Modifier,
+    placeholder: @Composable () -> Unit,
+    scale: ContentScale,
+    filter: @Composable () -> ColorFilter? = { null },
+    request: (Context, String) -> ImageRequest.Builder,
+) {
     val address = remember(url) { imageUrl(url) }
     var hasFailed by remember(address) { mutableStateOf(address == null) }
     if (address == null || hasFailed) {
@@ -167,10 +171,11 @@ fun PhotoImage(url: String?, modifier: Modifier = Modifier, placeholder: @Compos
     }
     val context = LocalContext.current
     AsyncImage(
-        model = remember(address) { ImageRequest.Builder(context).data(address).crossfade(true).build() },
+        model = remember(address) { request(context, address).crossfade(true).build() },
         contentDescription = null,
         modifier = modifier,
-        contentScale = ContentScale.Crop,
+        contentScale = scale,
+        colorFilter = filter(),
         onError = { hasFailed = true },
     )
 }
