@@ -19,11 +19,20 @@ import com.chefski.flank.data.model.V3MatchStatus
 import com.chefski.flank.data.model.V3TeamRef
 import com.chefski.flank.data.nilIfBlank
 import com.chefski.flank.data.store.EventListState
+import com.chefski.flank.data.store.ListLoadState
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
 
 // The list
+
+/** The live feed can supply ongoing events missing from the upcoming list. */
+fun emptyEventsState(segment: EventsSegment, list: ListLoadState, live: ListLoadState): ListLoadState =
+    when {
+        segment != EventsSegment.Ongoing || list.isFirstLoad || list.isFailed -> list
+        live.isFirstLoad || live.isFailed -> live
+        else -> list
+    }
 
 /**
  * The events of one segment, those with a live match first.
