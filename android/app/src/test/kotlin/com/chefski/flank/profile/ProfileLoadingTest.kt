@@ -44,6 +44,7 @@ class ProfileLoadingTest {
             "/transactions" in path -> "team_transactions"
             "/search" in path -> "search"
             "/player" in path -> if ("q=matches" in path) "player_matches" else "player"
+            "/team" in path && "id=8326" in path && "q=profile" in path -> "team_m3"
             "/team" in path -> if ("q=matches" in path) "team_matches" else "team"
             else -> null
         }
@@ -93,7 +94,7 @@ class ProfileLoadingTest {
 
     @Test
     fun `a ranked team without an id opens once it is found`() = screen.capture(
-        "team-ranked-found", interact = { waitUntil(10_000) { server.count("id=8326") > 0 } },
+        "team-ranked-found", interact = { waitFor("Europe") },
     ) { Connected { RankedTeamScreen(Page.RankedTeam("M3 Champions", logo = null, country = null, rank = null)) } }
 
     @Test

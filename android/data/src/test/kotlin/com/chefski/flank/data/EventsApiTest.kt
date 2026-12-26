@@ -7,6 +7,7 @@ import com.chefski.flank.data.facts.FlankDates
 import com.chefski.flank.data.facts.MatchBoard
 import com.chefski.flank.data.facts.MatchFacts
 import com.chefski.flank.data.facts.eventRegionFlag
+import com.chefski.flank.data.facts.emptyEventsState
 import com.chefski.flank.data.facts.eventsIn
 import com.chefski.flank.data.facts.hasStartTime
 import com.chefski.flank.data.facts.scheduledAt
@@ -51,6 +52,20 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class EventsApiTest {
+    @Test
+    fun ongoingWaitsForBothFeedsBeforeShowingAnEmptyState() {
+        val empty = ListLoadState.Empty
+        val loading = ListLoadState.Loading
+        val failure = ListLoadState.Failed("offline", true)
+        assertEquals(loading, emptyEventsState(EventsSegment.Ongoing, empty, loading))
+        assertEquals(loading, emptyEventsState(EventsSegment.Ongoing, loading, empty))
+        assertEquals(failure, emptyEventsState(EventsSegment.Ongoing, empty, failure))
+        assertEquals(failure, emptyEventsState(EventsSegment.Ongoing, failure, empty))
+        assertEquals(empty, emptyEventsState(EventsSegment.Ongoing, empty, empty))
+        assertEquals(empty, emptyEventsState(EventsSegment.Upcoming, empty, loading))
+        assertEquals(empty, emptyEventsState(EventsSegment.Completed, empty, failure))
+    }
+
     @get:Rule
     val folder = TemporaryFolder()
 
