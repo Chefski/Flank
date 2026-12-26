@@ -174,17 +174,18 @@ fun SkeletonLine(width: Dp, modifier: Modifier = Modifier, style: TextStyle = Ty
 /** A [ListRow] that hasn't loaded, with exactly its geometry. */
 @Composable
 fun SkeletonRow(modifier: Modifier = Modifier, index: Int = 0, showsLeading: Boolean = true, showsTrailing: Boolean = true) {
-    ListRowFrame(
-        modifier = modifier,
-        leading = if (showsLeading) {
-            { Box(Modifier.size(ListRowMetrics.visual).background(Flank.colors.surfaceStrong, CircleShape)) }
-        } else null,
-        trailing = if (showsTrailing) {
-            { SkeletonLine(40.dp, Modifier.width(40.dp)) }
-        } else null,
-    ) {
-        SkeletonLine(TitleWidths[index % 4], style = ListRowMetrics.titleStyle)
-        SkeletonLine(SubtitleWidths[index % 4], style = ListRowMetrics.subtitleStyle)
+    SkeletonGroup(modifier) {
+        ListRowFrame(
+            leading = if (showsLeading) {
+                { Box(Modifier.size(ListRowMetrics.visual).background(Flank.colors.surfaceStrong, CircleShape)) }
+            } else null,
+            trailing = if (showsTrailing) {
+                { SkeletonLine(40.dp, Modifier.width(40.dp)) }
+            } else null,
+        ) {
+            SkeletonLine(TitleWidths[index % 4], style = ListRowMetrics.titleStyle)
+            SkeletonLine(SubtitleWidths[index % 4], style = ListRowMetrics.subtitleStyle)
+        }
     }
 }
 
