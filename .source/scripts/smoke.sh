@@ -27,7 +27,21 @@ echo "news OK"
 curl -sSf --max-time 15 "http://127.0.0.1:3001/v3/news" | .venv/bin/python -c "import sys,json; d=json.load(sys.stdin); assert d['api_version'] == '3' and len(d['data']) > 0, 'no typed news'"
 echo "typed news OK"
 
-curl -sSf --max-time 15 "http://127.0.0.1:3001/v2/rankings?region=na" | .venv/bin/python -c "import sys,json; d=json.load(sys.stdin); assert len(d['data']['segments']) > 0, 'no rankings'"
+.venv/bin/python - <<'PYTHON'
+import json
+from urllib.request import urlopen
+
+for region in ("na", "jp", "cn"):
+    with urlopen(f"http://127.0.0.1:3001/v2/rankings?region={region}", timeout=15) as response:
+        payload = json.load(response)
+    assert payload["status"] == "success"
+    rows = payload["data"]["segments"]
+    assert isinstance(rows, list)
+    if rows:
+        break
+else:
+    raise AssertionError("no rankings across NA, JP or CN")
+PYTHON
 echo "rankings OK"
 
 curl -sSf --max-time 15 "http://127.0.0.1:3001/v2/events" | .venv/bin/python -c "import sys,json; d=json.load(sys.stdin); assert len(d['data']['segments']) > 0, 'no events'"

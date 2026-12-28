@@ -691,7 +691,7 @@ PAGE_CHECKS: ClassVar[list[PageCheck]] = [
     # --- Rankings (regional page used by scraper) -----------------------
     PageCheck(
         label="rankings",
-        urls=[f"{VLR_BASE_URL}/rankings/north-america"],
+        urls=[f"{VLR_BASE_URL}/rankings/{region}" for region in ("north-america", "japan", "china")],
         source="api/scrapers/rankings.py",
         anchors=[
             "div.rank-item",
