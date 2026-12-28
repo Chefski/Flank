@@ -70,7 +70,8 @@ On an opened Android foldable, a list and its page sit side by side:
 | `ios/AppStore/` | The App Store screenshots with the template that renders them, and the listing's text in every language. |
 | `api/` | The VLR.gg data service the app talks to (a fork of [axsddlr/vlrggapi](https://github.com/axsddlr/vlrggapi), MIT). FastAPI, managed with `uv`, deployed to Vercel with `api` as the project root. |
 | `push/` | The worker that sends live scores to the Lock Screen while the app is closed (Cloudflare Workers). Deployed by hand; see its [README](push/README.md). |
-| `.github/workflows/api-*.yml` | CI for the API. These run only when `api/**` (or the workflow itself) changes. |
+| `.source/workflows/` | TanStack Source runs the Python 3.11–3.15 matrix, Android tests and lint, test APK builds, live update worker checks and weekly API smoke tests. |
+| `.github/workflows/api-*.yml` | GitHub runs live selector checks, issue tracking, CodeQL, dependency review, Docker builds and the full API gate on release branch pushes. |
 | `.github/workflows/ios-ci.yml` | CI for the iOS app: runs the unit tests in a simulator and compiles an unsigned Release build. Runs when `ios/**` (or the workflow itself) changes, or when started by hand. |
 | `.github/workflows/android-*.yml` | CI for the Android app: tests, lint and the APK. On `dev` and `main`, `android-release.yml` publishes the APK once all of them pass. |
 
@@ -112,7 +113,7 @@ adb shell am start -S -n com.chefski.flank.debug/com.chefski.flank.MainActivity 
 
 It keeps using that server until it is given another one, or an empty text.
 
-The APK is signed with the key in the repository secrets `ANDROID_KEYSTORE_BASE64`,
+The release APK is signed on GitHub Actions with the key in the GitHub repository secrets `ANDROID_KEYSTORE_BASE64`,
 `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. Without them, as in a
 fork, it gets a throwaway key: such a build installs, but not over another one. The version name is
 in `android/app/build.gradle.kts`, and the build number is the number of commits. A build from a
@@ -152,6 +153,17 @@ Upstream workflow changes (`.github/`) are left out; port any you want to the
 
 ## Development and releases
 
+Use [TanStack Source](https://source.tanstack.com/@chefski/Flank) as `origin` for feature branches.
+GitHub sync follows `dev` and `main`. Open PRs with `src pr create` and check both sets of results
+with `src pr checks <number>`. If a PR is only on Source, link it with `src github-sync open <number>`
+before merging. Merge synced PRs with `src pr merge <number> --squash`.
+
+Run `src ci plan` to inspect the jobs. For example, `src ci run api-ci test --matrix python=3.13`
+runs one cell locally. The live selector suite stays on GitHub because the Source runner follows a
+redirect loop on the upstream stats page. GitHub also runs checks on synced branch pushes, which do
+not trigger Source push workflows. Xcode jobs need a Mac. Android signing needs the original
+keystore. Source test APKs use a temporary key and cannot update a production installation.
+
 - `dev` is the default branch and the integration point for ongoing work.
 - `main` is the release branch: Xcode Cloud builds the iOS app from it, and the API's production deploy, the Docker image and the Android releases come from it.
 - Every change to `android/` on `dev` also updates the [latest Android build](https://github.com/Chefski/Flank/releases/tag/android-dev).
@@ -161,7 +173,7 @@ Upstream workflow changes (`.github/`) are left out; port any you want to the
   git fetch origin
   git switch main
   git merge --ff-only origin/dev
-  git push origin main
+  git push https://github.com/Chefski/Flank.git main
   git switch dev
   ```
 

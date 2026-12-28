@@ -1,12 +1,8 @@
 name: Live updates CI
 
+# Source runs PR checks. A push synced from GitHub does not trigger a Source push run.
 on:
   push:
-    branches: [dev, main]
-    paths:
-      - "push/**"
-      - ".github/workflows/push-ci.yml"
-  pull_request:
     branches: [dev, main]
     paths:
       - "push/**"
