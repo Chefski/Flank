@@ -94,7 +94,11 @@ class ProfileLoadingTest {
 
     @Test
     fun `a ranked team without an id opens once it is found`() = screen.capture(
-        "team-ranked-found", interact = { waitFor("Europe") },
+        "team-ranked-found",
+        interact = {
+            waitFor("Europe")
+            assertEquals(1, server.count("id=8326&q=profile"))
+        },
     ) { Connected { RankedTeamScreen(Page.RankedTeam("M3 Champions", logo = null, country = null, rank = null)) } }
 
     @Test
