@@ -26,8 +26,12 @@ extension View {
     /// Puts a screen's buttons in the rail, below the camera and the clock. Rows that scroll
     /// sideways melt away where the rail starts, instead of passing under the buttons.
     /// Shows nothing where there is no rail.
-    func rail(@ViewBuilder buttons: () -> some View) -> some View {
-        overlay { RailBackdrop() }
+    func rail(
+        glow: ScreenGlow,
+        strength: @escaping @MainActor () -> CGFloat,
+        @ViewBuilder buttons: () -> some View
+    ) -> some View {
+        overlay { RailBackdrop(canvas: GlowingCanvas(glow: glow, strength: strength)) }
             .overlay { Rail(alignment: .top, content: VStack(spacing: 8, content: buttons)) }
     }
 
@@ -84,28 +88,34 @@ private struct Rail<Content: View>: View {
 }
 
 private struct RailBackdrop: View {
+    let canvas: GlowingCanvas
+
     @Environment(\.railEdge) private var edge
 
     private static let fade: CGFloat = 14
 
     var body: some View {
         if let edge {
-            GeometryReader { proxy in
-                let isLeading = edge == .leading
-                let width = isLeading ? proxy.safeAreaInsets.leading : proxy.safeAreaInsets.trailing
-                HStack(spacing: 0) {
-                    LinearGradient(colors: [.canvas.opacity(0), .canvas], startPoint: .leading, endPoint: .trailing)
-                        .frame(width: Self.fade)
-                    Color.canvas
-                }
-                .scaleEffect(x: isLeading ? -1 : 1)
-                .frame(width: width)
-                .frame(maxWidth: .infinity, alignment: isLeading ? .leading : .trailing)
-                .padding(isLeading ? .leading : .trailing, -width)
-                .ignoresSafeArea(edges: .vertical)
+            canvas
+                .ignoresSafeArea()
+                .mask { strip(edge) }
+        }
+    }
+
+    private func strip(_ edge: HorizontalEdge) -> some View {
+        GeometryReader { proxy in
+            let isLeading = edge == .leading
+            let width = isLeading ? proxy.safeAreaInsets.leading : proxy.safeAreaInsets.trailing
+            HStack(spacing: 0) {
+                LinearGradient(colors: [.black.opacity(0), .black], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: Self.fade)
+                Color.black
             }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+            .scaleEffect(x: isLeading ? -1 : 1)
+            .frame(width: width)
+            .frame(maxWidth: .infinity, alignment: isLeading ? .leading : .trailing)
+            .padding(isLeading ? .leading : .trailing, -width)
+            .ignoresSafeArea(edges: .vertical)
         }
     }
 }

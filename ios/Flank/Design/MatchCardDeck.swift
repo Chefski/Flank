@@ -10,8 +10,11 @@ import UIKit
 /// back and the next one steps forward. A single match is just its card.
 struct MatchCardDeck: View {
     let matches: [V3Match]
+    /// Called with the match in front, at first and after each swipe.
+    var onFront: (V3Match.ID) -> Void = { _ in }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
     @AccessibilityFocusState private var focusedID: Int?
     @State private var width: CGFloat = 0
     /// By ID, not index: refreshes can add and remove matches at any time.
@@ -38,6 +41,9 @@ struct MatchCardDeck: View {
                 dots
             }
             .sensoryFeedback(.selection, trigger: frontIndex)
+            .onChange(of: currentFrontID, initial: true) { _, id in
+                if let id { onFront(id) }
+            }
             .onChange(of: focusedID) { _, id in
                 // VoiceOver reads the cards one by one; show the one being read.
                 if let id, id != currentFrontID {
@@ -98,7 +104,7 @@ struct MatchCardDeck: View {
             // Tells neighbours of the same colour apart, with no shadow.
             .overlay {
                 Color.black
-                    .opacity(0.14 * depth)
+                    .opacity((colorScheme == .dark ? 0.14 : 0.04) * depth)
                     .clipShape(.rect(cornerRadius: Radius.large, style: .continuous))
                     .allowsHitTesting(false)
             }

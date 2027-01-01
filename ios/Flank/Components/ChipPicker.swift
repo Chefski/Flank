@@ -21,6 +21,7 @@ struct ChipPicker<Option: Identifiable, ChipLabel: View>: View {
     @Binding private var selection: Option.ID
     private let horizontalMargin: CGFloat
     private let isEnabled: (Option) -> Bool
+    private let onReachEnd: (() -> Void)?
     private let label: (Option) -> ChipLabel
 
     @State private var width: CGFloat = 0
@@ -34,6 +35,8 @@ struct ChipPicker<Option: Identifiable, ChipLabel: View>: View {
     ///   - title: What is being picked, for VoiceOver.
     ///   - horizontalMargin: The scrolling content's side margins. Pass 0 inside a
     ///     container that already has them.
+    ///   - onReachEnd: Called when someone scrolls to the last chip, for a row that can
+    ///     load more of them.
     ///   - label: Drawn twice, once per colour, so it must depend only on the option. Leave
     ///     its main text's colour unset so that it inverts under the pill.
     init(
@@ -42,6 +45,7 @@ struct ChipPicker<Option: Identifiable, ChipLabel: View>: View {
         selection: Binding<Option.ID>,
         horizontalMargin: CGFloat = Space.gutter,
         isEnabled: @escaping (Option) -> Bool = { _ in true },
+        onReachEnd: (() -> Void)? = nil,
         @ViewBuilder label: @escaping (Option) -> ChipLabel
     ) {
         self.title = title
@@ -49,6 +53,7 @@ struct ChipPicker<Option: Identifiable, ChipLabel: View>: View {
         _selection = selection
         self.horizontalMargin = horizontalMargin
         self.isEnabled = isEnabled
+        self.onReachEnd = onReachEnd
         self.label = label
     }
 
@@ -70,6 +75,13 @@ struct ChipPicker<Option: Identifiable, ChipLabel: View>: View {
             .contentMargins(.horizontal, horizontalMargin, for: .scrollContent)
             // The lifted pill and its shadow reach past the row.
             .scrollClipDisabled()
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                // A short row counts once it is pulled, not for just being all on screen.
+                let offset = geometry.contentOffset.x + geometry.contentInsets.leading
+                return offset > 1 && geometry.visibleRect.maxX > geometry.contentSize.width - 60
+            } action: { _, isAtEnd in
+                if isAtEnd { onReachEnd?() }
+            }
             .onChange(of: selection) { oldValue, newValue in
                 withAnimation(Motion.unless(reduceMotion, Motion.move)) {
                     scroller.scrollTo(ChipID(value: newValue), anchor: .center)

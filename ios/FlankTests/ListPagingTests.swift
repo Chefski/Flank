@@ -228,6 +228,19 @@ final class ListPagingTests: XCTestCase {
         XCTAssertFalse(store.paging.canLoadMore)
     }
 
+    func testScheduleLoadsLaterPages() async {
+        let server = PagingStubServer(pages: [1: [1, 2], 2: [2, 3]])
+        PagingStubURLProtocol.server = server
+        let store = ShowSchedule(client: client(), cache: ListCache(directory: directory))
+        await store.fetch()
+        await store.loadMore()
+        XCTAssertEqual(store.matches.map(\.id), [1, 2, 3])
+        XCTAssertEqual(server.queries, [
+            "q=upcoming_extended",
+            "q=upcoming_extended&from_page=2&to_page=2",
+        ])
+    }
+
     // MARK: News
 
     func testNewsPagesUntilTheAPISaysThereIsNoNext() async {

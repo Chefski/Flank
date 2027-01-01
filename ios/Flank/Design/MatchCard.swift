@@ -5,8 +5,9 @@
 
 import SwiftUI
 
-/// The one bold thing on a screen: a match on a flat card in a team's colour. Leads the
-/// Matches tab and heads the match page, so the same card can travel between them.
+/// The biggest thing on a screen: a match on a quiet card, with a hint of each team's colour
+/// on its side. The glow behind it has those colours at full strength. Leads the Matches tab
+/// and heads the match page, so the same card can travel between them.
 struct MatchCard: View {
     enum Style {
         /// In a list or deck.
@@ -22,22 +23,19 @@ struct MatchCard: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.matchCardHidesEventName) private var hidesEventName
     @Environment(\.teamLogoDirectory) private var logoDirectory
     @ScaledMetric(relativeTo: .largeTitle) private var compactScoreSize: CGFloat = 52
     @ScaledMetric(relativeTo: .largeTitle) private var heroScoreSize: CGFloat = 64
-    @State private var fill: Color?
-    @State private var leaderLogo: String?
-    /// The colour and logo were picked while the result was showing, so they may be the
-    /// winner's.
-    @State private var isColorSpoiler: Bool
+    /// By position. Nil for a team whose logo is black and white, or not known yet.
+    @State private var tints: [Color?]
 
     /// - Parameters:
     ///   - linksTeams: Makes each known team a link to its page. Don't use it on a card
     ///     that is itself a link.
     ///   - fillsHeight: Takes all the height offered, so stacked cards match.
     init(_ facts: MatchFacts, style: Style = .compact, linksTeams: Bool = false, fillsHeight: Bool = false) {
-        // Before anything is worked out from it: the card's colour follows whoever is ahead.
         let facts = SpoilerGuard.shared.facts(facts)
         self.facts = facts
         self.style = style
@@ -45,10 +43,10 @@ struct MatchCard: View {
         self.fillsHeight = fillsHeight
         // Start in the right colour when the logo was seen before, for a reused card and
         // for the match page a card has just grown into.
-        let logo = facts.team(at: facts.leader)?.image.preferred(for: .dark)
-        _leaderLogo = State(initialValue: logo)
-        _isColorSpoiler = State(initialValue: !facts.isResultHidden)
-        _fill = State(initialValue: MatchCardColor.fill(from: LogoColorSampler.cachedColors(for: logo)))
+        _tints = State(initialValue: (0..<2).map { position in
+            let logo = facts.team(at: position)?.image.preferred(for: .dark)
+            return MatchCardColor.fill(from: LogoColorSampler.cachedColors(for: logo))
+        })
     }
 
     init(match: V3Match, style: Style = .compact) {
@@ -59,8 +57,8 @@ struct MatchCard: View {
         self.init(MatchFacts(detail), style: style, linksTeams: linksTeams)
     }
 
-    private var leader: TeamLogoLookup {
-        TeamLogoLookup(team: facts.team(at: facts.leader), matchID: facts.matchID, position: facts.leader)
+    private var lookups: [TeamLogoLookup] {
+        (0..<2).map { TeamLogoLookup(team: facts.team(at: $0), matchID: facts.matchID, position: $0) }
     }
 
     private var isStacked: Bool { dynamicTypeSize.isAccessibilitySize }
@@ -78,12 +76,13 @@ struct MatchCard: View {
         .padding(.horizontal, 20)
         .padding(.vertical, style == .hero ? 26 : 22)
         .frame(maxWidth: .infinity)
-        .foregroundStyle(.white)
+        .foregroundStyle(Color.ink)
+        .environment(\.controlFill, Self.markFill)
         .background { surface }
         .clipShape(.rect(cornerRadius: Radius.large, style: .continuous))
         .contentShape(.rect(cornerRadius: Radius.large, style: .continuous))
         .modifier(CardAccessibility(facts: facts, isOneElement: !linksTeams))
-        .task(id: ColorSource(leader: leader, isResultHidden: facts.isResultHidden)) { await updateColor() }
+        .task(id: lookups) { await updateTints() }
     }
 
     // MARK: Pieces
@@ -164,7 +163,7 @@ struct MatchCard: View {
                     if facts.hasScore {
                         ScoreDigits(value: facts.team(at: position)?.score)
                             .font(.title.weight(.bold))
-                            .foregroundStyle(facts.loser == position ? Self.soft : .white)
+                            .foregroundStyle(facts.loser == position ? Color.inkSoft : .ink)
                     }
                 }
             }
@@ -178,8 +177,6 @@ struct MatchCard: View {
                 first: facts.first?.score,
                 second: facts.second?.score,
                 loser: facts.loser,
-                color: .white,
-                softColor: Self.soft,
                 spacing: 6
             )
             .font(.allo(fixedSize: min(style == .hero ? heroScoreSize : compactScoreSize, 84)).weight(.bold))
@@ -195,20 +192,20 @@ struct MatchCard: View {
     private var statusLine: some View {
         TimelineView(.everyMinute) { context in
             HStack(spacing: 8) {
-                if facts.status == .live { LiveDot(color: .white) }
+                if facts.status == .live { LiveDot() }
                 Text(facts.statusLine(at: context.date))
                     .font(.subheadline.weight(.semibold))
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .animation(Motion.unless(reduceMotion, Motion.move), value: facts.statusLine(at: context.date))
                     .multilineTextAlignment(.center)
-                if facts.isResultHidden { HiddenResultMark(color: Self.soft).font(.footnote) }
+                if facts.isResultHidden { HiddenResultMark().font(.footnote) }
             }
         }
     }
 
     private func mark(position: Int, size: CGFloat) -> some View {
-        TeamMark(team: facts.team(at: position), matchID: facts.matchID, position: position, size: size, plate: .white)
+        TeamMark(team: facts.team(at: position), matchID: facts.matchID, position: position, size: size)
     }
 
     private func name(_ position: Int) -> String {
@@ -233,53 +230,61 @@ struct MatchCard: View {
 
     // MARK: Colour
 
-    /// White at the lowest strength that keeps large digits at 3:1 on any card colour.
-    private static let soft = Color.white.opacity(0.72)
+    /// What the logos sit on: a step up from the card in both appearances.
+    private static let markFill = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.09) : .white
+    })
 
-    private struct ColorSource: Equatable {
-        let leader: TeamLogoLookup
-        let isResultHidden: Bool
-    }
-
+    /// Opaque, as cards lie on top of each other in a deck. The tints are weak enough for
+    /// `inkSoft` to stay readable on them.
     private var surface: some View {
-        // Turning spoiler-free mode on must not leave the winner's colour up until the
-        // other one is found.
-        let isStale = facts.isResultHidden && isColorSpoiler
-        let fill = isStale ? nil : self.fill
-        let leaderLogo = isStale ? nil : self.leaderLogo
-        return ZStack {
-            fill ?? MatchCardColor.neutral
-            // The team's own logo, far too big, as a watermark. Darker than the card, never
-            // lighter, so it can't cost the text any contrast.
-            if let url = VLRAPI.imageURL(from: leaderLogo) {
-                RemoteImage(url) { phase in
-                    phase.image?
-                        .renderingMode(.template)
-                        .resizable()
-                        .scaledToFit()
-                        .foregroundStyle(fill == nil ? .white.opacity(0.04) : .black.opacity(0.065))
-                }
-                .frame(width: 320, height: 320)
-                .rotationEffect(.degrees(-12))
-                .offset(x: facts.leader == 0 ? -120 : 120, y: 40)
-            }
+        ZStack {
+            Color.surface
+            LinearGradient(
+                stops: [
+                    .init(color: tint(0), location: 0),
+                    .init(color: tint(0).opacity(0.25), location: 0.5),
+                    .init(color: .clear, location: 0.75)
+                ],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+            LinearGradient(
+                stops: [
+                    .init(color: tint(1), location: 0),
+                    .init(color: tint(1).opacity(0.25), location: 0.5),
+                    .init(color: .clear, location: 0.75)
+                ],
+                startPoint: .trailing,
+                endPoint: .leading
+            )
+        }
+        .overlay {
+            // Sets it apart from the cards behind it, and from the glow.
+            RoundedRectangle(cornerRadius: Radius.large, style: .continuous)
+                .strokeBorder(Color.ink.opacity(0.07), lineWidth: 1)
         }
         .accessibilityHidden(true)
     }
 
-    private func updateColor() async {
-        var logo = leader.team?.image.preferred(for: .dark)
-            ?? logoDirectory.image(for: leader.team)?.preferred(for: .dark)
-        if logo == nil { logo = await leader.fetch()?.preferred(for: .dark) }
-        let color = MatchCardColor.fill(from: await LogoColorSampler.colors(for: logo))
-        guard !Task.isCancelled else { return }
-        let isSpoiler = !facts.isResultHidden
-        guard color != fill || logo != leaderLogo || isSpoiler != isColorSpoiler else { return }
-        withAnimation(Motion.unless(reduceMotion, Motion.settle)) {
-            fill = color
-            leaderLogo = logo
-            isColorSpoiler = isSpoiler
-        }
+    private func tint(_ position: Int) -> Color {
+        tints[position]?.opacity(colorScheme == .dark ? 0.2 : 0.1) ?? .clear
+    }
+
+    private func updateTints() async {
+        let lookups = lookups
+        async let first = color(of: lookups[0])
+        async let second = color(of: lookups[1])
+        let new = await [first, second]
+        guard !Task.isCancelled, new != tints else { return }
+        withAnimation(Motion.unless(reduceMotion, Motion.settle)) { tints = new }
+    }
+
+    private func color(of lookup: TeamLogoLookup) async -> Color? {
+        var logo = lookup.team?.image.preferred(for: .dark)
+            ?? logoDirectory.image(for: lookup.team)?.preferred(for: .dark)
+        if logo == nil { logo = await lookup.fetch()?.preferred(for: .dark) }
+        return MatchCardColor.fill(from: await LogoColorSampler.colors(for: logo))
     }
 }
 

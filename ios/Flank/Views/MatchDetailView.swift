@@ -147,6 +147,7 @@ struct MatchDetailView: View {
     /// Earlier meetings are other matches, so showing this one's result doesn't show theirs.
     @State private var historyReveal = PageReveal()
     @State private var scroll = SectionScroll()
+    @State private var glow: ScreenGlow
     @State private var scrollPosition = ScrollPosition(edge: .top)
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -163,6 +164,7 @@ struct MatchDetailView: View {
 
     init(match: V3Match, repository: V3MatchDetailRepository = .shared) {
         summary = match
+        _glow = State(initialValue: GlowSource.match(match).cached)
         fallbackURL = match.url
         _viewModel = StateObject(
             wrappedValue: MatchDetailViewModel(matchID: match.id, repository: repository)
@@ -175,6 +177,7 @@ struct MatchDetailView: View {
         repository: V3MatchDetailRepository = .shared
     ) {
         summary = nil
+        _glow = State(initialValue: .none)
         self.fallbackURL = fallbackURL
         _viewModel = StateObject(
             wrappedValue: MatchDetailViewModel(matchID: matchID, repository: repository)
@@ -202,12 +205,13 @@ struct MatchDetailView: View {
             scroll.offset = offset
         }
         .entranceScope()
-        .detailScreen(title: barTitle, page: .match(viewModel.matchID)) {
+        .detailScreen(title: barTitle, page: .match(viewModel.matchID), glow: glow) {
             if let url = VLRAPI.pageURL(from: currentVLRURL) {
                 CircleIconLink(systemImage: "arrow.up.right", label: "View on VLR.GG", destination: url)
                     .accessibilityHint("Opens the match on VLR.GG")
             }
         }
+        .updatesGlow($glow, from: glowSource)
         .navigationDestination(item: $destination) { destination in
             switch destination {
             case .player(let player):
@@ -251,6 +255,11 @@ struct MatchDetailView: View {
     }
 
     private var spoilers: SpoilerGuard { .shared }
+
+    private var glowSource: GlowSource? {
+        guard let teams = viewModel.loadedDetail?.teams ?? summary?.teams else { return nil }
+        return .match(teams, matchID: viewModel.matchID)
+    }
 
     // MARK: Card
 
