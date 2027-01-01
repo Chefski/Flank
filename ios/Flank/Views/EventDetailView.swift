@@ -42,6 +42,7 @@ struct EventDetailView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var position = ScrollPosition(edge: .top)
     @State private var scroll = EventScroll()
+    @State private var glow: ScreenGlow
 
     private let eventID: Int
     private let fallbackName: String
@@ -51,6 +52,7 @@ struct EventDetailView: View {
         self.eventID = eventID
         fallbackName = name
         fallbackLogo = logo
+        _glow = State(initialValue: GlowSource.logo(logo).cached)
         _viewModel = StateObject(wrappedValue: EventDetailViewModel(eventID: eventID))
     }
 
@@ -83,13 +85,14 @@ struct EventDetailView: View {
             scroll.offset = offset
         }
         .refreshable { await refresh() }
-        .detailScreen(title: viewModel.detail?.name ?? fallbackName, page: .event(eventID)) {
+        .detailScreen(title: viewModel.detail?.name ?? fallbackName, page: .event(eventID), glow: glow) {
             if let url = VLRAPI.pageURL(from: viewModel.detail?.url ?? "/event/\(eventID)") {
                 CircleIconLink(systemImage: "arrow.up.right", label: "View on VLR.GG", destination: url)
             }
         } picture: {
             RoundThumb(.event, image: viewModel.detail?.image ?? .emptyValue, fallbackURL: fallbackLogo, size: 28)
         }
+        .updatesGlow($glow, from: glowSource)
         .flankTray(item: $tray, title: \.title) { tray in
             trayContent(tray)
         }
@@ -127,19 +130,18 @@ struct EventDetailView: View {
         }
     }
 
+    private var glowSource: GlowSource? {
+        let logo = viewModel.detail?.image.preferred(for: .dark) ?? fallbackLogo
+        let isWaiting = logo == nil && viewModel.detail == nil && !viewModel.detailState.isFailed
+        return isWaiting ? nil : .logo(logo)
+    }
+
     private var tabs: some View {
         ChipPicker("Event section", options: Section.allCases, selection: $selectedSection) { Text($0.title) }
             // The bar's soft edge reaches this far down, and shouldn't touch the pills.
             .padding(.top, 16)
             .padding(.bottom, 8)
-            .background(Color.canvas)
-            // Rows melt away under the tabs while those are stuck to the bar.
-            .overlay(alignment: .bottom) {
-                LinearGradient(colors: [.canvas, .canvas.opacity(0)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 12)
-                    .offset(y: 12)
-                    .allowsHitTesting(false)
-            }
+            .detailPinnedHeader()
     }
 
     private func refresh() async {

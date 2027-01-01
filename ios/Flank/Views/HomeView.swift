@@ -16,6 +16,11 @@ struct HomeView: View {
     @State private var isSearching = false
     @State private var searchText = ""
     @State private var searchOpenings = 0
+    /// The day picked in either list. Left alone when that list has no such day; see `page`.
+    @State private var pickedDay: Date?
+    /// The live match in front of the others.
+    @State private var frontID: V3Match.ID?
+    @State private var glow = ScreenGlow.none
     /// What the card above the list shows. Follows `currentLead` with an animation.
     @State private var lead = Lead()
     @AppStorage("matchesFavoritesOnly") private var favoritesOnly = false
@@ -25,6 +30,7 @@ struct HomeView: View {
 
     @StateObject private var pastResults = ShowResults()
     @StateObject private var upcomingMatches = ShowUpcoming()
+    @StateObject private var schedule = ShowSchedule()
     @StateObject private var liveMatches = ShowLive()
 
     init(path: Binding<[MatchRoute]>) {
@@ -45,6 +51,11 @@ struct HomeView: View {
         isFilteringFavorites || !searchText.isEmpty
     }
 
+    /// What is below the card. Searching looks through every day.
+    private func page(days: [Date]) -> HomePage {
+        HomePage(list: list, day: isSearching ? nil : pickedDay.flatMap { days.contains($0) ? $0 : nil })
+    }
+
     private var livePolling: LiveScorePolling {
         LiveScorePolling(
             isActive: scenePhase == .active,
@@ -54,13 +65,16 @@ struct HomeView: View {
     }
 
     var body: some View {
+        let scheduled = scheduledMatches
+        let days = days(of: list == .upcoming ? scheduled : pastResults.matches)
+        let page = page(days: days)
         TabNavigation(.matches, path: $path) {
-            ScreenScaffold("Matches", resetID: list) {
-                DirectionalSwitcher(selection: list, order: HomeMatchList.allCases) { list in
+            ScreenScaffold("Matches", glow: glow, resetID: page) {
+                DirectionalSwitcher(selection: page, order: pages(days: days)) { page in
                     LazyVStack(alignment: .leading, spacing: 0) {
-                        switch list {
-                        case .upcoming: upcomingList
-                        case .results: resultsList
+                        switch page.list {
+                        case .upcoming: upcomingList(scheduled, day: page.day)
+                        case .results: resultsList(day: page.day)
                         }
                     }
                     .padding(.horizontal, Space.gutter)
@@ -86,13 +100,26 @@ struct HomeView: View {
                         content: lead.content,
                         savedNotice: liveSavedNotice,
                         unavailableMessage: lead.unavailableMessage,
+                        onFront: { frontID = $0 },
                         retry: { Task { await liveMatches.fetch() } }
                     )
                     .transition(.foldingUp(reduceMotion: reduceMotion))
                 }
             } pinned: {
-                HomeListHeader(list: $list, isSearching: $isSearching, searchText: $searchText)
+                HomeListHeader(
+                    list: $list,
+                    isSearching: $isSearching,
+                    searchText: $searchText,
+                    // One day is no choice.
+                    days: days.count > 1 ? days : [],
+                    isLoading: list == .upcoming
+                        ? scheduled.isEmpty && scheduleState.isFirstLoad
+                        : pastResults.matches.isEmpty && pastResults.state.isFirstLoad,
+                    day: Binding(get: { page.day }, set: { pickedDay = $0 }),
+                    onReachLastDay: loadMoreDays
+                )
             }
+            .updatesGlow($glow, from: glowSource)
             .entranceScope()
             .onAppear { lead = currentLead }
             .onChange(of: currentLead) { _, currentLead in
@@ -111,8 +138,9 @@ struct HomeView: View {
             .refreshable {
                 async let live: Void = liveMatches.fetch()
                 async let upcoming: Void = upcomingMatches.fetch()
+                async let later: Void = schedule.fetch()
                 async let results: Void = pastResults.fetch()
-                _ = await (live, upcoming, results)
+                _ = await (live, upcoming, later, results)
             }
             .task {
                 await liveMatches.fetch()
@@ -120,7 +148,9 @@ struct HomeView: View {
             .task(id: "\(list)-\(listRetryToken)") {
                 switch list {
                 case .upcoming:
-                    await upcomingMatches.fetch()
+                    async let soon: Void = upcomingMatches.fetch()
+                    async let later: Void = schedule.fetch(keepingOlderPages: true)
+                    _ = await (soon, later)
                 case .results:
                     // The card above the results shows the next match.
                     async let next: Void = fetchNextMatchIfNeeded()
@@ -167,7 +197,55 @@ struct HomeView: View {
         await upcomingMatches.fetch()
     }
 
+    // MARK: Days
+
+    private var scheduledMatches: [V3Match] {
+        MatchSchedule.merging(soon: upcomingMatches.matches, later: schedule.matches)
+    }
+
+    private func days(of matches: [V3Match]) -> [Date] {
+        MatchDay.grouping(filteredByFavorites(matches)).compactMap(\.date)
+    }
+
+    /// Everything the switcher can go to, as the tabs and chips show it. Only the list on
+    /// screen needs its days.
+    private func pages(days: [Date]) -> [HomePage] {
+        HomeMatchList.allCases.flatMap { list in
+            [HomePage(list: list)] + (list == self.list ? days.map { HomePage(list: list, day: $0) } : [])
+        }
+    }
+
+    private func loadMoreDays() {
+        let store = list == .upcoming ? schedule : pastResults
+        let lastDay = days(of: store.matches).last
+        Task {
+            // A page can be all one day, which adds no chip to scroll to.
+            for _ in 0..<3 where days(of: store.matches).last == lastDay {
+                await store.loadMore(automatic: true)
+            }
+        }
+    }
+
+    /// Whether the next page can still add to `day`, as pages end in the middle of one.
+    private func mayGoOn(_ day: Date, in list: HomeMatchList) -> Bool {
+        // Not the merged list: the short one can be ahead of the pages loaded so far.
+        let loaded = list == .upcoming ? schedule.matches : pastResults.matches
+        guard let last = loaded.last(where: { $0.scheduledAt != nil })?.scheduledAt else { return false }
+        let lastDay = Calendar.current.startOfDay(for: last)
+        return list == .upcoming ? lastDay <= day : lastDay >= day
+    }
+
     // MARK: Lead
+
+    /// The card's teams. Nil while it is still to come.
+    private var glowSource: GlowSource? {
+        switch lead.content {
+        case .live(let matches): (matches.first { $0.id == frontID } ?? matches.first).map(GlowSource.match)
+        case .next(let match): .match(match)
+        case .loading: nil
+        case .nothing: .logo(nil)
+        }
+    }
 
     private struct Lead: Equatable {
         var content = HomeLead.Content.loading
@@ -221,14 +299,15 @@ struct HomeView: View {
     // MARK: Lists
 
     @ViewBuilder
-    private var upcomingList: some View {
-        let matches = filtered(upcomingMatches.matches)
+    private func upcomingList(_ scheduled: [V3Match], day: Date?) -> some View {
+        let matches = filtered(scheduled, day: day)
         // The card above already shows it, so the list goes on from there. Further down
-        // it stays: that is where someone reading day by day looks for it.
-        let isFirstInLead = !isSearching && matches.first.map { lead.content == .next($0) } == true
+        // it stays: that is where someone reading day by day looks for it. So it does on a
+        // day of its own.
+        let isFirstInLead = !isSearching && day == nil && matches.first.map { lead.content == .next($0) } == true
         let rows = isFirstInLead ? Array(matches.dropFirst()) : matches
         if isFirstInLead, rows.isEmpty {
-            savedNotice(for: upcomingMatches.state)
+            savedNotice(for: scheduleState)
             Text(isFilteringFavorites ? "Nothing else coming up for your teams" : "Nothing else coming up")
                 .font(.callout)
                 .foregroundStyle(Color.inkSoft)
@@ -237,30 +316,71 @@ struct HomeView: View {
         } else {
             matchList(
                 rows,
-                state: upcomingMatches.state,
+                state: scheduleState,
                 emptyTitle: isFilteringFavorites
                     ? "No upcoming matches for your teams"
                     : searchText.isEmpty ? "No upcoming matches" : "No upcoming matches found",
                 emptyIllustration: .calendar
-            )
+            ) { match in
+                if day == nil, !isFilteringMatches, scheduled.isNearEnd(match) {
+                    Task { await schedule.loadMore(automatic: true) }
+                }
+            }
+        }
+        if !scheduleState.isFailing, schedule.state.isFailing { laterMatchesFailure }
+        pagingFooter(
+            for: schedule,
+            title: "Load later matches",
+            counted: "Looked through the next \(scheduled.count) matches",
+            count: scheduled.count,
+            day: day,
+            isDayOpen: day.map { mayGoOn($0, in: .upcoming) } ?? false
+        )
+    }
+
+    /// Under the matches of the next days, when those after them couldn't be refreshed.
+    private var laterMatchesFailure: some View {
+        PagingFooter(
+            isLoading: schedule.paging.isRefreshing,
+            error: String(localized: "Couldn’t refresh the matches after these."),
+            canLoadMore: false,
+            title: "Load later matches"
+        ) { _ in
+            Task { await schedule.fetch(keepingOlderPages: true) }
         }
     }
 
+    /// Of both lists together. While the short one has matches, a failure of the long one is
+    /// said below them; see `laterMatchesFailure`.
+    private var scheduleState: ListLoadState {
+        let isWaiting = upcomingMatches.matches.isEmpty && schedule.matches.isEmpty && schedule.state.isFirstLoad
+        if upcomingMatches.state == .empty, isWaiting { return .loading }
+        if upcomingMatches.state == .empty, schedule.state != .empty { return schedule.state }
+        return upcomingMatches.state
+    }
+
     @ViewBuilder
-    private var resultsList: some View {
+    private func resultsList(day: Date?) -> some View {
         matchList(
-            filtered(pastResults.matches),
+            filtered(pastResults.matches, day: day),
             state: pastResults.state,
             emptyTitle: isFilteringFavorites
                 ? "No recent results for your teams"
                 : searchText.isEmpty ? "No results yet" : "No results found",
             emptyIllustration: .trophy
         ) { match in
-            if !isFilteringMatches, pastResults.matches.isNearEnd(match) {
+            if day == nil, !isFilteringMatches, pastResults.matches.isNearEnd(match) {
                 Task { await pastResults.loadMore(automatic: true) }
             }
         }
-        olderResultsFooter
+        pagingFooter(
+            for: pastResults,
+            title: "Load older results",
+            counted: "Looked through the latest \(pastResults.matches.count) results",
+            count: pastResults.matches.count,
+            day: day,
+            isDayOpen: day.map { mayGoOn($0, in: .results) } ?? false
+        )
     }
 
     @ViewBuilder
@@ -325,26 +445,37 @@ struct HomeView: View {
         }
     }
 
+    /// - Parameters:
+    ///   - counted: Says how many matches a filter went through.
+    ///   - isDayOpen: Whether more of `day` may be on the next page, which then loads by
+    ///     itself. Any other day is complete and has no footer.
     @ViewBuilder
-    private var olderResultsFooter: some View {
-        if !pastResults.matches.isEmpty {
-            if isFilteringMatches, pastResults.paging.canLoadMore {
+    private func pagingFooter(
+        for store: V3MatchListStore,
+        title: LocalizedStringKey,
+        counted: LocalizedStringKey,
+        count: Int,
+        day: Date?,
+        isDayOpen: Bool
+    ) -> some View {
+        if !store.matches.isEmpty, day == nil || isDayOpen {
+            if day == nil, isFilteringMatches, store.paging.canLoadMore {
                 // A page can hold no match for the filter; say the tap did something.
-                Text("Looked through the latest \(pastResults.matches.count) results")
+                Text(counted)
                     .font(.footnote.monospacedDigit())
                     .foregroundStyle(Color.inkSoft)
                     .contentTransition(.numericText())
-                    .animation(Motion.unless(reduceMotion, Motion.move), value: pastResults.matches.count)
+                    .animation(Motion.unless(reduceMotion, Motion.move), value: count)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 20)
                     .transition(rowTransition)
             }
             PagingFooter(
-                paging: pastResults.paging,
-                title: "Load older results",
-                loadsAutomatically: !isFilteringMatches
+                paging: store.paging,
+                title: title,
+                loadsAutomatically: day != nil || !isFilteringMatches
             ) { automatic in
-                Task { await pastResults.loadMore(automatic: automatic) }
+                Task { await store.loadMore(automatic: automatic) }
             }
             // A new one for each filter: it comes up from far below the screen, and would
             // otherwise land on the rows that are still leaving.
@@ -353,11 +484,16 @@ struct HomeView: View {
         }
     }
 
-    private func filtered(_ matches: [V3Match]) -> [V3Match] {
-        var matches = matches
-        if isFilteringFavorites {
-            let matcher = FavoriteTeamMatcher(favorites.teams)
-            matches = matches.filter { matcher.matches($0) }
+    private func filteredByFavorites(_ matches: [V3Match]) -> [V3Match] {
+        guard isFilteringFavorites else { return matches }
+        let matcher = FavoriteTeamMatcher(favorites.teams)
+        return matches.filter { matcher.matches($0) }
+    }
+
+    private func filtered(_ matches: [V3Match], day: Date?) -> [V3Match] {
+        var matches = filteredByFavorites(matches)
+        if let day {
+            matches = matches.filter { $0.scheduledAt.map { Calendar.current.isDate($0, inSameDayAs: day) } == true }
         }
         guard !searchText.isEmpty else { return matches }
         return matches.filter { match in

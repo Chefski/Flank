@@ -878,6 +878,70 @@ private final class RequestCounter: @unchecked Sendable {
     }
 }
 
+/// The upcoming matches, put together from the API's short list and its long one.
+final class MatchScheduleTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1_798_848_000) // 2 January 2027, 00:00 UTC
+    private let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        return calendar
+    }()
+
+    func testShortListWinsAndLongListGoesOnFromIt() throws {
+        let soon = [try match(1, hours: 10), try match(2, hours: 12)]
+        let later = [try match(2, hours: 17), try match(3, hours: 40)]
+
+        let merged = merge(soon, later)
+        XCTAssertEqual(merged.map(\.id), [1, 2, 3])
+        XCTAssertEqual(merged[1], soon[1], "The short list has the exact time")
+    }
+
+    func testMatchesLandInTheirPlaceWithinADay() throws {
+        // The short list can stop in the middle of a day, and leave one out.
+        let merged = merge([try match(1, hours: 10), try match(3, hours: 14)], [try match(2, hours: 12)])
+        XCTAssertEqual(merged.map(\.id), [1, 2, 3])
+    }
+
+    func testBegunLiveAndFinishedMatchesAreLeftOut() throws {
+        let later = [
+            try match(1, hours: -2),
+            try match(2, hours: 1, status: "live"),
+            try match(3, hours: 1, status: "completed"),
+            try match(4, hours: 1),
+        ]
+        XCTAssertEqual(merge([], later).map(\.id), [4])
+    }
+
+    func testMatchesWithoutATimeEndTheirDayAndUndatedOnesTheList() throws {
+        let later = [
+            try match(1, display: nil),
+            try match(2, display: "Sat, January 2, 2027"),
+            try match(3, hours: 20),
+            try match(4, hours: 30),
+        ]
+        // The printed day is read in the time zone of the device.
+        let merged = MatchSchedule.merging(soon: [], later: later, now: now, calendar: .current)
+        XCTAssertEqual(merged.last?.id, 1)
+        XCTAssertEqual(merged.count, 4)
+    }
+
+    private func merge(_ soon: [V3Match], _ later: [V3Match]) -> [V3Match] {
+        MatchSchedule.merging(soon: soon, later: later, now: now, calendar: calendar)
+    }
+
+    private func match(
+        _ id: Int, hours: Double? = nil, display: String? = nil, status: String = "scheduled"
+    ) throws -> V3Match {
+        let start = hours.map { "\"\(now.addingTimeInterval($0 * 3600).ISO8601Format())\"" } ?? "null"
+        let day = display.map { "\"\($0)\"" } ?? "null"
+        return try VLRAPI.decoder.decode(V3Match.self, from: Data("""
+        {"id": \(id), "source": "matches", "url": "https://www.vlr.gg/\(id)", "status": "\(status)",
+         "starts_at": \(start), "display": {"date": \(day), "time": \(display == nil ? "null" : "\"TBD\"")},
+         "event": {"name": "Event"}, "teams": []}
+        """.utf8))
+    }
+}
+
 final class CardAndNewsFormattingTests: XCTestCase {
     func testCardNameDropsTopTierCircuitPrefixOnly() {
         XCTAssertEqual(

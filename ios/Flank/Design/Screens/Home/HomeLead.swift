@@ -33,6 +33,8 @@ struct HomeLead: View {
     let savedNotice: RefreshFailure?
     /// Why live scores can't be shown at all.
     let unavailableMessage: String?
+    /// Called with the live match in front.
+    let onFront: (V3Match.ID) -> Void
     let retry: () -> Void
 
     var body: some View {
@@ -56,7 +58,7 @@ struct HomeLead: View {
     private var card: some View {
         switch content {
         case .live(let matches):
-            MatchCardDeck(matches: matches)
+            MatchCardDeck(matches: matches, onFront: onFront)
         case .next(let match):
             MatchCardLink(match: match)
                 .id(match.id)

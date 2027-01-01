@@ -61,7 +61,7 @@ struct MatchReplayView: View {
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { pageHeight = $0 }
             .refreshable { await viewModel.load(force: true) }
         }
-        .detailScreen(title: title)
+        .detailScreen(title: title, glow: .none)
         .task(id: reloadToken) {
             // The first load may reuse a saved copy; "Try again" and "Check again" don't.
             await viewModel.load(force: reloadToken > 0)

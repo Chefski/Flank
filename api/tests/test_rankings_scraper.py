@@ -10,7 +10,7 @@ from api.scrapers.rankings import (
     vlr_rankings,
 )
 from utils.cache_manager import cache_manager
-from utils.constants import CACHE_TTL_RANKINGS
+from utils.constants import CACHE_TTL_RANKINGS, CACHE_TTL_STALE_FALLBACK_EDGE
 
 RANKINGS_HTML = """
 <html>
@@ -223,3 +223,53 @@ def test_ranked_team_id_comes_from_the_team_link():
     no_href = HTMLParser('<a class="rank-item-team">X</a>').css_first("a")
     assert _extract_ranked_team_id(no_href) is None
     assert _extract_ranked_team_id(None) is None
+
+
+NO_PERIOD_HTML = """
+<h1 class="wf-tmp-h"><span>Valorant Team Rankings:&nbsp; North America</span></h1>
+<div style="text-align: center; margin: 50px 0;">
+    No data available for this period
+</div>
+"""
+
+
+@pytest.mark.anyio
+async def test_empty_period_is_success_and_does_not_hide_recovery(async_client, monkeypatch, clean_cache):
+    remaining = _serve_pages(monkeypatch, NO_PERIOD_HTML, NO_PERIOD_HTML)
+    response = await async_client.get("/v2/rankings?region=na")
+    assert response.status_code == 200
+    assert response.json()["data"]["segments"] == []
+    assert "x-data-stale" not in response.headers
+    assert f"s-maxage={CACHE_TTL_STALE_FALLBACK_EDGE}," in response.headers["cache-control"]
+    assert cache_manager.last_good("rankings", "na") is None
+    assert remaining == [NO_PERIOD_HTML]
+    _serve_pages(monkeypatch, RANKINGS_HTML)
+    assert (await vlr_rankings("na"))["data"]["segments"][0]["team"] == "NRG"
+
+
+@pytest.mark.anyio
+async def test_empty_period_preserves_last_good_rankings(async_client, monkeypatch, clean_cache):
+    _serve_pages(monkeypatch, RANKINGS_HTML, NO_PERIOD_HTML, NO_PERIOD_HTML)
+    good = await vlr_rankings("na")
+    cache_manager.invalidate(CACHE_TTL_RANKINGS, "rankings", "na")
+    response = await async_client.get("/v2/rankings?region=na")
+    assert response.status_code == 200
+    assert response.headers["x-data-stale"] == "1"
+    assert f"s-maxage={CACHE_TTL_STALE_FALLBACK_EDGE}," in response.headers["cache-control"]
+    assert response.json()["data"] == good["data"]
+    assert cache_manager.last_good("rankings", "na") == good
+    assert cache_manager.get(CACHE_TTL_RANKINGS, "rankings", "na") is None
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("html", [
+    "<div>No data available for this period</div>",
+    NO_PERIOD_HTML.replace("Team Rankings", "Team Stats"),
+    NO_PERIOD_HTML + '<a href="/team/123/new-layout">Team</a>',
+    EMPTY_RANKINGS_HTML + "<script>No data available for this period</script>",
+])
+async def test_empty_period_does_not_mask_unrecognised_layouts(monkeypatch, clean_cache, html):
+    _serve_pages(monkeypatch, html, html)
+    with pytest.raises(HTTPException) as error:
+        await vlr_rankings("na")
+    assert error.value.status_code == 502

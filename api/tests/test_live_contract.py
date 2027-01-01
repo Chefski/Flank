@@ -235,10 +235,14 @@ async def test_v2_search(live):
 
 
 async def test_v2_rankings(live):
-    body = await _get(live, "/v2/rankings?region=na")
-    rows = body["data"]["segments"]
-
-    assert body["status"] == "success"
+    # VLR can explicitly report no data for a region in the current period.
+    for region in ("na", "jp", "cn"):
+        body = await _get(live, f"/v2/rankings?region={region}")
+        assert body["status"] == "success"
+        rows = body["data"]["segments"]
+        assert isinstance(rows, list)
+        if rows:
+            break
     assert len(rows) >= 20
     assert all(r["team"] and r["rank"] and r["rating"] for r in rows), "ranking rows unparsed"
     # Lower-ranked teams often have no logo on vlr.gg at all; the top ten do.

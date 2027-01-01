@@ -228,6 +228,37 @@ final class ListPagingTests: XCTestCase {
         XCTAssertFalse(store.paging.canLoadMore)
     }
 
+    func testScheduleLoadsLaterPages() async {
+        let server = PagingStubServer(pages: [1: [1, 2], 2: [2, 3]])
+        PagingStubURLProtocol.server = server
+        let store = ShowSchedule(client: client(), cache: ListCache(directory: directory))
+        await store.fetch()
+        await store.loadMore()
+        XCTAssertEqual(store.matches.map(\.id), [1, 2, 3])
+        XCTAssertEqual(server.queries, [
+            "q=upcoming_extended",
+            "q=upcoming_extended&from_page=2&to_page=2",
+        ])
+    }
+
+    func testScheduleReadsTheLastPageAgainAfterMatchesLeftItsFront() async {
+        let server = PagingStubServer(pages: [1: [1, 2], 2: [3, 4], 3: [5, 6]])
+        PagingStubURLProtocol.server = server
+        let store = ShowSchedule(client: client(), cache: ListCache(directory: directory))
+        await store.fetch()
+        await store.loadMore()
+
+        // Match 1 began, and the rest moved up by one.
+        server.setPage(1, [2, 3])
+        server.setPage(2, [4, 5])
+        server.setPage(3, [6, 7])
+        await store.fetch(keepingOlderPages: true)
+        await store.loadMore()
+        XCTAssertTrue(store.matches.contains { $0.id == 5 }, "5 is on a page that was loaded before")
+        await store.loadMore()
+        XCTAssertEqual(Set(store.matches.map(\.id)), [1, 2, 3, 4, 5, 6, 7])
+    }
+
     // MARK: News
 
     func testNewsPagesUntilTheAPISaysThereIsNoNext() async {

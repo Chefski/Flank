@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -18,6 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.chefski.flank.AppGraph
 import com.chefski.flank.LocalGraph
+import com.chefski.flank.data.facts.emptyEventsState
 import com.chefski.flank.data.facts.eventsIn
 import com.chefski.flank.data.model.EventsSegment
 import com.chefski.flank.data.model.V3EventListQuery
@@ -48,7 +50,7 @@ class EventsModel(graph: AppGraph) : ViewModel() {
     val upcoming = EventListStore(V3EventListQuery.Upcoming, graph.api, graph.cache)
     val completed = EventListStore(V3EventListQuery.Completed, graph.api, graph.cache)
 
-    private fun list(segment: EventsSegment) = if (segment == EventsSegment.Completed) completed else upcoming
+    internal fun list(segment: EventsSegment) = if (segment == EventsSegment.Completed) completed else upcoming
 
     /** Segments keep what they loaded; only pulling down and "Try again" load them again. */
     suspend fun open(segment: EventsSegment) = coroutineScope {
@@ -68,16 +70,15 @@ fun EventsScreen() {
     val graph = LocalGraph.current
     val model = viewModel { EventsModel(graph) }
     val live by model.live.state.collectAsStateWithLifecycle()
-    val upcoming by model.upcoming.state.collectAsStateWithLifecycle()
-    val completed by model.completed.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var segment by rememberSaveable { mutableStateOf(EventsSegment.Ongoing) }
 
+    val store = model.list(segment)
     LaunchedEffect(model, segment) { model.open(segment) }
 
     EventsPage(
         segment,
-        list = if (segment == EventsSegment.Completed) completed else upcoming,
+        list = key(store) { store.state.collectAsStateWithLifecycle().value },
         live,
         onSegment = { segment = it },
         onRefresh = { model.refresh(segment) },
@@ -112,7 +113,7 @@ internal fun EventsPage(
             }
         }
         if (events.isEmpty()) {
-            noEvents(segment, list.loadState, course) { scope.launch { onRefresh() } }
+            noEvents(segment, emptyEventsState(segment, list.loadState, live.loadState), course) { scope.launch { onRefresh() } }
             return@ScreenScaffold
         }
         itemsIndexed(events, key = { _, event -> "${segment.name} ${event.id}" }, contentType = { _, _ -> "event" }) { index, event ->

@@ -68,12 +68,15 @@ struct ListPaging: Equatable {
     /// - Parameters:
     ///   - keepingOlderPages: Put new items on top of the loaded pages instead of going
     ///     back to page 1, so returning to a list doesn't lose the user's place.
+    ///   - losesFront: Items leave the front of the list over time, like upcoming matches
+    ///     that begin. What follows then moves to earlier pages, so the last one is read again.
     ///   - hasNext: Whether the API says more pages follow; nil when it doesn't say.
     mutating func applyFirstPage<Item: Identifiable>(
         _ response: [Item],
         refresh: Int,
         to items: [Item],
         keepingOlderPages: Bool,
+        losesFront: Bool = false,
         hasNext: Bool? = nil
     ) -> [Item]? {
         guard refresh > lastAppliedRefresh else { return nil }
@@ -85,6 +88,10 @@ struct ListPaging: Equatable {
             let newest = Set(firstPage.map(\.id))
             // Without any overlap there are unloaded items between the two, so start over.
             if items.contains(where: { newest.contains($0.id) }) {
+                if losesFront {
+                    nextPage -= 1
+                    canLoadMore = true
+                }
                 return firstPage + items.filter { !newest.contains($0.id) }
             }
         }

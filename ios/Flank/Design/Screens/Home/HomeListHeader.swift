@@ -6,11 +6,17 @@
 import SwiftUI
 
 /// Upcoming or Results, and a magnifier that opens into a field for narrowing them down.
-/// The tabs stay: one search looks through both lists.
+/// The tabs stay: one search looks through both lists, and through every day of them.
 struct HomeListHeader: View {
     @Binding var list: HomeMatchList
     @Binding var isSearching: Bool
     @Binding var searchText: String
+    /// The days of the list. Empty leaves their row out.
+    let days: [Date]
+    /// Keeps room for the days while they are still to come.
+    let isLoading: Bool
+    @Binding var day: Date?
+    let onReachLastDay: () -> Void
 
     @FocusState private var isFieldFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -38,6 +44,16 @@ struct HomeListHeader: View {
                     CircleIconButton(systemImage: "magnifyingglass", label: "Search matches", action: open)
                         .transition(.clearingOut(scale: 0.5, reduceMotion: reduceMotion))
                 }
+            }
+            if !isSearching, !days.isEmpty {
+                HomeDayPicker(days: days, selection: $day, onReachEnd: onReachLastDay)
+                    // One for each list: the chips have nothing to do with each other.
+                    .id(list)
+                    // It scrolls from edge to edge.
+                    .padding(.horizontal, -Space.gutter)
+                    .transition(.makingWay(reduceMotion: reduceMotion))
+            } else if !isSearching, isLoading {
+                HomeDayPickerSkeleton()
             }
         }
         .padding(.bottom, 4)

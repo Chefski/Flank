@@ -34,7 +34,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
@@ -282,7 +281,6 @@ fun SwitchRow(
     isOn: Boolean,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
-    enabled: Boolean = true,
     onChange: (Boolean) -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
@@ -291,11 +289,10 @@ fun SwitchRow(
     Row(
         modifier
             .fillMaxWidth()
-            .pressableToggle(isOn, enabled = enabled, interactionSource = interactions) {
+            .pressableToggle(isOn, interactionSource = interactions) {
                 haptics.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
                 onChange(it)
             }
-            .alpha(if (enabled) 1f else 0.4f)
             .padding(vertical = Space.row)
             .defaultMinSize(minHeight = 44.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),

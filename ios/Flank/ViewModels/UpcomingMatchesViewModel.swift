@@ -45,7 +45,8 @@ enum ListLoadState: Equatable {
 class V3MatchListStore: ObservableObject {
     @Published private(set) var matches: [V3Match] = []
     @Published private(set) var state: ListLoadState = .idle
-    /// Older pages; only results have them. The API rejects pages above 100.
+    /// Further pages; only results and the long list of upcoming matches have them. The API
+    /// rejects pages above 100.
     @Published private(set) var paging: ListPaging
 
     let query: V3MatchQuery
@@ -62,7 +63,7 @@ class V3MatchListStore: ObservableObject {
         self.query = query
         self.client = client
         self.cache = cache
-        paging = ListPaging(maximumPage: query == .results ? 100 : 1)
+        paging = ListPaging(maximumPage: query == .results || query == .upcomingExtended ? 100 : 1)
         loadCache()
     }
 
@@ -93,7 +94,8 @@ class V3MatchListStore: ObservableObject {
                 response,
                 refresh: refresh,
                 to: matches,
-                keepingOlderPages: keepingOlderPages
+                keepingOlderPages: keepingOlderPages,
+                losesFront: query == .upcomingExtended
             ) else { return }
             matches = updated
             if !isStale { lastFreshAt = askedAt }
@@ -111,7 +113,7 @@ class V3MatchListStore: ObservableObject {
         }
     }
 
-    /// Loads the next page of older matches onto the end of the list.
+    /// Loads the next page of older, or later, matches onto the end of the list.
     ///
     /// - Parameter automatic: The user scrolled near the end rather than tapping.
     func loadMore(automatic: Bool = false) async {
@@ -143,5 +145,14 @@ class V3MatchListStore: ObservableObject {
 final class ShowUpcoming: V3MatchListStore {
     init(client: VLRAPIClient = .init(), cache: ListCache = .shared) {
         super.init(query: .upcoming, client: client, cache: cache)
+    }
+}
+
+/// Weeks of upcoming matches, a page at a time, without exact start times. `ShowUpcoming`
+/// has those for the next few days; see `MatchSchedule`.
+@MainActor
+final class ShowSchedule: V3MatchListStore {
+    init(client: VLRAPIClient = .init(), cache: ListCache = .shared) {
+        super.init(query: .upcomingExtended, client: client, cache: cache)
     }
 }

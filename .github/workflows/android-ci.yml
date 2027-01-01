@@ -1,7 +1,7 @@
 name: Android CI
 
-# Checks pull requests. On `dev` and `main`, android-release.yml runs the same checks before it
-# publishes.
+# Source tests Android changes on PRs. Validate edits to the release workflows
+# here too, and rerun checks before publishing a signed build on dev or main.
 
 on:
   workflow_call:
@@ -13,9 +13,9 @@ on:
   pull_request:
     branches: [dev, main]
     paths:
-      - "android/**"
       - ".github/workflows/android-ci.yml"
       - ".github/workflows/android-apk.yml"
+      - ".github/workflows/android-release.yml"
   workflow_dispatch:
 
 concurrency:

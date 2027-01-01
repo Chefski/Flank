@@ -13,7 +13,7 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
-            ScreenScaffold("Settings") {
+            ScreenScaffold("Settings", glow: .none) {
                 VStack(alignment: .leading, spacing: Space.section) {
                     FavoriteTeamsSection()
                     VStack(alignment: .leading, spacing: 0) {

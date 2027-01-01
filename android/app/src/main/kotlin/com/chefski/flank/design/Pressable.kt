@@ -89,15 +89,12 @@ fun Modifier.pressableChoice(
 @Composable
 fun Modifier.pressableToggle(
     isOn: Boolean,
-    kind: Press = Press.Row,
-    enabled: Boolean = true,
     interactionSource: MutableInteractionSource? = null,
     onChange: (Boolean) -> Unit,
 ): Modifier = toggleable(
     value = isOn,
     interactionSource = interactionSource,
-    indication = rememberPress(kind),
-    enabled = enabled,
+    indication = rememberPress(Press.Row),
     role = Role.Switch,
     onValueChange = onChange,
 )

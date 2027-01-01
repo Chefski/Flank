@@ -83,7 +83,7 @@ struct MatchCardSkeleton: View {
         .hidden()
         .padding(.vertical, 22)
         .frame(maxWidth: .infinity)
-        .background(Color.surfaceStrong, in: .rect(cornerRadius: Radius.large, style: .continuous))
+        .background(Color.surface, in: .rect(cornerRadius: Radius.large, style: .continuous))
         .skeletonGroup()
     }
 }

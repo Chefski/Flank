@@ -13,10 +13,16 @@ extension Color {
     /// `surface` for controls inside a tray. In dark mode the tray is lighter than
     /// `surface`, so quiet fills have to step up to stay visible.
     static let raisedSurface = Color(light: 0xF5F5F7, dark: 0x2A2A2D)
+    /// `surface` for controls at the top of a screen, where the glow shows through them. On
+    /// the bare canvas it looks the same.
+    static let clearSurface = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.1) : UIColor(white: 0, alpha: 0.04)
+    })
 }
 
 extension EnvironmentValues {
-    /// The quiet fill controls sit on. Trays swap it for `raisedSurface`.
+    /// The quiet fill controls sit on. Trays swap it for `raisedSurface`, and what sits on
+    /// the glow for `clearSurface`.
     @Entry var controlFill: Color = .surface
 }
 

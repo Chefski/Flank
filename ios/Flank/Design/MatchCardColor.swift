@@ -6,8 +6,8 @@
 import SwiftUI
 import UIKit
 
-/// Turns a logo's colours into the match card's single flat colour: recognisably the
-/// team's, vivid, and always dark enough for white text.
+/// Turns a logo's colours into a single one: recognisably the team's, vivid, and always dark
+/// enough for white text. The match card has a hint of it, the glow and the podium more.
 ///
 /// Works in OKLCH, where lightness, strength and hue can be changed one at a time without
 /// a blue turning purple or a red turning brown.

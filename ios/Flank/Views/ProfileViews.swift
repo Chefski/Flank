@@ -437,6 +437,7 @@ struct TeamProfileView: View {
     /// The team's own colour, for the bars on Maps. Nil when its logo is black and white.
     @State private var accent: Color?
     @State private var reveal = PageReveal()
+    @State private var glow: ScreenGlow
 
     private let teamID: Int
     private let fallbackName: String
@@ -451,6 +452,7 @@ struct TeamProfileView: View {
         self.teamID = teamID
         fallbackName = name
         fallbackLogo = logo
+        _glow = State(initialValue: GlowSource.logo(logo).cached)
         _viewModel = StateObject(wrappedValue: TeamProfileViewModel(teamID: teamID, client: client))
         _sectionsViewModel = StateObject(wrappedValue: TeamSectionsViewModel(teamID: teamID, client: client))
     }
@@ -488,13 +490,14 @@ struct TeamProfileView: View {
                 await sectionsViewModel.refresh(selectedSection)
             }
         }
-        .detailScreen(title: displayName, page: .team(teamID)) {
+        .detailScreen(title: displayName, page: .team(teamID), glow: glow) {
             FavoriteTeamButton(teamID: teamID, name: displayName, logo: displayLogo)
             externalLink(path: "/team/\(teamID)", label: "View team on VLR.GG")
         } picture: {
             TeamMark(image: image, name: displayName, size: 28)
         }
         .task(id: reloadToken) { await viewModel.load() }
+        .updatesGlow($glow, from: glowSource)
         .task(id: image) {
             let color = MatchCardColor.fill(from: await LogoColorSampler.colors(for: image.preferred(for: .dark)))
             if !Task.isCancelled { accent = color }
@@ -542,14 +545,7 @@ struct TeamProfileView: View {
         // Keeps the pills clear of the bar's soft edge once they are stuck under it.
         .padding(.top, 18)
         .padding(.bottom, 8)
-        .background(Color.canvas)
-        .overlay(alignment: .bottom) {
-            LinearGradient(colors: [.canvas, .canvas.opacity(0)], startPoint: .top, endPoint: .bottom)
-                .frame(height: 16)
-                .offset(y: 16)
-                .opacity(areTabsStuck ? 1 : 0)
-                .allowsHitTesting(false)
-        }
+        .detailPinnedHeader()
     }
 
     // MARK: Sections
@@ -612,6 +608,11 @@ struct TeamProfileView: View {
 
     private var displayName: String {
         (loadedProfile?.name).nilIfBlank ?? fallbackName
+    }
+
+    private var glowSource: GlowSource? {
+        let logo = image.preferred(for: .dark)
+        return logo == nil && isLoading ? nil : .logo(logo)
     }
 
     private var image: V3Image {

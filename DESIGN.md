@@ -27,7 +27,8 @@ ChipPicker("Event section", options: Section.allCases, selection: $section) { se
 | Turns something on or off, or allows several choices at once | Not `ChipPicker`; it always has exactly one selection |
 | Shows a label or status that can't be tapped | Not `ChipPicker`; use a plain capsule |
 
-It is used for match, event and team profile sections, and for the rounds of a bracket.
+It is used for match, event and team profile sections, for the rounds of a bracket, and for
+the days of the Matches tab.
 
 ### How it looks
 
@@ -64,6 +65,48 @@ These values live in `ChipPicker`. Change them there so that every picker stays 
   state, tasks or animations inside it.
 - Leave the main text's colour unset so that it can invert. `.secondary` works for a second
   line of text.
+
+### Picking a day
+
+`HomeDayPicker` is a `ChipPicker` with "All" first. It only has days with matches, because
+there can be none for a week. Picking one shows all of its matches, including the one on the
+card above. Days further on load when the row is scrolled to its end (`onReachEnd`), and
+searching looks through every day.
+
+## Match card
+
+- A quiet `surface` with a hint of each team's colour on its own side: 20% in dark mode, 10% in
+  light. Never a card filled with a team's colour; that is as loud as an alert, and a red team
+  looks like one.
+- Text is `ink`, and the loser's score `inkSoft`. Only the live dot is red because a match is live.
+- The colours never depend on who is ahead, which would give a hidden result away.
+- iOS only so far. So are the glow and the day picker.
+
+## Glow
+
+**The top of a screen is lit in the colours of what it is about.** The component is
+[`ios/Flank/Design/Glow.swift`](ios/Flank/Design/Glow.swift).
+
+```swift
+ScreenScaffold("Matches", glow: glow) { … }
+    .updatesGlow($glow, from: .match(match))
+```
+
+| The screen | Its glow |
+|---|---|
+| Matches, a match | One light per side, in the colours of the two teams |
+| A team, an event | One light from the right, in the colour of the logo |
+| Anything else | `.brand`, which is the default |
+| The round replay and sheets | `.none` |
+
+- Colours come from `MatchCardColor`, so that the glow and the match card agree.
+- It fades within the first 160 pt of a scroll. Lists are read on the plain canvas.
+- It is part of the canvas. What hides rows under it, such as a bar, a stuck header or the
+  rail, uses `CanvasEdge` or `GlowingCanvas`, not `Color.canvas`, or an edge shows.
+- Controls on it are `clearSurface`, which both kinds of screen set as the `controlFill`.
+- On the open iPhone Duo the list and the page each have their own, and both end before the
+  edge they share (`glowSeam`).
+- Light mode only gets a tint, and Increase Contrast turns it off.
 
 ## Toolbar buttons
 
@@ -109,7 +152,7 @@ ScrollView { … }
 ### How they look
 
 - A 40 pt circle with a 44 pt tap area, 8 pt between tap areas.
-- The circle is the `controlFill` from the environment: no glass, border or shadow.
+- The circle is the `controlFill` from the environment, which lets the glow through: no glass, border or shadow.
 - The icon is a bold 16 pt SF Symbol in `Color.ink`. It grows with Dynamic Type up to 22 pt.
 - Only a button that is on may have a tint, such as `Color.brand` for a favourite.
 - A press shrinks the button to 96.5%. With Reduce Motion on, it dims instead.

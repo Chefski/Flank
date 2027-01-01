@@ -1,7 +1,8 @@
 import re
 
+from utils.cache_headers import cap_edge_ttl, mark_stale
 from utils.cache_manager import cache_manager
-from utils.constants import CACHE_TTL_RANKINGS, VLR_RANKINGS_URL
+from utils.constants import CACHE_TTL_RANKINGS, CACHE_TTL_STALE_FALLBACK_EDGE, VLR_RANKINGS_URL
 from utils.error_handling import handle_scraper_errors, raise_for_upstream_status, validate_region
 from utils.html_parsers import add_image_variants, parse_html
 from utils.http_client import fetch_theme_variants, get_http_client
@@ -10,6 +11,10 @@ from utils.team_logos import team_logo_store
 
 # vlr.gg split this region into la-n and la-s, so its page has no teams any more.
 _REGIONS_WITHOUT_TEAMS = frozenset({"la"})
+
+
+class _EmptyPeriod(Exception):
+    """Leave the shared cache producer without storing an empty ranking list."""
 
 
 def _normalize_text(value: str) -> str:
@@ -175,7 +180,15 @@ async def vlr_rankings(region_key):
             html = parse_html(light_resp.text)
             require_anchor(html, "rankings", "div.rank-item", "h1.wf-tmp-h")
             require_rows(html, "rankings", "div.rank-item", TEAM_LINK)
-            if html.css_first("div.rank-item") is not None or region_key in _REGIONS_WITHOUT_TEAMS:
+            if html.css_first("div.rank-item") is not None:
+                break
+            heading = html.css_first("h1.wf-tmp-h")
+            if heading and "Rankings" in heading.text() and any(
+                _normalize_text(node.text(deep=False)) == "No data available for this period"
+                for node in html.css("div")
+            ):
+                raise _EmptyPeriod
+            if region_key in _REGIONS_WITHOUT_TEAMS:
                 break
         else:
             reject_page("rankings", "div.rank-item")
@@ -197,6 +210,16 @@ async def vlr_rankings(region_key):
 
         return data
 
-    return await cache_manager.get_or_create_async(
-        CACHE_TTL_RANKINGS, build, "rankings", region_key
-    )
+    try:
+        return await cache_manager.get_or_create_async(
+            CACHE_TTL_RANKINGS, build, "rankings", region_key
+        )
+    except _EmptyPeriod:
+        # Apply hints per caller, outside the coalesced fetch. Neither response
+        # should replace the last good list or extend its original lifetime.
+        cap_edge_ttl(CACHE_TTL_STALE_FALLBACK_EDGE)
+        saved = cache_manager.last_good("rankings", region_key)
+        if saved is not None:
+            mark_stale()
+            return saved
+        return {"data": {"status": 200, "segments": []}}

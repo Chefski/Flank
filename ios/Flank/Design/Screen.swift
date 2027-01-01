@@ -36,11 +36,13 @@ import SwiftUI
 ///   meets the bar, then sticks below it. It gets the gutter and a canvas background.
 /// - `lead` goes above `pinned`, for a hero that scrolls away first. Like `content` it
 ///   spans the full width and adds its own gutter.
+/// - `glow` is the light at its top. It fades as the screen scrolls.
 /// - It hides the system navigation bar and scrolls to the top when the tab is tapped
 ///   again. Screens pushed from it hide the dock without doing anything themselves.
 /// - Don't wrap it in, or put inside it, another vertical `ScrollView` or `List`.
 struct ScreenScaffold<Content: View, Trailing: View, Lead: View, Pinned: View>: View {
     private let title: LocalizedStringKey
+    private let glow: ScreenGlow
     private let spacing: CGFloat
     private let resetID: AnyHashable?
     private let content: Content
@@ -54,6 +56,7 @@ struct ScreenScaffold<Content: View, Trailing: View, Lead: View, Pinned: View>: 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.railEdge) private var railEdge
     @Environment(\.isDockInRail) private var isDockInRail
+    @Environment(\.isSplit) private var isSplit
 
     /// - Parameters:
     ///   - spacing: Between the views in `content`.
@@ -62,6 +65,7 @@ struct ScreenScaffold<Content: View, Trailing: View, Lead: View, Pinned: View>: 
     ///     `pinned`, so a new list doesn't open halfway down.
     init(
         _ title: LocalizedStringKey,
+        glow: ScreenGlow = .brand,
         spacing: CGFloat = 0,
         resetID: AnyHashable? = nil,
         @ViewBuilder content: () -> Content,
@@ -70,6 +74,7 @@ struct ScreenScaffold<Content: View, Trailing: View, Lead: View, Pinned: View>: 
         @ViewBuilder pinned: () -> Pinned = { EmptyView() }
     ) {
         self.title = title
+        self.glow = glow
         self.spacing = spacing
         self.resetID = resetID
         self.content = content()
@@ -111,9 +116,11 @@ struct ScreenScaffold<Content: View, Trailing: View, Lead: View, Pinned: View>: 
         } action: { _, offset in
             scroll.offset = offset
         }
+        .onGeometryChange(for: EdgeInsets.self, of: \.screenInsets) { scroll.insets = $0 }
         .safeAreaInset(edge: .top, spacing: 0) {
             ScaffoldBar(
                 title: title,
+                glow: glow,
                 trailing: railEdge == nil ? trailing : nil,
                 hasPinned: hasPinned,
                 scroll: scroll
@@ -123,8 +130,9 @@ struct ScreenScaffold<Content: View, Trailing: View, Lead: View, Pinned: View>: 
             if !isDockInRail { DockFade() }
         }
         .keepsOffTopEdge()
-        .rail { trailing }
-        .background(Color.canvas.ignoresSafeArea())
+        .rail(glow: glow, strength: { scroll.glowStrength }) { trailing }
+        .environment(\.controlFill, .clearSurface)
+        .background { GlowingCanvas(glow: glow) { scroll.glowStrength }.ignoresSafeArea() }
         .onChange(of: scrollToTopTrigger) {
             withAnimation(Motion.unless(reduceMotion, Motion.move)) {
                 position.scrollTo(edge: .top)
@@ -151,16 +159,14 @@ struct ScreenScaffold<Content: View, Trailing: View, Lead: View, Pinned: View>: 
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(.hidden, for: .navigationBar)
         .hidesDock()
+        .environment(\.glowSeam, isSplit ? .trailing : nil)
     }
 
     private var pinnedHeader: some View {
         pinned
             .padding(.horizontal, Space.gutter)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.canvas)
-            .overlay(alignment: .bottom) {
-                PinnedFade(scroll: scroll)
-            }
+            .background { PinnedCanvas(glow: glow, scroll: scroll) }
     }
 }
 
@@ -194,6 +200,10 @@ private final class ScaffoldScroll {
     /// Taller than the bar once larger text wraps the title.
     var titleHeight: CGFloat = barHeight
     var leadHeight: CGFloat = 0
+    /// From the edges of the screen to the content below the bar.
+    var insets = EdgeInsets()
+
+    var glowStrength: CGFloat { ScreenGlow.strength(at: offset) }
 
     /// The part of a tall title that hangs below the bar at rest.
     var titleOverhang: CGFloat { max(0, titleHeight - Self.barHeight) }
@@ -214,6 +224,7 @@ private final class ScaffoldScroll {
 
 private struct ScaffoldBar<Trailing: View>: View {
     let title: LocalizedStringKey
+    let glow: ScreenGlow
     /// Nil while the buttons are in the rail.
     let trailing: Trailing?
     let hasPinned: Bool
@@ -266,8 +277,12 @@ private struct ScaffoldBar<Trailing: View>: View {
         .padding(.horizontal, Space.gutter)
         .frame(height: ScaffoldScroll.barHeight, alignment: .top)
         .background {
-            CanvasEdge(tailOpacity: hasPinned ? scroll.barTail : 1)
-                .opacity(scroll.edge)
+            CanvasEdge(
+                glow: glow,
+                strength: { scroll.glowStrength },
+                tailOpacity: hasPinned ? scroll.barTail : 1
+            )
+            .opacity(scroll.edge)
         }
         // Read before the content it sits above.
         .accessibilityElement(children: .contain)
@@ -309,39 +324,32 @@ private struct TallTitleSpacer: View {
     }
 }
 
-/// The soft edge under a pinned view, there only while it is stuck.
-private struct PinnedFade: View {
+/// Hides the rows under a pinned view and softens its edge, while it is stuck. Until then
+/// nothing is under it, and the glow shows through.
+private struct PinnedCanvas: View {
+    let glow: ScreenGlow
     let scroll: ScaffoldScroll
 
     var body: some View {
-        CanvasEdge.fade
-            .frame(height: CanvasEdge.standardTail)
-            .offset(y: CanvasEdge.standardTail)
-            .opacity(scroll.pinnedEdge)
-            .allowsHitTesting(false)
+        CanvasEdge(
+            glow: glow,
+            strength: { scroll.glowStrength },
+            insets: scroll.insets,
+            isFilled: scroll.offset > scroll.pinnedOffset,
+            tailOpacity: scroll.pinnedEdge
+        )
     }
 }
 
-/// The background of a bar: the canvas, up through the status bar, fading out below.
-private struct CanvasEdge: View {
-    static let standardTail: CGFloat = 20
-    static var fade: LinearGradient {
-        LinearGradient(colors: [.canvas, .canvas.opacity(0)], startPoint: .top, endPoint: .bottom)
-    }
-
-    var tailOpacity: CGFloat = 1
-
-    var body: some View {
-        Color.canvas
-            // Sideways too: content that scrolls reaches a little into the rail.
-            .ignoresSafeArea(edges: [.top, .horizontal])
-            .overlay(alignment: .bottom) {
-                Self.fade
-                    .frame(height: Self.standardTail)
-                    .offset(y: Self.standardTail)
-                    .opacity(tailOpacity)
-            }
-            .allowsHitTesting(false)
+private extension GeometryProxy {
+    /// Without the bottom, which changes with the keyboard.
+    var screenInsets: EdgeInsets {
+        EdgeInsets(
+            top: safeAreaInsets.top,
+            leading: safeAreaInsets.leading,
+            bottom: 0,
+            trailing: safeAreaInsets.trailing
+        )
     }
 }
 
@@ -371,14 +379,19 @@ extension View {
     ///
     /// `page` is what rows call this screen in `marksOpenPage(_:)`.
     ///
+    /// `glow` is the light at the top, which fades as the page scrolls.
+    ///
     /// Where there is a rail, the buttons go in there and the bar goes away, title and all.
     func detailScreen<Trailing: View, Picture: View>(
         title: String?,
         page: FlankPage? = nil,
+        glow: ScreenGlow = .brand,
         @ViewBuilder trailing: () -> Trailing = { EmptyView() },
         @ViewBuilder picture: () -> Picture = { EmptyView() }
     ) -> some View {
-        modifier(DetailScreenModifier(title: title, page: page, trailing: trailing(), picture: picture()))
+        modifier(
+            DetailScreenModifier(title: title, page: page, glow: glow, trailing: trailing(), picture: picture())
+        )
     }
 
     /// Marks the heading that the bar's small title takes over from; see
@@ -403,6 +416,10 @@ private final class DetailScroll {
     var isHeadingGone: Bool?
     var isPastFallback = false
     var edge: CGFloat = 0
+    var glow = ScreenGlow.none
+    var glowStrength: CGFloat = 1
+    /// From the edges of the screen to the content below the bar.
+    var insets = EdgeInsets()
     /// How far a pinned header still is from the bar. Nil without one.
     var pinnedDistance: CGFloat?
 
@@ -422,21 +439,25 @@ private struct DetailScreenModifier<Trailing: View, Picture: View>: ViewModifier
 
     let title: String?
     let page: FlankPage?
+    let glow: ScreenGlow
     let trailing: Trailing
     let picture: Picture
     @State private var scroll = DetailScroll()
     @State private var canGoBack = true
     @Environment(\.railEdge) private var railEdge
+    @Environment(\.isSplit) private var isSplit
 
     func body(content: Content) -> some View {
         content
             .environment(\.detailScroll, scroll)
             .scrollEdgeEffectHidden(true, for: .all)
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                min(max(geometry.contentOffset.y + geometry.contentInsets.top, 0), fallbackDistance)
+                let offset = geometry.contentOffset.y + geometry.contentInsets.top
+                return min(max(offset, 0), max(fallbackDistance, ScreenGlow.fadeDistance))
             } action: { _, offset in
                 scroll.edge = min(offset / 16, 1)
                 scroll.isPastFallback = offset >= fallbackDistance
+                scroll.glowStrength = ScreenGlow.strength(at: offset)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .onGeometryChange(for: CGFloat.self) { proxy in
@@ -444,16 +465,19 @@ private struct DetailScreenModifier<Trailing: View, Picture: View>: ViewModifier
             } action: { top in
                 scroll.barBottom = top
             }
+            .onGeometryChange(for: EdgeInsets.self, of: \.screenInsets) { scroll.insets = $0 }
+            .onChange(of: glow, initial: true) { _, glow in scroll.glow = glow }
             .overlay(alignment: .top) {
                 DetailEdge(scroll: scroll)
             }
             .keepsOffTopEdge()
-            .rail {
+            .rail(glow: glow, strength: { scroll.glowStrength }) {
                 if canGoBack { DetailBackButton() }
                 trailing
             }
             .tracksPlace(as: page, canGoBack: $canGoBack)
-            .background(Color.canvas.ignoresSafeArea())
+            .environment(\.controlFill, .clearSurface)
+            .background { GlowingCanvas(glow: glow) { scroll.glowStrength }.ignoresSafeArea() }
             .navigationTitle(title ?? "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarVisibility(railEdge == nil ? .visible : .hidden, for: .navigationBar)
@@ -466,6 +490,7 @@ private struct DetailScreenModifier<Trailing: View, Picture: View>: ViewModifier
                 if canGoBack {
                     ToolbarItem(placement: .topBarLeading) {
                         DetailBackButton()
+                            .environment(\.controlFill, .clearSurface)
                     }
                     .sharedBackgroundVisibility(.hidden)
                 }
@@ -475,12 +500,14 @@ private struct DetailScreenModifier<Trailing: View, Picture: View>: ViewModifier
                 if Trailing.self != EmptyView.self {
                     ToolbarItem(placement: .topBarTrailing) {
                         HStack(spacing: 8) { trailing }
+                            .environment(\.controlFill, .clearSurface)
                     }
                     .sharedBackgroundVisibility(.hidden)
                 }
             }
             .tint(Color.ink)
             .hidesDock()
+            .environment(\.glowSeam, isSplit ? .leading : nil)
     }
 }
 
@@ -522,7 +549,11 @@ private struct DetailEdge: View {
         Color.clear
             .frame(height: 0)
             .background(alignment: .bottom) {
-                CanvasEdge(tailOpacity: scroll.barTail)
+                CanvasEdge(
+                    glow: scroll.glow,
+                    strength: { scroll.glowStrength },
+                    tailOpacity: scroll.barTail
+                )
             }
             .opacity(scroll.edge)
             .allowsHitTesting(false)
@@ -551,9 +582,8 @@ private struct DetailPinnedHeaderModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.canvas)
-            .overlay(alignment: .bottom) {
-                DetailPinnedFade(scroll: scroll)
+            .background {
+                if let scroll { DetailPinnedCanvas(scroll: scroll) }
             }
             .onGeometryChange(for: CGFloat.self) { proxy in
                 proxy.frame(in: .global).minY
@@ -564,14 +594,18 @@ private struct DetailPinnedHeaderModifier: ViewModifier {
     }
 }
 
-private struct DetailPinnedFade: View {
-    let scroll: DetailScroll?
+private struct DetailPinnedCanvas: View {
+    let scroll: DetailScroll
 
     var body: some View {
-        CanvasEdge.fade
-            .frame(height: CanvasEdge.standardTail)
-            .offset(y: CanvasEdge.standardTail)
-            .opacity(1 - (scroll?.pinnedDistance.map { min(max($0, 0) / CanvasEdge.standardTail, 1) } ?? 1))
-            .allowsHitTesting(false)
+        let distance = scroll.pinnedDistance ?? CanvasEdge.standardTail
+        CanvasEdge(
+            glow: scroll.glow,
+            strength: { scroll.glowStrength },
+            insets: scroll.insets,
+            // Nothing is under it until it is stuck, and the glow shows through.
+            isFilled: distance <= 0.5,
+            tailOpacity: 1 - min(max(distance, 0) / CanvasEdge.standardTail, 1)
+        )
     }
 }

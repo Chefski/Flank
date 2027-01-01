@@ -88,16 +88,6 @@ struct MatchFacts: Equatable, Sendable {
         }
     }
 
-    /// The side the card takes its colour from: the winner, whoever is ahead, or else the
-    /// first team that is known.
-    var leader: Int {
-        if let loser { return 1 - loser }
-        if hasScore, let one = first?.score, let two = second?.score, one != two {
-            return one > two ? 0 : 1
-        }
-        return TeamLogoLookup.isUndecided(first?.name) && !TeamLogoLookup.isUndecided(second?.name) ? 1 : 0
-    }
-
     func team(at position: Int) -> V3TeamRef? {
         position == 0 ? first : second
     }
