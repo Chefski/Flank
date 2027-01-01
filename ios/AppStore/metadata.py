@@ -83,7 +83,7 @@ Enjoying Flank? A rating on the App Store helps other Valorant fans find it.""",
 
 
 def american(text):
-    for a, b in {"favourite": "favorite", "Favourites": "Favorites", "defence": "defense", "line-ups": "lineups"}.items():
+    for a, b in {"colours": "colors", "favourite": "favorite", "Favourites": "Favorites", "defence": "defense", "line-ups": "lineups"}.items():
         text = text.replace(a, b)
     return text
 

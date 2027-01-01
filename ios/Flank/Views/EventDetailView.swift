@@ -132,7 +132,8 @@ struct EventDetailView: View {
 
     private var glowSource: GlowSource? {
         let logo = viewModel.detail?.image.preferred(for: .dark) ?? fallbackLogo
-        return logo == nil && viewModel.detail == nil ? nil : .logo(logo)
+        let isWaiting = logo == nil && viewModel.detail == nil && !viewModel.detailState.isFailed
+        return isWaiting ? nil : .logo(logo)
     }
 
     private var tabs: some View {

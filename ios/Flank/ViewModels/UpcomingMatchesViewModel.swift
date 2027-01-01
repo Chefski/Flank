@@ -94,7 +94,8 @@ class V3MatchListStore: ObservableObject {
                 response,
                 refresh: refresh,
                 to: matches,
-                keepingOlderPages: keepingOlderPages
+                keepingOlderPages: keepingOlderPages,
+                losesFront: query == .upcomingExtended
             ) else { return }
             matches = updated
             if !isStale { lastFreshAt = askedAt }

@@ -217,13 +217,22 @@ struct HomeView: View {
 
     private func loadMoreDays() {
         let store = list == .upcoming ? schedule : pastResults
-        Task { await store.loadMore(automatic: true) }
+        let lastDay = days(of: store.matches).last
+        Task {
+            // A page can be all one day, which adds no chip to scroll to.
+            for _ in 0..<3 where days(of: store.matches).last == lastDay {
+                await store.loadMore(automatic: true)
+            }
+        }
     }
 
     /// Whether the next page can still add to `day`, as pages end in the middle of one.
-    private func mayGoOn(_ day: Date, in matches: [V3Match]) -> Bool {
-        guard let last = matches.last(where: { $0.scheduledAt != nil })?.scheduledAt else { return false }
-        return Calendar.current.isDate(last, inSameDayAs: day)
+    private func mayGoOn(_ day: Date, in list: HomeMatchList) -> Bool {
+        // Not the merged list: the short one can be ahead of the pages loaded so far.
+        let loaded = list == .upcoming ? schedule.matches : pastResults.matches
+        guard let last = loaded.last(where: { $0.scheduledAt != nil })?.scheduledAt else { return false }
+        let lastDay = Calendar.current.startOfDay(for: last)
+        return list == .upcoming ? lastDay <= day : lastDay >= day
     }
 
     // MARK: Lead
@@ -318,21 +327,35 @@ struct HomeView: View {
                 }
             }
         }
+        if !scheduleState.isFailing, schedule.state.isFailing { laterMatchesFailure }
         pagingFooter(
             for: schedule,
             title: "Load later matches",
             counted: "Looked through the next \(scheduled.count) matches",
             count: scheduled.count,
             day: day,
-            isDayOpen: day.map { mayGoOn($0, in: scheduled) } ?? false
+            isDayOpen: day.map { mayGoOn($0, in: .upcoming) } ?? false
         )
     }
 
-    /// Of both lists together. The long one only adds to the other, so without it there is
-    /// less to scroll to, but nothing is wrong.
+    /// Under the matches of the next days, when those after them couldn't be refreshed.
+    private var laterMatchesFailure: some View {
+        PagingFooter(
+            isLoading: schedule.paging.isRefreshing,
+            error: String(localized: "Couldn’t refresh the matches after these."),
+            canLoadMore: false,
+            title: "Load later matches"
+        ) { _ in
+            Task { await schedule.fetch(keepingOlderPages: true) }
+        }
+    }
+
+    /// Of both lists together. While the short one has matches, a failure of the long one is
+    /// said below them; see `laterMatchesFailure`.
     private var scheduleState: ListLoadState {
         let isWaiting = upcomingMatches.matches.isEmpty && schedule.matches.isEmpty && schedule.state.isFirstLoad
         if upcomingMatches.state == .empty, isWaiting { return .loading }
+        if upcomingMatches.state == .empty, schedule.state != .empty { return schedule.state }
         return upcomingMatches.state
     }
 
@@ -356,7 +379,7 @@ struct HomeView: View {
             counted: "Looked through the latest \(pastResults.matches.count) results",
             count: pastResults.matches.count,
             day: day,
-            isDayOpen: day.map { mayGoOn($0, in: pastResults.matches) } ?? false
+            isDayOpen: day.map { mayGoOn($0, in: .results) } ?? false
         )
     }
 
