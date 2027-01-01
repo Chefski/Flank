@@ -69,15 +69,12 @@ EVENTS, RANKINGS AND NEWS
 Match data comes from VLR.GG.
 
 Questions or ideas? Write to patryk@chef.ski.""",
-    "whatsNew": """A whole new Flank.
+    "whatsNew": """Find matches by day, in a calmer look.
 
-• New design: a cleaner, rounder look on every screen, with smoother animations.
-• New app icon.
-• Spoiler-free mode: hide results until you ask for them. Turn it on in Settings.
-• Follow live scores on your Lock Screen with Live Activities.
-• Made for iPhone Duo: see a list and the page you opened side by side.
-• Player photos in match line-ups.
-• Many small fixes to scrolling, search and animations.
+• Pick a day to see all of its matches, in Upcoming and in Results.
+• Upcoming now shows matches weeks ahead.
+• Each screen glows softly in the colours of the teams you are looking at.
+• Match cards are quieter, so the score stands out.
 
 Enjoying Flank? A rating on the App Store helps other Valorant fans find it.""",
     "terms": "Terms of Service",
@@ -136,17 +133,14 @@ EVENTOS, RANKINGS E NOTÍCIAS
 O app está em inglês. Os dados das partidas vêm do VLR.GG.
 
 Dúvidas ou ideias? Escreva para patryk@chef.ski.""",
-        "whatsNew": """Um Flank totalmente novo.
+        "whatsNew": """Encontre partidas por dia, com um visual mais calmo.
 
-• Novo design: visual mais limpo e arredondado em todas as telas, com animações mais suaves.
-• Novo ícone do app.
-• Modo sem spoilers: esconda os resultados até você querer vê-los. Ative “Spoiler-free” nos ajustes do app.
-• Acompanhe o placar ao vivo na Tela Bloqueada com as Atividades ao Vivo.
-• Feito para o iPhone Duo: veja a lista e a página aberta lado a lado.
-• Fotos dos jogadores nas escalações.
-• Várias pequenas correções de rolagem, busca e animações.
+• Escolha um dia para ver todas as partidas dele, nas próximas e nos resultados.
+• As próximas partidas agora aparecem com semanas de antecedência.
+• Cada tela ganha um brilho suave nas cores dos times que você está vendo.
+• Os cartões das partidas estão mais discretos, para o placar se destacar.
 
-Está gostando do Flank? Uma avaliação na App Store ajuda outros fãs de Valorant a encontrar o app.""",
+Está gostando do Flank? Uma avaliação na App Store ajuda outros fãs de Valorant a encontrá-lo.""",
         "terms": "Termos de serviço",
         "privacy": "Política de privacidade",
     },
@@ -190,17 +184,14 @@ ETKİNLİKLER, SIRALAMALAR VE HABERLER
 Uygulama İngilizcedir. Maç verileri VLR.GG'den gelir.
 
 Soru veya önerin mi var? patryk@chef.ski adresine yaz.""",
-        "whatsNew": """Yepyeni bir Flank.
+        "whatsNew": """Maçları güne göre bul, daha sakin bir görünümle.
 
-• Yeni tasarım: her ekranda daha sade, daha yuvarlak bir görünüm ve daha akıcı animasyonlar.
-• Yeni uygulama simgesi.
-• Spoiler'sız mod: sonuçlar sen isteyene kadar gizli kalır. Uygulamanın ayarlarından “Spoiler-free” seçeneğini aç.
-• Canlı Etkinlikler ile skorları Kilitli Ekran’da anlık olarak takip edin.
-• iPhone Duo'ya uygun: listeyi ve açtığın sayfayı yan yana gör.
-• Maç kadrolarında oyuncu fotoğrafları.
-• Kaydırma, arama ve animasyonlarda birçok küçük düzeltme.
+• Bir gün seç ve o günün tüm maçlarını gör; hem yaklaşanlarda hem sonuçlarda.
+• Yaklaşan maçlar artık haftalar öncesinden görünüyor.
+• Her ekran, baktığın takımların renkleriyle hafifçe parlıyor.
+• Maç kartları daha sade, böylece skor öne çıkıyor.
 
-Flank'i beğendin mi? App Store'da vereceğin bir puan, diğer Valorant hayranlarının uygulamayı bulmasına yardımcı olur.""",
+Flank'i beğendin mi? App Store'da vereceğin bir puan, diğer Valorant hayranlarının onu bulmasına yardımcı olur.""",
         "terms": "Hizmet Koşulları",
         "privacy": "Gizlilik Politikası",
     },
@@ -243,17 +234,14 @@ Flank'i beğendin mi? App Store'da vereceğin bir puan, diğer Valorant hayranla
 应用界面为英文。比赛数据来自 VLR.GG。
 
 有问题或建议？请发送邮件至 patryk@chef.ski。""",
-        "whatsNew": """全新的 Flank。
+        "whatsNew": """按日期查找比赛，界面更沉稳。
 
-• 全新设计：每个页面都更简洁、更圆润，动画更流畅。
-• 全新应用图标。
-• 防剧透模式：比赛结果会先隐藏，想看时再显示。可在应用设置中打开“Spoiler-free”。
-• 通过实时活动在锁定屏幕上查看实时比分。
-• 适配 iPhone Duo：列表和打开的页面并排显示。
-• 比赛阵容中加入选手照片。
-• 修复了滚动、搜索和动画方面的许多小问题。
+• 选择一天，即可查看当天的全部比赛，即将开始的和已结束的都可以。
+• 即将开始的比赛现在可以看到几周之后。
+• 每个页面都会泛起你正在查看的战队颜色的柔和光晕。
+• 比赛卡片更加低调，让比分更醒目。
 
-喜欢 Flank 吗？在 App Store 评分可以帮助更多无畏契约粉丝发现它。""",
+喜欢 Flank 吗？在 App Store 上评分，可以帮助更多 Valorant 爱好者发现它。""",
         "terms": "服务条款",
         "privacy": "隐私政策",
     },
@@ -296,17 +284,14 @@ Flank'i beğendin mi? App Store'da vereceğin bir puan, diğer Valorant hayranla
 App 介面為英文。比賽資料來自 VLR.GG。
 
 有問題或建議？歡迎來信 patryk@chef.ski。""",
-        "whatsNew": """全新的 Flank。
+        "whatsNew": """依日期尋找比賽，介面更沉穩。
 
-• 全新設計：每個畫面都更簡潔、更圓潤，動畫更流暢。
-• 全新 App 圖像。
-• 防劇透模式：比賽結果會先隱藏，想看時再顯示。可在 App 設定中開啟「Spoiler-free」。
-• 透過即時動態在鎖定畫面上追蹤即時比分。
-• 支援 iPhone Duo：列表和開啟的頁面並排顯示。
-• 比賽陣容中加入選手照片。
-• 修正了捲動、搜尋和動畫方面的許多小問題。
+• 選擇一天，即可查看當天的所有比賽，即將開始的和已結束的都可以。
+• 即將開始的比賽現在可以看到數週之後。
+• 每個畫面都會泛起你正在查看的戰隊顏色的柔和光暈。
+• 比賽卡片更加低調，讓比分更醒目。
 
-喜歡 Flank 嗎？在 App Store 評分可以幫助更多特戰英豪粉絲發現它。""",
+喜歡 Flank 嗎？在 App Store 上評分，可以幫助更多 Valorant 愛好者發現它。""",
         "terms": "服務條款",
         "privacy": "隱私權政策",
     },
@@ -349,17 +334,14 @@ App 介面為英文。比賽資料來自 VLR.GG。
 앱은 영어로 제공됩니다. 경기 데이터 출처는 VLR.GG입니다.
 
 질문이나 의견은 patryk@chef.ski로 보내 주세요.""",
-        "whatsNew": """완전히 새로워진 Flank.
+        "whatsNew": """날짜별로 경기를 찾아보세요. 화면도 더 차분해졌습니다.
 
-• 새로운 디자인: 모든 화면이 더 깔끔하고 둥글어졌으며 애니메이션이 더 부드러워졌습니다.
-• 새로운 앱 아이콘.
-• 스포일러 방지 모드: 원할 때까지 경기 결과를 숨깁니다. 앱 설정에서 ‘Spoiler-free’를 켜세요.
-• 실시간 현황으로 잠금 화면에서 경기 점수를 실시간으로 확인하세요.
-• iPhone Duo 지원: 목록과 열어 본 페이지를 나란히 볼 수 있습니다.
-• 경기 라인업에 선수 사진 추가.
-• 스크롤, 검색, 애니메이션의 여러 작은 문제 수정.
+• 날짜를 선택하면 예정된 경기와 결과에서 그날의 모든 경기를 볼 수 있습니다.
+• 이제 몇 주 뒤의 예정된 경기까지 볼 수 있습니다.
+• 각 화면이 지금 보고 있는 팀의 색으로 은은하게 빛납니다.
+• 경기 카드가 더 차분해져 점수가 눈에 잘 들어옵니다.
 
-Flank가 마음에 드시나요? App Store 평가는 다른 발로란트 팬이 앱을 찾는 데 도움이 됩니다.""",
+Flank가 마음에 드시나요? App Store에 평점을 남겨 주시면 다른 Valorant 팬들이 찾는 데 도움이 됩니다.""",
         "terms": "서비스 약관",
         "privacy": "개인정보 처리방침",
     },
@@ -402,17 +384,14 @@ Flank가 마음에 드시나요? App Store 평가는 다른 발로란트 팬이 
 アプリの表示は英語です。試合データの提供元はVLR.GGです。
 
 ご質問やご意見は patryk@chef.ski までお寄せください。""",
-        "whatsNew": """まったく新しいFlank。
+        "whatsNew": """日付で試合を探せるようになり、見た目もより落ち着きました。
 
-• 新しいデザイン：すべての画面がよりすっきりと丸みのある見た目になり、アニメーションもなめらかに。
-• 新しいアプリアイコン。
-• ネタバレ防止モード：見たいときまで試合結果を隠せます。アプリの設定で「Spoiler-free」をオンにしてください。
-• ライブアクティビティでロック画面から試合のスコアをリアルタイムで確認できます。
-• iPhone Duoに対応：一覧と開いたページを並べて表示。
-• 試合のラインナップに選手の写真を追加。
-• スクロール、検索、アニメーションの細かな不具合を多数修正。
+• 日付を選ぶと、今後の試合でも結果でも、その日の全試合を表示します。
+• 今後の試合を数週間先まで確認できます。
+• 見ているチームのカラーで、各画面がやわらかく光ります。
+• 試合カードを控えめにし、スコアが見やすくなりました。
 
-Flankを気に入っていただけましたか？App Storeでの評価は、ほかのValorantファンがアプリを見つける助けになります。""",
+Flankを気に入っていただけましたか？App Storeでの評価は、ほかのValorantファンがFlankを見つける助けになります。""",
         "terms": "利用規約",
         "privacy": "プライバシーポリシー",
     },
@@ -456,15 +435,12 @@ GIẢI ĐẤU, XẾP HẠNG VÀ TIN TỨC
 Ứng dụng dùng tiếng Anh. Dữ liệu trận đấu lấy từ VLR.GG.
 
 Có câu hỏi hoặc ý tưởng? Hãy viết cho patryk@chef.ski.""",
-        "whatsNew": """Một Flank hoàn toàn mới.
+        "whatsNew": """Tìm trận đấu theo ngày, với giao diện dịu mắt hơn.
 
-• Thiết kế mới: gọn gàng, bo tròn hơn trên mọi màn hình, cùng hiệu ứng mượt mà hơn.
-• Biểu tượng ứng dụng mới.
-• Chế độ không tiết lộ kết quả: ẩn kết quả cho đến khi bạn muốn xem. Bật “Spoiler-free” trong phần cài đặt của ứng dụng.
-• Theo dõi tỉ số trực tiếp trên Màn hình khóa với Hoạt động trực tiếp.
-• Hỗ trợ iPhone Duo: xem danh sách và trang đang mở cạnh nhau.
-• Ảnh tuyển thủ trong đội hình trận đấu.
-• Nhiều sửa lỗi nhỏ về cuộn trang, tìm kiếm và hiệu ứng.
+• Chọn một ngày để xem mọi trận đấu trong ngày đó, cả sắp diễn ra lẫn đã có kết quả.
+• Các trận sắp diễn ra nay hiển thị trước nhiều tuần.
+• Mỗi màn hình tỏa sáng nhẹ theo màu của các đội bạn đang xem.
+• Thẻ trận đấu nhẹ nhàng hơn để tỷ số nổi bật.
 
 Bạn thích Flank? Một đánh giá trên App Store sẽ giúp những người hâm mộ Valorant khác tìm thấy ứng dụng.""",
         "terms": "Điều khoản dịch vụ",
@@ -510,17 +486,14 @@ DES STATS DÉTAILLÉES
 L'app est en anglais. Les données des matchs viennent de VLR.GG.
 
 Une question ou une idée ? Écrivez à patryk@chef.ski.""",
-        "whatsNew": """Un tout nouveau Flank.
+        "whatsNew": """Trouvez les matchs par jour, dans un style plus apaisé.
 
-• Nouveau design : un style plus épuré et plus arrondi sur chaque écran, avec des animations plus fluides.
-• Nouvelle icône.
-• Mode sans spoiler : les résultats restent masqués jusqu'à ce que vous les demandiez. Activez « Spoiler-free » dans les réglages de l'app.
-• Suivez le score en direct sur votre écran verrouillé grâce aux Activités en direct.
-• Adapté à l'iPhone Duo : la liste et la page ouverte s'affichent côte à côte.
-• Photos des joueurs dans les compositions.
-• De nombreuses petites corrections du défilement, de la recherche et des animations.
+• Choisissez un jour pour voir tous ses matchs, à venir comme terminés.
+• Les matchs à venir s’affichent maintenant des semaines à l’avance.
+• Chaque écran s’éclaire doucement aux couleurs des équipes affichées.
+• Les cartes de match sont plus discrètes, pour mettre le score en valeur.
 
-Vous aimez Flank ? Une note sur l'App Store aide d'autres fans de Valorant à le trouver.""",
+Vous aimez Flank ? Une note sur l’App Store aide d’autres fans de Valorant à le trouver.""",
         "terms": "Conditions d'utilisation",
         "privacy": "Politique de confidentialité",
     },
@@ -564,15 +537,12 @@ EVENTS, RANGLISTEN UND NEWS
 Die App ist auf Englisch. Die Spieldaten stammen von VLR.GG.
 
 Fragen oder Ideen? Schreib an patryk@chef.ski.""",
-        "whatsNew": """Ein ganz neues Flank.
+        "whatsNew": """Finde Matches nach Tag, in einem ruhigeren Look.
 
-• Neues Design: ein klarerer, runderer Look auf jedem Bildschirm, mit flüssigeren Animationen.
-• Neues App-Symbol.
-• Spoilerfreier Modus: Ergebnisse bleiben verborgen, bis du sie sehen willst. Aktiviere „Spoiler-free“ in den Einstellungen der App.
-• Verfolge den Spielstand mit Live-Aktivitäten direkt auf dem Sperrbildschirm.
-• Angepasst an das iPhone Duo: Liste und geöffnete Seite nebeneinander.
-• Spielerfotos in den Aufstellungen.
-• Viele kleine Korrekturen bei Scrollen, Suche und Animationen.
+• Wähle einen Tag und sieh alle seine Matches, kommende wie beendete.
+• Kommende Matches siehst du jetzt Wochen im Voraus.
+• Jeder Bildschirm leuchtet sanft in den Farben der Teams, die du ansiehst.
+• Die Match-Karten sind dezenter, damit der Spielstand auffällt.
 
 Gefällt dir Flank? Eine Bewertung im App Store hilft anderen Valorant-Fans, die App zu finden.""",
         "terms": "Nutzungsbedingungen",
@@ -618,17 +588,14 @@ EVENTOS, RANKINGS Y NOTICIAS
 La app está en inglés. Los datos de los partidos provienen de VLR.GG.
 
 ¿Preguntas o ideas? Escribe a patryk@chef.ski.""",
-        "whatsNew": """Un Flank totalmente nuevo.
+        "whatsNew": """Encuentra partidos por día, con un estilo más tranquilo.
 
-• Nuevo diseño: un estilo más limpio y redondeado en cada pantalla, con animaciones más fluidas.
-• Nuevo ícono de la app.
-• Modo sin spoilers: oculta los resultados hasta que quieras verlos. Activa “Spoiler-free” en los ajustes de la app.
-• Sigue el marcador en vivo en la pantalla bloqueada con las Actividades en Vivo.
-• Adaptado al iPhone Duo: ve la lista y la página abierta lado a lado.
-• Fotos de los jugadores en las alineaciones.
-• Muchas correcciones pequeñas en el desplazamiento, la búsqueda y las animaciones.
+• Elige un día para ver todos sus partidos, tanto los próximos como los resultados.
+• Los próximos partidos ahora se muestran con semanas de antelación.
+• Cada pantalla brilla suavemente con los colores de los equipos que estás viendo.
+• Las tarjetas de partido son más discretas, para que destaque el marcador.
 
-¿Te gusta Flank? Una calificación en el App Store ayuda a otros fans de Valorant a encontrarla.""",
+¿Te gusta Flank? Una valoración en la App Store ayuda a otros fans de Valorant a encontrarla.""",
         "terms": "Términos del servicio",
         "privacy": "Política de privacidad",
     },
