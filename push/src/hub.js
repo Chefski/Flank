@@ -47,10 +47,14 @@ export class Hub {
       // `sentAt` has the next check send how the match stands, as the app may know an older
       // answer than the last one sent.
       await this.storage.put(key, { ...record, sentAt: 0, expiresAt: now + LIFETIME });
+      // A previous follow may have persisted the channel but failed to arm the alarm.
+      const alarm = await this.storage.getAlarm();
+      if (alarm === null || alarm > Math.max(record.checkAt, now + 1) * 1000) await this.schedule();
       return record.channel;
     }
 
-    const { match } = await this.match(matchID);
+    const { match, isStale } = await this.match(matchID);
+    if (isStale) throw new Error("Stale match");
     if (!canFollow(match, now)) throw new NotFollowable("The match can't be followed now");
     const channel = await this.apns.createChannel(environment);
     const state = contentState(match, null, now);

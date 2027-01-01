@@ -15,6 +15,7 @@ class Storage {
   async put(key, value) { this.records.set(key, structuredClone(value)); }
   async delete(key) { this.records.delete(key); }
   async list({ prefix }) { return new Map([...this.records].filter(([key]) => key.startsWith(prefix)).sort()); }
+  async getAlarm() { return this.alarm; }
   async setAlarm(time) { this.alarm = time; }
 }
 
@@ -189,4 +190,32 @@ test("a follow during deletion waits for a new channel", async () => {
 test("concurrent sends share a single provider token", async () => {
   const tokens = await Promise.all(Array.from({ length: 10 }, () => hub.apns.token("production")));
   assert.equal(new Set(tokens).size, 1);
+});
+
+test("a stale initial snapshot is retryable and never opens a channel", async () => {
+  headers["x-data-stale"] = "1";
+  await assert.rejects(hub.channel("production", 7), /Stale match/);
+  assert.equal(sent.length, 0);
+  assert.equal(await storage.get("match:production:7"), undefined);
+  delete headers["x-data-stale"];
+  await hub.channel("production", 7);
+  assert.equal(calls("POST", "/channels").length, 1);
+});
+
+test("retrying a follow repairs a failed alarm without creating a second channel", async () => {
+  storage.setAlarm = async () => { throw new Error("alarm failed"); };
+  await assert.rejects(hub.channel("production", 7), /alarm failed/);
+  delete storage.setAlarm;
+  await hub.channel("production", 7);
+  assert.equal(storage.alarm, (now + 30) * 1000);
+  assert.equal(calls("POST", "/channels").length, 1);
+  await pass(30);
+  assert.equal(calls("POST", "/broadcasts").length, 1);
+});
+
+test("a later alarm for another match does not delay a retried follow", async () => {
+  await hub.channel("production", 7);
+  storage.alarm = (now + 3600) * 1000;
+  await hub.channel("production", 7);
+  assert.equal(storage.alarm, (now + 30) * 1000);
 });
